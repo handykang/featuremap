@@ -1,0 +1,188 @@
+// @vitest-environment jsdom
+import path from 'node:path'
+import { loadFeatureMap } from '@featuremap/schema'
+import '@testing-library/jest-dom/vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FeatureMapViewer } from '../src/components/FeatureMapViewer'
+
+const multiFileDir = path.resolve(process.cwd(), 'examples/multi-file')
+
+function installBrowserShims() {
+  if (!window.matchMedia) {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    })
+  }
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  }
+  if (!globalThis.IntersectionObserver) {
+    globalThis.IntersectionObserver = class {
+      root = null
+      rootMargin = ''
+      thresholds = []
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+    } as unknown as typeof IntersectionObserver
+  }
+  if (!globalThis.DOMMatrixReadOnly) {
+    globalThis.DOMMatrixReadOnly = class {
+      m41 = 0
+      constructor() {}
+    } as unknown as typeof DOMMatrixReadOnly
+  }
+  if (!Element.prototype.scrollBy) {
+    Element.prototype.scrollBy = () => {}
+  }
+  if (!Element.prototype.scrollTo) {
+    Element.prototype.scrollTo = () => {}
+  }
+}
+
+describe('FeatureMapViewer', () => {
+  let doc: Awaited<ReturnType<typeof loadFeatureMap>>
+
+  beforeAll(async () => {
+    installBrowserShims()
+    doc = await loadFeatureMap(multiFileDir)
+  })
+
+  afterEach(() => {
+    cleanup()
+    document.documentElement.classList.remove('dark')
+    vi.restoreAllMocks()
+  })
+
+  it('renders list view with version controls and toggles diff counts on', async () => {
+    const user = userEvent.setup()
+    render(
+      <FeatureMapViewer
+        document={doc}
+        defaultFlowId="checkout"
+        now={new Date(Date.UTC(2026, 11, 22))}
+      />,
+    )
+
+    expect(screen.getByRole('heading', { name: 'Checkout' })).toBeInTheDocument()
+    const diffSwitch = screen.getByRole('switch', { name: 'Toggle diff mode' })
+    expect(diffSwitch).toHaveAttribute('aria-checked', 'false')
+
+    await user.click(diffSwitch)
+
+    expect(diffSwitch).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('+2 Added')).toBeInTheDocument()
+    expect(screen.getByText('~3 Changed')).toBeInTheDocument()
+  })
+
+  it('switches between list view and canvas view with zoom controls', async () => {
+    const user = userEvent.setup()
+    render(
+      <FeatureMapViewer
+        document={doc}
+        defaultView="list"
+        now={new Date(Date.UTC(2026, 11, 22))}
+      />,
+    )
+
+    await user.click(screen.getByRole('tab', { name: 'Canvas' }))
+
+    expect(screen.getByRole('button', { name: 'Fit canvas' })).toBeInTheDocument()
+    expect(screen.getByText('92%')).toBeInTheDocument()
+  })
+
+  it('opens detail drawer with 5W1H, 미확인 fallback, before/after slider and copy button', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+
+    render(
+      <FeatureMapViewer
+        document={doc}
+        defaultDiffEnabled
+        defaultTargetVersion="1.2.0"
+        defaultBaseVersion="1.0.0"
+        defaultSelectedCardId="payment"
+        now={new Date(Date.UTC(2026, 11, 22))}
+      />,
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'Payment details' })
+    expect(within(dialog).getByText('Before / After Compare')).toBeInTheDocument()
+    expect(within(dialog).getByText('If Blocked')).toBeInTheDocument()
+    expect(within(dialog).getByRole('slider')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: /Copy Agent Context/i }))
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText.mock.calls[0]?.[0]).toContain('# Shopfront — K2 · Payment')
+  })
+
+  it('renders 미확인 when condition fields are omitted on a card', () => {
+    render(
+      <FeatureMapViewer
+        document={doc}
+        defaultSelectedCardId="admin-order-list"
+        now={new Date(Date.UTC(2026, 11, 22))}
+      />,
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'Order list details' })
+    expect(within(dialog).getAllByText('미확인').length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('toggles light and dark theme class on document root', async () => {
+    const user = userEvent.setup()
+    render(
+      <FeatureMapViewer
+        document={doc}
+        defaultTheme="light"
+        now={new Date(Date.UTC(2026, 11, 22))}
+      />,
+    )
+
+    const toggle = await screen.findByRole('button', { name: 'Switch to dark mode' })
+    await user.click(toggle)
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+  })
+
+  it('opens command palette and jumps directly to a selected screen drawer', async () => {
+    const user = userEvent.setup()
+    render(
+      <FeatureMapViewer
+        document={doc}
+        defaultFlowId="login"
+        now={new Date(Date.UTC(2026, 11, 22))}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /Search/i }))
+    const input = await screen.findByPlaceholderText(/Search screen code/i)
+    await user.type(input, 'K3')
+    await user.click(await screen.findByText('K3 · Order complete'))
+
+    expect(screen.getByRole('dialog', { name: 'Order complete details' })).toBeInTheDocument()
+  })
+})

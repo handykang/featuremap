@@ -1,0 +1,136 @@
+import type { Card, Column, View } from '@featuremap/schema/browser'
+import { useMemo, useState } from 'react'
+import { ZoomIn } from 'lucide-react'
+import {
+  ImageViewer,
+  ImageViewerContent,
+  type LightboxImage,
+} from '../ui/morphing-lightbox'
+import { cn } from '../lib/utils'
+import { columnTagClass } from './badges'
+import { WireframeMock } from './WireframeMock'
+
+export interface ScreenSurfaceGridProps {
+  card: Card
+  columns: Column[]
+  resolveImageUrl?: (path: string) => string
+}
+
+function resolveViewMeta(column: Column, view: View | null | undefined): string {
+  if (view === null) return 'Not applicable'
+  if (!view) return 'Pending'
+  if (view.node) return `Node ${view.node}`
+  if (view.path) return view.path
+  if (view.note) return view.note
+  return column.kind
+}
+
+export function ScreenSurfaceGrid({ card, columns, resolveImageUrl }: ScreenSurfaceGridProps) {
+  const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set())
+  const [lightboxId, setLightboxId] = useState<string | null>(null)
+
+  const resolvedImages = useMemo(() => {
+    const entries: Array<{ columnKey: string; image: LightboxImage }> = []
+    if (!resolveImageUrl) return entries
+    for (const column of columns) {
+      const raw = card.views?.[column.key]?.image
+      if (!raw) continue
+      const url = resolveImageUrl(raw)
+      if (!url || failedUrls.has(url)) continue
+      entries.push({
+        columnKey: column.key,
+        image: {
+          id: `${card.id}-${column.key}`,
+          src: url,
+          alt: `${card.title} (${column.label})`,
+          caption: `${card.code ? `${card.code} · ` : ''}${card.title} — ${column.label}`,
+          width: 780,
+          height: 520,
+        },
+      })
+    }
+    return entries
+  }, [card, columns, failedUrls, resolveImageUrl])
+
+  const imageByColumn = useMemo(
+    () => new Map(resolvedImages.map((entry) => [entry.columnKey, entry.image])),
+    [resolvedImages],
+  )
+
+  return (
+    <ImageViewer
+      images={resolvedImages.map((entry) => entry.image)}
+      value={lightboxId}
+      onValueChange={setLightboxId}
+      label={`${card.title} screenshots`}
+    >
+      <div
+        className="grid gap-2.5"
+        style={{
+          gridTemplateColumns: `repeat(${Math.min(Math.max(columns.length, 1), 3)}, minmax(0, 1fr))`,
+        }}
+      >
+        {columns.map((column) => {
+          const view = card.views?.[column.key]
+          const realImage = imageByColumn.get(column.key)
+          const isExplicitNull = view === null
+
+          return (
+            <div
+              key={column.key}
+              className="flex min-w-0 flex-col gap-2 rounded-[10px] border border-border bg-background/70 p-2 dark:bg-white/[0.02]"
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-secondary-foreground">
+                  <span
+                    className={cn(
+                      'inline-flex shrink-0 items-center rounded border px-1 py-px font-mono text-[9.5px] font-bold leading-none',
+                      columnTagClass(column.kind),
+                    )}
+                  >
+                    {column.short ?? column.label.slice(0, 2).toUpperCase()}
+                  </span>
+                  <span className="truncate">{column.label}</span>
+                </span>
+                <span className="truncate font-mono text-[10px] text-muted-foreground">
+                  {resolveViewMeta(column, view)}
+                </span>
+              </div>
+
+              {isExplicitNull ? (
+                <div className="fm-hatched flex h-[118px] items-center justify-center rounded-lg border border-dashed border-border-strong text-[11px] font-medium text-muted-foreground">
+                  Not on {column.label}
+                </div>
+              ) : realImage ? (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setLightboxId(realImage.id)
+                  }}
+                  className="group relative h-[118px] w-full overflow-hidden rounded-lg border border-black/10 bg-card dark:border-white/10"
+                >
+                  <img
+                    src={realImage.src}
+                    alt={realImage.alt}
+                    onError={() => {
+                      setFailedUrls((prev) => new Set(prev).add(realImage.src))
+                    }}
+                    className="size-full object-cover object-top transition-transform duration-200 group-hover:scale-[1.03]"
+                  />
+                  <span className="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                    <ZoomIn className="size-3" />
+                    Zoom
+                  </span>
+                </button>
+              ) : (
+                <WireframeMock card={card} column={column} view={view} />
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {resolvedImages.length > 0 && <ImageViewerContent />}
+    </ImageViewer>
+  )
+}

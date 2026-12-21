@@ -1,0 +1,121 @@
+import type { CardChange, Lifecycle, Meta } from '@featuremap/schema/browser'
+import { AnimatedBadge, type AnimatedBadgeStatus } from '../ui/animated-badge'
+import { cn } from '../lib/utils'
+
+const AUDIENCE_TONE_CLASSES: Record<string, string> = {
+  neutral: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-white/10 dark:text-zinc-200 dark:border-white/12',
+  sky: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/25',
+  violet: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-400/25',
+  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/25',
+  amber: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/25',
+  rose: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-400/25',
+}
+
+const AUDIENCE_DOT_CLASSES: Record<string, string> = {
+  neutral: 'bg-zinc-500 dark:bg-zinc-300',
+  sky: 'bg-sky-500 dark:bg-sky-400',
+  violet: 'bg-violet-500 dark:bg-violet-400',
+  emerald: 'bg-emerald-500 dark:bg-emerald-400',
+  amber: 'bg-amber-500 dark:bg-amber-400',
+  rose: 'bg-rose-500 dark:bg-rose-400',
+}
+
+const COLUMN_TAG_CLASSES: Record<string, string> = {
+  figma: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-400/25',
+  web: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/25',
+  app: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/25',
+  image: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-white/10 dark:text-zinc-300 dark:border-white/15',
+}
+
+export function audienceToneClass(meta: Meta, audienceKey: string): string {
+  const tone = meta.audiences[audienceKey]?.tone ?? 'neutral'
+  return AUDIENCE_TONE_CLASSES[tone] ?? AUDIENCE_TONE_CLASSES.neutral ?? ''
+}
+
+export function audienceDotClass(meta: Meta, audienceKey: string): string {
+  const tone = meta.audiences[audienceKey]?.tone ?? 'neutral'
+  return AUDIENCE_DOT_CLASSES[tone] ?? AUDIENCE_DOT_CLASSES.neutral ?? ''
+}
+
+export function columnTagClass(kind: string): string {
+  return COLUMN_TAG_CLASSES[kind] ?? COLUMN_TAG_CLASSES.image ?? ''
+}
+
+export function AudienceBadge({ meta, audienceKey }: { meta: Meta; audienceKey: string }) {
+  const label = meta.audiences[audienceKey]?.label ?? audienceKey
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-tight',
+        audienceToneClass(meta, audienceKey),
+      )}
+    >
+      <span className={cn('size-1.5 rounded-full', audienceDotClass(meta, audienceKey))} />
+      {label}
+    </span>
+  )
+}
+
+const DIFF_META: Record<
+  CardChange['type'],
+  { status: AnimatedBadgeStatus; label: string; className: string }
+> = {
+  added: {
+    status: 'success',
+    label: 'Added',
+    className:
+      'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-300',
+  },
+  changed: {
+    status: 'warning',
+    label: 'Changed',
+    className:
+      'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300',
+  },
+  removed: {
+    status: 'danger',
+    label: 'Removed',
+    className:
+      'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-300',
+  },
+}
+
+export function DiffStatusBadge({
+  type,
+  suffix,
+  className,
+}: {
+  type: CardChange['type']
+  suffix?: string
+  className?: string
+}) {
+  const config = DIFF_META[type]
+  const text = suffix ? `${config.label} ${suffix}` : config.label
+  return (
+    <AnimatedBadge
+      status={config.status}
+      size="sm"
+      showIcon
+      className={cn('border font-semibold whitespace-nowrap', config.className, className)}
+    >
+      {text}
+    </AnimatedBadge>
+  )
+}
+
+export function LifecycleBadge({ lifecycle }: { lifecycle: Lifecycle | undefined }) {
+  const status = lifecycle?.status
+  if (!status || status === 'active') return null
+  if (status === 'draft') {
+    return (
+      <span className="inline-flex items-center rounded-full border border-dashed border-border-strong bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+        Draft
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-rose-300">
+      Deprecated
+    </span>
+  )
+}

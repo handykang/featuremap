@@ -1,0 +1,6 @@
+declare module 'virtual:featuremap-examples' {
+  import type { FeatureMapDocument } from '@featuremap/schema/browser'
+
+  export const multiFileDocument: FeatureMapDocument
+  export const singleFileDocument: FeatureMapDocument
+}
