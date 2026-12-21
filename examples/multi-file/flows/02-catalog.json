@@ -1,0 +1,106 @@
+{
+  "$schema": "../../../packages/schema/schema/v1-flow.json",
+  "id": "catalog",
+  "title": "Catalog",
+  "subtitle": "Browse and open products",
+  "group": "Shopping",
+  "cards": [
+    {
+      "id": "product-list",
+      "code": "C1",
+      "title": "Product list",
+      "keywords": [
+        "browse",
+        "search"
+      ],
+      "position": {
+        "col": 0,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "guest",
+          "member"
+        ],
+        "when": "Always available.",
+        "where": "The 「Shop」 menu item or the home hero banner.",
+        "what": "Scan products and open one.",
+        "why": "Main entry to every purchase.",
+        "how": "Tap a product card."
+      },
+      "views": {
+        "web": {
+          "path": "/products"
+        },
+        "app": {
+          "path": "/products"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/products"
+        ],
+        "codeRefs": [
+          "apps/web/src/pages/products/index.tsx"
+        ]
+      }
+    },
+    {
+      "id": "product-detail",
+      "code": "C2",
+      "title": "Product detail",
+      "subtitle": "Photos, price, add to cart",
+      "position": {
+        "col": 1,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.0.0",
+        "updatedIn": "1.2.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "guest",
+          "member"
+        ],
+        "when": "The product exists and is on sale.",
+        "where": "A card on the product list, a search result, or a shared link.",
+        "what": "Choose options and press 「Add to cart」.",
+        "ifBlocked": "Sold-out products show 「Sold out」 and disable the button."
+      },
+      "views": {
+        "web": {
+          "path": "/products/:id",
+          "image": "shots/web/product-detail-v2.webp",
+          "checkedAt": "2026-12-10"
+        },
+        "app": {
+          "path": "/products/:id"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/products/:id"
+        ],
+        "codeRefs": [
+          "apps/web/src/pages/products/[id].tsx"
+        ],
+        "guards": [
+          "productMustBeOnSale"
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "product-list",
+      "to": "product-detail",
+      "label": "Tap a product"
+    }
+  ]
+}

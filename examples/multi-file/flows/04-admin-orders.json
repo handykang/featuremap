@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../packages/schema/schema/v1-flow.json",
+  "id": "admin-orders",
+  "title": "Order management",
+  "subtitle": "Back office",
+  "group": "Admin",
+  "cards": [
+    {
+      "id": "admin-order-list",
+      "code": "A1",
+      "title": "Order list",
+      "surface": "web",
+      "position": {
+        "col": 0,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.2.0",
+        "status": "draft"
+      },
+      "conditions": {
+        "who": [
+          "admin"
+        ],
+        "when": "Signed in as an admin.",
+        "what": "Search orders and change their status.",
+        "ifBlocked": "Non-admins see a 404 page."
+      },
+      "views": {
+        "web": {
+          "path": "/admin/orders"
+        },
+        "app": null
+      },
+      "agent": {
+        "routes": [
+          "/admin/orders"
+        ],
+        "guards": [
+          "requireAdmin"
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

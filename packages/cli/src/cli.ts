@@ -1,0 +1,56 @@
+import { FeatureMapValidationError, VersionResolutionError, formatIssue } from '@featuremap/schema'
+import { diffCommand } from './commands/diff.js'
+import { queryCommand } from './commands/query.js'
+import { snapshotCommand } from './commands/snapshot.js'
+import { validateCommand } from './commands/validate.js'
+import { UsageError, type CliIo } from './io.js'
+
+export const USAGE = `featuremap <command> <path> [options]
+
+Commands:
+  validate <path> [--json]
+  snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
+  diff     <path> --from <v1> --to <v2|current> [--format md|json]
+  query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
+
+<path> is a single featuremap JSON file or a directory containing featuremap.config.json.
+`
+
+const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> = {
+  validate: validateCommand,
+  snapshot: snapshotCommand,
+  diff: diffCommand,
+  query: queryCommand,
+}
+
+export async function run(argv: string[], io: CliIo): Promise<number> {
+  const [name, ...rest] = argv
+  if (!name || name === '--help' || name === '-h') {
+    io.stdout(USAGE)
+    return name ? 0 : 1
+  }
+  const command = COMMANDS[name]
+  if (!command) {
+    io.stderr(`unknown command "${name}"\n\n${USAGE}`)
+    return 1
+  }
+
+  try {
+    return await command(rest, io)
+  } catch (error) {
+    if (error instanceof FeatureMapValidationError) {
+      io.stderr(`✗ ${error.issues.length} issue${error.issues.length === 1 ? '' : 's'} found\n`)
+      for (const issue of error.issues) io.stderr(`  - ${formatIssue(issue)}\n`)
+      return 1
+    }
+    if (error instanceof UsageError || error instanceof VersionResolutionError) {
+      io.stderr(`${error.message}\n`)
+      return 1
+    }
+    if (error instanceof TypeError && 'code' in error && String(error.code).startsWith('ERR_PARSE_ARGS')) {
+      io.stderr(`${error.message}\n`)
+      return 1
+    }
+    throw error
+  }
+}
