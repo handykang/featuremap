@@ -1,0 +1,33 @@
+import { parseArgs } from 'node:util'
+import { loadFeatureMap, queryFeatureMap } from '@featuremap/schema'
+import { formatQueryMarkdown } from '../format.js'
+import { parseFormat, requirePath, type CliIo } from '../io.js'
+
+export async function queryCommand(args: string[], io: CliIo): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      who: { type: 'string' },
+      route: { type: 'string' },
+      flow: { type: 'string' },
+      card: { type: 'string' },
+      keyword: { type: 'string' },
+      format: { type: 'string' },
+    },
+  })
+  const target = requirePath(positionals, 'query')
+  const format = parseFormat(values.format, 'json')
+
+  const doc = await loadFeatureMap(target)
+  const result = queryFeatureMap(doc, {
+    ...(values.who !== undefined ? { who: values.who } : {}),
+    ...(values.route !== undefined ? { route: values.route } : {}),
+    ...(values.flow !== undefined ? { flow: values.flow } : {}),
+    ...(values.card !== undefined ? { card: values.card } : {}),
+    ...(values.keyword !== undefined ? { keyword: values.keyword } : {}),
+  })
+
+  io.stdout(format === 'json' ? `${JSON.stringify(result, null, 2)}\n` : formatQueryMarkdown(result))
+  return 0
+}

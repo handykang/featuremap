@@ -1,0 +1,152 @@
+{
+  "$schema": "../../../packages/schema/schema/v1-flow.json",
+  "id": "checkout",
+  "title": "Checkout",
+  "subtitle": "Pay for the cart",
+  "group": "Shopping",
+  "cards": [
+    {
+      "id": "cart",
+      "code": "K1",
+      "title": "Cart",
+      "position": {
+        "col": 0,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "guest",
+          "member"
+        ],
+        "when": "The cart has at least one item.",
+        "where": "The cart icon in the header.",
+        "what": "Review items and press 「Checkout」.",
+        "ifBlocked": "An empty cart shows 「Your cart is empty」 with a link to the shop."
+      },
+      "views": {
+        "web": {
+          "path": "/cart"
+        },
+        "app": {
+          "path": "/cart"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/cart"
+        ],
+        "codeRefs": [
+          "apps/web/src/pages/cart.tsx"
+        ]
+      }
+    },
+    {
+      "id": "payment",
+      "code": "K2",
+      "title": "Payment",
+      "position": {
+        "col": 1,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.0.0",
+        "updatedIn": "1.1.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "member"
+        ],
+        "when": "Signed in and the cart is not empty.",
+        "where": "The 「Checkout」 button on the cart.",
+        "what": "Enter card details and press 「Pay」.",
+        "how": "Full page with a payment sheet.",
+        "ifBlocked": "Guests are sent to /login and return here after sign-in.",
+        "why": "Completes the purchase and creates the order."
+      },
+      "views": {
+        "web": {
+          "path": "/checkout/payment",
+          "checkedAt": "2026-11-20"
+        },
+        "app": {
+          "path": "/checkout/payment"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/checkout/payment"
+        ],
+        "codeRefs": [
+          "apps/web/src/pages/checkout/payment.tsx"
+        ],
+        "guards": [
+          "requireMember"
+        ],
+        "testRefs": [
+          "apps/web/e2e/checkout.spec.ts"
+        ]
+      }
+    },
+    {
+      "id": "order-complete",
+      "code": "K3",
+      "title": "Order complete",
+      "subtitle": "Receipt and tracking link",
+      "position": {
+        "col": 2,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.2.0",
+        "status": "draft"
+      },
+      "conditions": {
+        "who": [
+          "member"
+        ],
+        "when": "Right after a successful payment.",
+        "where": "Automatic redirect from the payment page.",
+        "what": "Read the receipt and open order tracking.",
+        "why": "Confirms the purchase and reduces support questions.",
+        "how": "Automatic redirect.",
+        "ifBlocked": "Opening the URL without a paid order redirects to /orders."
+      },
+      "views": {
+        "web": {
+          "path": "/checkout/complete"
+        },
+        "app": {
+          "path": "/checkout/complete"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/checkout/complete"
+        ],
+        "codeRefs": [
+          "apps/web/src/pages/checkout/complete.tsx"
+        ],
+        "guards": [
+          "requirePaidOrder"
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "cart",
+      "to": "payment",
+      "label": "Checkout"
+    },
+    {
+      "from": "payment",
+      "to": "order-complete",
+      "label": "Payment succeeded"
+    }
+  ]
+}

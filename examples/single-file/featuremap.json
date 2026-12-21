@@ -1,0 +1,870 @@
+{
+  "$schema": "../../packages/schema/schema/v1.json",
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "Shopfront",
+    "lang": "en",
+    "frame": "phone",
+    "currentVersion": "1.2.0",
+    "columns": [
+      {
+        "key": "figma",
+        "label": "Figma",
+        "short": "FG",
+        "kind": "figma"
+      },
+      {
+        "key": "web",
+        "label": "Web",
+        "short": "WB",
+        "kind": "web"
+      },
+      {
+        "key": "app",
+        "label": "App",
+        "short": "AP",
+        "kind": "app"
+      }
+    ],
+    "surfaces": [
+      "web",
+      "app"
+    ],
+    "audiences": {
+      "guest": {
+        "label": "Guest",
+        "tone": "neutral"
+      },
+      "member": {
+        "label": "Member",
+        "tone": "sky"
+      },
+      "admin": {
+        "label": "Admin",
+        "tone": "violet"
+      }
+    },
+    "staleAfterDays": 30
+  },
+  "versions": [
+    {
+      "version": "1.1.0",
+      "releasedAt": "2026-11-20",
+      "title": "Social login",
+      "summary": "Added social login and payment sheet.",
+      "snapshot": {
+        "flows": [
+          {
+            "id": "login",
+            "title": "Login",
+            "subtitle": "Sign in with email or social account",
+            "group": "Account",
+            "cards": [
+              {
+                "id": "login-form",
+                "code": "L1",
+                "title": "Login form",
+                "subtitle": "Email and password",
+                "keywords": [
+                  "signin",
+                  "auth"
+                ],
+                "position": {
+                  "col": 0,
+                  "row": 0
+                },
+                "lifecycle": {
+                  "since": "1.0.0",
+                  "status": "active"
+                },
+                "conditions": {
+                  "who": [
+                    "guest"
+                  ],
+                  "when": "The visitor is signed out.",
+                  "where": "The 「Sign in」 button in the header, or any protected page.",
+                  "what": "Enter email and password and press 「Sign in」.",
+                  "why": "Members need an account to order and track deliveries.",
+                  "how": "Full page, reached by link or redirect.",
+                  "ifBlocked": "Signed-in members are redirected to /account."
+                },
+                "views": {
+                  "figma": {
+                    "node": "10:21"
+                  },
+                  "web": {
+                    "path": "/login",
+                    "image": "shots/web/login-form.webp",
+                    "checkedAt": "2026-12-01"
+                  },
+                  "app": {
+                    "path": "/login",
+                    "note": "Uses the native keyboard"
+                  }
+                },
+                "agent": {
+                  "routes": [
+                    "/login"
+                  ],
+                  "codeRefs": [
+                    "apps/web/src/pages/login.tsx"
+                  ],
+                  "guards": [
+                    "redirectIfAuthenticated"
+                  ],
+                  "testRefs": [
+                    "apps/web/e2e/login.spec.ts"
+                  ]
+                }
+              },
+              {
+                "id": "login-error",
+                "code": "L2",
+                "title": "Login failed",
+                "subtitle": "Wrong password banner",
+                "position": {
+                  "col": 1,
+                  "row": 0
+                },
+                "lifecycle": {
+                  "since": "1.0.0",
+                  "status": "active"
+                },
+                "conditions": {
+                  "who": [
+                    "guest"
+                  ],
+                  "when": "The submitted email or password does not match.",
+                  "what": "Read the error and retry or open password reset.",
+                  "how": "Inline banner above the form."
+                },
+                "views": {
+                  "web": {
+                    "path": "/login",
+                    "note": "Banner under the title"
+                  },
+                  "app": null
+                },
+                "agent": {
+                  "routes": [
+                    "/login"
+                  ],
+                  "codeRefs": [
+                    "apps/web/src/pages/login.tsx"
+                  ]
+                }
+              },
+              {
+                "id": "login-social",
+                "code": "L3",
+                "title": "Social login",
+                "position": {
+                  "col": 0,
+                  "row": 1
+                },
+                "lifecycle": {
+                  "since": "1.1.0",
+                  "status": "active"
+                },
+                "conditions": {
+                  "who": [
+                    "guest"
+                  ],
+                  "what": "Continue with a social account.",
+                  "how": "Provider buttons under the form."
+                },
+                "views": {
+                  "web": {
+                    "path": "/login"
+                  },
+                  "app": {
+                    "path": "/login"
+                  }
+                },
+                "agent": {
+                  "routes": [
+                    "/login"
+                  ]
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "login-form",
+                "to": "login-error",
+                "label": "Wrong password"
+              },
+              {
+                "from": "login-form",
+                "to": "login-social",
+                "label": "Use a social account"
+              }
+            ]
+          },
+          {
+            "id": "catalog",
+            "title": "Catalog",
+            "subtitle": "Browse and open products",
+            "group": "Shopping",
+            "cards": [
+              {
+                "id": "product-list",
+                "code": "C1",
+                "title": "Product list",
+                "keywords": [
+                  "browse",
+                  "search"
+                ],
+                "position": {
+                  "col": 0,
+                  "row": 0
+                },
+                "lifecycle": {
+                  "since": "1.0.0",
+                  "status": "active"
+                },
+                "conditions": {
+                  "who": [
+                    "guest",
+                    "member"
+                  ],
+                  "when": "Always available.",
+                  "where": "The 「Shop」 menu item or the home hero banner.",
+                  "what": "Scan products and open one.",
+                  "why": "Main entry to every purchase.",
+                  "how": "Tap a product card."
+                },
+                "views": {
+                  "web": {
+                    "path": "/products"
+                  },
+                  "app": {
+                    "path": "/products"
+                  }
+                },
+                "agent": {
+                  "routes": [
+                    "/products"
+                  ],
+                  "codeRefs": [
+                    "apps/web/src/pages/products/index.tsx"
+                  ]
+                }
+              },
+              {
+                "id": "product-detail",
+                "code": "C2",
+                "title": "Product detail",
+                "subtitle": "Photos, price, add to cart",
+                "position": {
+                  "col": 1,
+                  "row": 0
+                },
+                "lifecycle": {
+                  "since": "1.0.0",
+                  "status": "active"
+                },
+                "conditions": {
+                  "who": [
+                    "guest",
+                    "member"
+                  ],
+                  "when": "The product exists and is on sale.",
+                  "where": "A card on the product list, a search result, or a shared link.",
+                  "what": "Choose options and press 「Add to cart」.",
+                  "ifBlocked": "Sold-out products show 「Sold out」 and disable the button."
+                },
+                "views": {
+                  "web": {
+                    "path": "/products/:id"
+                  },
+                  "app": {
+                    "path": "/products/:id"
+                  }
+                },
+                "agent": {
+                  "routes": [
+                    "/products/:id"
+                  ],
+                  "codeRefs": [
+                    "apps/web/src/pages/products/[id].tsx"
+                  ],
+                  "guards": [
+                    "productMustBeOnSale"
+                  ]
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "product-list",
+                "to": "product-detail",
+                "label": "Tap a product"
+              }
+            ]
+          },
+          {
+            "id": "checkout",
+            "title": "Checkout",
+            "subtitle": "Pay for the cart",
+            "group": "Shopping",
+            "cards": [
+              {
+                "id": "cart",
+                "code": "K1",
+                "title": "Cart",
+                "position": {
+                  "col": 0,
+                  "row": 0
+                },
+                "lifecycle": {
+                  "since": "1.0.0",
+                  "status": "active"
+                },
+                "conditions": {
+                  "who": [
+                    "guest",
+                    "member"
+                  ],
+                  "when": "The cart has at least one item.",
+                  "where": "The cart icon in the header.",
+                  "what": "Review items and press 「Checkout」.",
+                  "ifBlocked": "An empty cart shows 「Your cart is empty」 with a link to the shop."
+                },
+                "views": {
+                  "web": {
+                    "path": "/cart"
+                  },
+                  "app": {
+                    "path": "/cart"
+                  }
+                },
+                "agent": {
+                  "routes": [
+                    "/cart"
+                  ],
+                  "codeRefs": [
+                    "apps/web/src/pages/cart.tsx"
+                  ]
+                }
+              },
+              {
+                "id": "payment",
+                "code": "K2",
+                "title": "Payment",
+                "position": {
+                  "col": 1,
+                  "row": 0
+                },
+                "lifecycle": {
+                  "since": "1.0.0",
+                  "updatedIn": "1.1.0",
+                  "status": "active"
+                },
+                "conditions": {
+                  "who": [
+                    "member"
+                  ],
+                  "when": "Signed in and the cart is not empty.",
+                  "where": "The 「Checkout」 button on the cart.",
+                  "what": "Enter card details and press 「Pay」.",
+                  "how": "Full page with a payment sheet.",
+                  "ifBlocked": "Guests are sent to /login and return here after sign-in.",
+                  "why": "Completes the purchase and creates the order."
+                },
+                "views": {
+                  "web": {
+                    "path": "/checkout/payment",
+                    "checkedAt": "2026-11-20"
+                  },
+                  "app": {
+                    "path": "/checkout/payment"
+                  }
+                },
+                "agent": {
+                  "routes": [
+                    "/checkout/payment"
+                  ],
+                  "codeRefs": [
+                    "apps/web/src/pages/checkout/payment.tsx"
+                  ],
+                  "guards": [
+                    "requireMember"
+                  ],
+                  "testRefs": [
+                    "apps/web/e2e/checkout.spec.ts"
+                  ]
+                }
+              }
+            ],
+            "edges": [
+              {
+                "from": "cart",
+                "to": "payment",
+                "label": "Checkout"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.2.0",
+      "title": "Order confirmation",
+      "summary": "In progress: order complete page and admin orders."
+    }
+  ],
+  "flows": [
+    {
+      "id": "login",
+      "title": "Login",
+      "subtitle": "Sign in with email or social account",
+      "group": "Account",
+      "cards": [
+        {
+          "id": "login-form",
+          "code": "L1",
+          "title": "Login form",
+          "subtitle": "Email and password",
+          "keywords": [
+            "signin",
+            "auth"
+          ],
+          "position": {
+            "col": 0,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "guest"
+            ],
+            "when": "The visitor is signed out.",
+            "where": "The 「Sign in」 button in the header, or any protected page.",
+            "what": "Enter email and password and press 「Sign in」.",
+            "why": "Members need an account to order and track deliveries.",
+            "how": "Full page, reached by link or redirect.",
+            "ifBlocked": "Signed-in members are redirected to /account."
+          },
+          "views": {
+            "figma": {
+              "node": "10:21"
+            },
+            "web": {
+              "path": "/login",
+              "image": "shots/web/login-form.webp",
+              "checkedAt": "2026-12-01"
+            },
+            "app": {
+              "path": "/login",
+              "note": "Uses the native keyboard"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/login"
+            ],
+            "codeRefs": [
+              "apps/web/src/pages/login.tsx"
+            ],
+            "guards": [
+              "redirectIfAuthenticated"
+            ],
+            "testRefs": [
+              "apps/web/e2e/login.spec.ts"
+            ]
+          }
+        },
+        {
+          "id": "login-error",
+          "code": "L2",
+          "title": "Login failed",
+          "subtitle": "Wrong password banner",
+          "position": {
+            "col": 1,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "deprecatedIn": "1.2.0",
+            "status": "deprecated"
+          },
+          "conditions": {
+            "who": [
+              "guest"
+            ],
+            "when": "The submitted email or password does not match.",
+            "what": "Read the error and retry or open password reset.",
+            "how": "Inline banner above the form."
+          },
+          "views": {
+            "web": {
+              "path": "/login",
+              "note": "Banner under the title"
+            },
+            "app": null
+          },
+          "agent": {
+            "routes": [
+              "/login"
+            ],
+            "codeRefs": [
+              "apps/web/src/pages/login.tsx"
+            ]
+          }
+        },
+        {
+          "id": "login-social",
+          "code": "L3",
+          "title": "Social login",
+          "position": {
+            "col": 0,
+            "row": 1
+          },
+          "lifecycle": {
+            "since": "1.1.0",
+            "updatedIn": "1.2.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "guest"
+            ],
+            "what": "Continue with a social account.",
+            "how": "Provider buttons under the form.",
+            "ifBlocked": "Unavailable provider buttons are hidden."
+          },
+          "views": {
+            "web": {
+              "path": "/login"
+            },
+            "app": {
+              "path": "/login"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/login"
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "login-form",
+          "to": "login-error",
+          "label": "Wrong password"
+        },
+        {
+          "from": "login-form",
+          "to": "login-social",
+          "label": "Use a social account"
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "title": "Catalog",
+      "subtitle": "Browse and open products",
+      "group": "Shopping",
+      "cards": [
+        {
+          "id": "product-list",
+          "code": "C1",
+          "title": "Product list",
+          "keywords": [
+            "browse",
+            "search"
+          ],
+          "position": {
+            "col": 0,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "guest",
+              "member"
+            ],
+            "when": "Always available.",
+            "where": "The 「Shop」 menu item or the home hero banner.",
+            "what": "Scan products and open one.",
+            "why": "Main entry to every purchase.",
+            "how": "Tap a product card."
+          },
+          "views": {
+            "web": {
+              "path": "/products"
+            },
+            "app": {
+              "path": "/products"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/products"
+            ],
+            "codeRefs": [
+              "apps/web/src/pages/products/index.tsx"
+            ]
+          }
+        },
+        {
+          "id": "product-detail",
+          "code": "C2",
+          "title": "Product detail",
+          "subtitle": "Photos, price, add to cart",
+          "position": {
+            "col": 1,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "updatedIn": "1.2.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "guest",
+              "member"
+            ],
+            "when": "The product exists and is on sale.",
+            "where": "A card on the product list, a search result, or a shared link.",
+            "what": "Choose options and press 「Add to cart」.",
+            "ifBlocked": "Sold-out products show 「Sold out」 and disable the button."
+          },
+          "views": {
+            "web": {
+              "path": "/products/:id",
+              "image": "shots/web/product-detail-v2.webp",
+              "checkedAt": "2026-12-10"
+            },
+            "app": {
+              "path": "/products/:id"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/products/:id"
+            ],
+            "codeRefs": [
+              "apps/web/src/pages/products/[id].tsx"
+            ],
+            "guards": [
+              "productMustBeOnSale"
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "product-list",
+          "to": "product-detail",
+          "label": "Tap a product"
+        }
+      ]
+    },
+    {
+      "id": "checkout",
+      "title": "Checkout",
+      "subtitle": "Pay for the cart",
+      "group": "Shopping",
+      "cards": [
+        {
+          "id": "cart",
+          "code": "K1",
+          "title": "Cart",
+          "position": {
+            "col": 0,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "guest",
+              "member"
+            ],
+            "when": "The cart has at least one item.",
+            "where": "The cart icon in the header.",
+            "what": "Review items and press 「Checkout」.",
+            "ifBlocked": "An empty cart shows 「Your cart is empty」 with a link to the shop."
+          },
+          "views": {
+            "web": {
+              "path": "/cart"
+            },
+            "app": {
+              "path": "/cart"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/cart"
+            ],
+            "codeRefs": [
+              "apps/web/src/pages/cart.tsx"
+            ]
+          }
+        },
+        {
+          "id": "payment",
+          "code": "K2",
+          "title": "Payment",
+          "position": {
+            "col": 1,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "updatedIn": "1.1.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "member"
+            ],
+            "when": "Signed in and the cart is not empty.",
+            "where": "The 「Checkout」 button on the cart.",
+            "what": "Enter card details and press 「Pay」.",
+            "how": "Full page with a payment sheet.",
+            "ifBlocked": "Guests are sent to /login and return here after sign-in.",
+            "why": "Completes the purchase and creates the order."
+          },
+          "views": {
+            "web": {
+              "path": "/checkout/payment",
+              "checkedAt": "2026-11-20"
+            },
+            "app": {
+              "path": "/checkout/payment"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/checkout/payment"
+            ],
+            "codeRefs": [
+              "apps/web/src/pages/checkout/payment.tsx"
+            ],
+            "guards": [
+              "requireMember"
+            ],
+            "testRefs": [
+              "apps/web/e2e/checkout.spec.ts"
+            ]
+          }
+        },
+        {
+          "id": "order-complete",
+          "code": "K3",
+          "title": "Order complete",
+          "subtitle": "Receipt and tracking link",
+          "position": {
+            "col": 2,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.2.0",
+            "status": "draft"
+          },
+          "conditions": {
+            "who": [
+              "member"
+            ],
+            "when": "Right after a successful payment.",
+            "where": "Automatic redirect from the payment page.",
+            "what": "Read the receipt and open order tracking.",
+            "why": "Confirms the purchase and reduces support questions.",
+            "how": "Automatic redirect.",
+            "ifBlocked": "Opening the URL without a paid order redirects to /orders."
+          },
+          "views": {
+            "web": {
+              "path": "/checkout/complete"
+            },
+            "app": {
+              "path": "/checkout/complete"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/checkout/complete"
+            ],
+            "codeRefs": [
+              "apps/web/src/pages/checkout/complete.tsx"
+            ],
+            "guards": [
+              "requirePaidOrder"
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "cart",
+          "to": "payment",
+          "label": "Checkout"
+        },
+        {
+          "from": "payment",
+          "to": "order-complete",
+          "label": "Payment succeeded"
+        }
+      ]
+    },
+    {
+      "id": "admin-orders",
+      "title": "Order management",
+      "subtitle": "Back office",
+      "group": "Admin",
+      "cards": [
+        {
+          "id": "admin-order-list",
+          "code": "A1",
+          "title": "Order list",
+          "surface": "web",
+          "position": {
+            "col": 0,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.2.0",
+            "status": "draft"
+          },
+          "conditions": {
+            "who": [
+              "admin"
+            ],
+            "when": "Signed in as an admin.",
+            "what": "Search orders and change their status.",
+            "ifBlocked": "Non-admins see a 404 page."
+          },
+          "views": {
+            "web": {
+              "path": "/admin/orders"
+            },
+            "app": null
+          },
+          "agent": {
+            "routes": [
+              "/admin/orders"
+            ],
+            "guards": [
+              "requireAdmin"
+            ]
+          }
+        }
+      ],
+      "edges": []
+    }
+  ]
+}

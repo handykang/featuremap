@@ -1,0 +1,151 @@
+{
+  "$schema": "../../../packages/schema/schema/v1-flow.json",
+  "id": "login",
+  "title": "Login",
+  "subtitle": "Sign in with email or social account",
+  "group": "Account",
+  "cards": [
+    {
+      "id": "login-form",
+      "code": "L1",
+      "title": "Login form",
+      "subtitle": "Email and password",
+      "keywords": [
+        "signin",
+        "auth"
+      ],
+      "position": {
+        "col": 0,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "guest"
+        ],
+        "when": "The visitor is signed out.",
+        "where": "The 「Sign in」 button in the header, or any protected page.",
+        "what": "Enter email and password and press 「Sign in」.",
+        "why": "Members need an account to order and track deliveries.",
+        "how": "Full page, reached by link or redirect.",
+        "ifBlocked": "Signed-in members are redirected to /account."
+      },
+      "views": {
+        "figma": {
+          "node": "10:21"
+        },
+        "web": {
+          "path": "/login",
+          "image": "shots/web/login-form.webp",
+          "checkedAt": "2026-12-01"
+        },
+        "app": {
+          "path": "/login",
+          "note": "Uses the native keyboard"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/login"
+        ],
+        "codeRefs": [
+          "apps/web/src/pages/login.tsx"
+        ],
+        "guards": [
+          "redirectIfAuthenticated"
+        ],
+        "testRefs": [
+          "apps/web/e2e/login.spec.ts"
+        ]
+      }
+    },
+    {
+      "id": "login-error",
+      "code": "L2",
+      "title": "Login failed",
+      "subtitle": "Wrong password banner",
+      "position": {
+        "col": 1,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.0.0",
+        "deprecatedIn": "1.2.0",
+        "status": "deprecated"
+      },
+      "conditions": {
+        "who": [
+          "guest"
+        ],
+        "when": "The submitted email or password does not match.",
+        "what": "Read the error and retry or open password reset.",
+        "how": "Inline banner above the form."
+      },
+      "views": {
+        "web": {
+          "path": "/login",
+          "note": "Banner under the title"
+        },
+        "app": null
+      },
+      "agent": {
+        "routes": [
+          "/login"
+        ],
+        "codeRefs": [
+          "apps/web/src/pages/login.tsx"
+        ]
+      }
+    },
+    {
+      "id": "login-social",
+      "code": "L3",
+      "title": "Social login",
+      "position": {
+        "col": 0,
+        "row": 1
+      },
+      "lifecycle": {
+        "since": "1.1.0",
+        "updatedIn": "1.2.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "guest"
+        ],
+        "what": "Continue with a social account.",
+        "how": "Provider buttons under the form.",
+        "ifBlocked": "Unavailable provider buttons are hidden."
+      },
+      "views": {
+        "web": {
+          "path": "/login"
+        },
+        "app": {
+          "path": "/login"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/login"
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "login-form",
+      "to": "login-error",
+      "label": "Wrong password"
+    },
+    {
+      "from": "login-form",
+      "to": "login-social",
+      "label": "Use a social account"
+    }
+  ]
+}

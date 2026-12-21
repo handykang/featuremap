@@ -1,2 +1,182 @@
 # featuremap
-Dual-readable feature &amp; screen flow map for humans and AI agents (versioned, 5W1H, React + beUI)
+
+A feature and screen flow map that **humans and AI agents read from the same JSON**.
+
+Every screen is a card. Every card says who can see it, when, from where, what they do there, why it exists, how it is triggered and what happens when the conditions are not met (**5W1H**). Every card also knows the version it was introduced in. An agent can ask "which screens can an admin reach, and which files guard them?" without reading the whole document.
+
+> Phase 1 (this repository state): schema, loaders, version diff and the CLI. The React viewer (Tailwind v4, Motion, beUI) is Phase 2.
+
+한국어 요약은 [아래](#한국어-요약)에 있습니다.
+
+## Design principles
+
+1. **Strict by default.** Unknown fields are errors, so a typo like `titel` or `ifBlock` fails at once instead of silently disappearing.
+2. **Do not guess.** Every 5W1H field is optional. An empty field means "not verified", which is better than a plausible sentence.
+3. **One model, two layouts.** A single `featuremap.json` and a directory of many files load into the same normalized document.
+4. **Two version axes.** `schemaVersion` is the format. `meta.currentVersion` and `versions[]` are the product.
+5. **Agents read slices.** `featuremap query` returns only the matching cards with their 5W1H, routes and code references.
+
+## Packages
+
+| Package | Purpose |
+| --- | --- |
+| [`@featuremap/schema`](packages/schema) | Zod schemas, generated JSON Schema, `loadFeatureMap`, `diffFeatureMaps`, `queryFeatureMap` |
+| [`@featuremap/cli`](packages/cli) | The `featuremap` binary: `validate`, `snapshot`, `diff`, `query` |
+
+Requirements: Node 20+, pnpm.
+
+```sh
+pnpm install
+pnpm build
+node packages/cli/dist/bin.js validate examples/multi-file
+```
+
+## Layouts
+
+### Single file
+
+```text
+featuremap.json
+```
+
+### Multiple files
+
+```text
+featuremap.config.json     meta + versions[]
+flows/*.json               one flow per file, merged in filename order
+versions/<version>.json    snapshots of released versions
+```
+
+`loadFeatureMap(path)` accepts either a file or a directory. Both produce the same `FeatureMapDocument`, with every snapshot resolved inline.
+
+Snapshots are hybrid: a `versions[]` entry may carry an inline `snapshot: { flows }`, reference a file with `snapshot: "versions/1.1.0.json"`, or omit the field when `versions/<version>.json` exists next to the config.
+
+See [`examples/single-file`](examples/single-file) and [`examples/multi-file`](examples/multi-file).
+
+## Schema
+
+JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift:
+
+| File | Describes |
+| --- | --- |
+| `packages/schema/schema/v1.json` | single `featuremap.json` |
+| `packages/schema/schema/v1-config.json` | `featuremap.config.json` |
+| `packages/schema/schema/v1-flow.json` | `flows/*.json` |
+| `packages/schema/schema/v1-snapshot.json` | `versions/*.json` |
+
+Point editors and agents at it with `"$schema": "./node_modules/@featuremap/schema/schema/v1.json"`. Regenerate with `pnpm schema:generate`.
+
+```jsonc
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "Shopfront",
+    "lang": "en",
+    "frame": "phone",
+    "currentVersion": "1.2.0",
+    "columns": [{ "key": "web", "label": "Web", "kind": "web" }],
+    "surfaces": ["web"],
+    "audiences": { "guest": { "label": "Guest" }, "member": { "label": "Member", "tone": "sky" } },
+    "staleAfterDays": 30
+  },
+  "versions": [
+    { "version": "1.1.0", "releasedAt": "2026-11-20", "title": "Social login", "snapshot": "versions/1.1.0.json" }
+  ],
+  "flows": [
+    {
+      "id": "checkout",
+      "title": "Checkout",
+      "cards": [
+        {
+          "id": "payment",
+          "title": "Payment",
+          "lifecycle": { "since": "1.0.0", "updatedIn": "1.1.0", "status": "active" },
+          "conditions": {
+            "who": ["member"],
+            "when": "Signed in and the cart is not empty.",
+            "where": "The 「Checkout」 button on the cart.",
+            "what": "Enter card details and press 「Pay」.",
+            "why": "Completes the purchase and creates the order.",
+            "how": "Full page with a payment sheet.",
+            "ifBlocked": "Guests are sent to /login and return here after sign-in."
+          },
+          "views": { "web": { "path": "/checkout/payment", "image": "shots/payment.webp", "checkedAt": "2026-12-01" } },
+          "agent": { "routes": ["/checkout/payment"], "codeRefs": ["src/pages/payment.tsx"], "guards": ["requireMember"], "testRefs": ["e2e/checkout.spec.ts"] }
+        }
+      ],
+      "edges": []
+    }
+  ]
+}
+```
+
+### Cross validation
+
+Beyond field shapes, the loader reports:
+
+- duplicate `flow.id`, duplicate `card.id` (unique across the whole document) and duplicate versions
+- `edges[].from` / `to` that are not cards of the same flow
+- `conditions.who` entries that are not keys of `meta.audiences`
+- `views` keys that are not keys of `meta.columns`
+- `meta.surfaces`, `card.surface` and `edge.surface` that do not match the columns and surfaces
+- snapshot files whose `version` differs from their entry, files in `versions/` that no entry references, and snapshot paths that escape the directory
+
+## CLI
+
+`<path>` is a JSON file or a directory containing `featuremap.config.json`.
+
+```sh
+featuremap validate <path> [--json]
+featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
+featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
+featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
+```
+
+- **validate** loads and validates. It exits with 1 when anything is wrong.
+- **snapshot** writes the current flows to `versions/<v>.json`, sets `meta.currentVersion` and adds or completes the `versions[]` entry. It refuses to overwrite an existing snapshot without `--force`.
+- **diff** compares two versions, or a version with `current`, and reports added, removed and changed flows, cards and edges. Changed cards list `conditions` per 5W1H field, `views` per column, `lifecycle` and `agent`.
+- **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references.
+
+```sh
+featuremap diff examples/multi-file --from 1.1.0 --to current
+featuremap query examples/multi-file --who admin --format md
+```
+
+## Library
+
+```ts
+import { loadFeatureMap, diffFeatureMaps, queryFeatureMap, resolveVersionFlows } from '@featuremap/schema'
+
+const doc = await loadFeatureMap('examples/multi-file')
+const from = resolveVersionFlows(doc, '1.1.0')
+const diff = diffFeatureMaps({ flows: from.flows }, doc)
+const admin = queryFeatureMap(doc, { who: 'admin' })
+```
+
+## Development
+
+```sh
+pnpm install
+pnpm build
+pnpm typecheck
+pnpm test
+```
+
+## Roadmap
+
+- **Phase 1** (done here): schema, JSON Schema, single and multi file loaders, version diff, CLI.
+- **Phase 2**: React viewer with Tailwind v4, Motion and beUI: canvas of cards, version switcher, 5W1H panel, stale `checkedAt` markers.
+- **Later**: Figma sync, screenshot capture, MCP server for agents, migration tooling for future `schemaVersion`s.
+
+## 한국어 요약
+
+featuremap 은 화면 흐름 문서를 **사람과 AI 에이전트가 같은 JSON 으로** 읽게 하는 도구입니다.
+
+- 카드마다 육하원칙(`conditions`: who / when / where / what / why / how / ifBlocked)과 버전 정보(`lifecycle`)를 담습니다. 모든 필드는 선택이므로 확인하지 못한 항목은 비워 둡니다.
+- 미정의 필드와 오타는 즉시 에러입니다. `who` 의 audience 키, `views` 의 컬럼 키, 엣지의 카드 ID 는 교차 검증합니다.
+- 단일 `featuremap.json` 과 `featuremap.config.json` + `flows/*.json` + `versions/*.json` 디렉터리를 같은 방식으로 불러옵니다.
+- `featuremap diff` 는 버전 간 변경을 카드·5W1H 필드 단위로 보여 주고, `featuremap query` 는 에이전트가 필요한 화면만 가져가도록 돕습니다.
+
+## License
+
+MIT

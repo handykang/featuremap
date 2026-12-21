@@ -1,0 +1,70 @@
+{
+  "$schema": "../../packages/schema/schema/v1-config.json",
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "Shopfront",
+    "lang": "en",
+    "frame": "phone",
+    "currentVersion": "1.2.0",
+    "columns": [
+      {
+        "key": "figma",
+        "label": "Figma",
+        "short": "FG",
+        "kind": "figma"
+      },
+      {
+        "key": "web",
+        "label": "Web",
+        "short": "WB",
+        "kind": "web"
+      },
+      {
+        "key": "app",
+        "label": "App",
+        "short": "AP",
+        "kind": "app"
+      }
+    ],
+    "surfaces": [
+      "web",
+      "app"
+    ],
+    "audiences": {
+      "guest": {
+        "label": "Guest",
+        "tone": "neutral"
+      },
+      "member": {
+        "label": "Member",
+        "tone": "sky"
+      },
+      "admin": {
+        "label": "Admin",
+        "tone": "violet"
+      }
+    },
+    "staleAfterDays": 30
+  },
+  "versions": [
+    {
+      "version": "1.0.0",
+      "releasedAt": "2026-10-01",
+      "title": "Launch",
+      "summary": "Login, catalog and checkout.",
+      "snapshot": "versions/1.0.0.json"
+    },
+    {
+      "version": "1.1.0",
+      "releasedAt": "2026-11-20",
+      "title": "Social login",
+      "summary": "Added social login and payment sheet.",
+      "snapshot": "versions/1.1.0.json"
+    },
+    {
+      "version": "1.2.0",
+      "title": "Order confirmation",
+      "summary": "In progress: order complete page and admin orders."
+    }
+  ]
+}

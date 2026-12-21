@@ -1,0 +1,113 @@
+import type {
+  CardChange,
+  EdgeChange,
+  FeatureMapDiff,
+  FieldChange,
+  FieldChanges,
+  FlowChange,
+  QueryMatch,
+  QueryResult,
+} from '@featuremap/schema'
+
+function show(value: unknown): string {
+  if (value === undefined) return '_(none)_'
+  if (value === null) return '`null`'
+  if (typeof value === 'string') return `"${value}"`
+  return `\`${JSON.stringify(value)}\``
+}
+
+function fieldLines(changes: FieldChanges | undefined, indent: string): string[] {
+  return Object.entries(changes ?? {}).map(
+    ([field, change]) => `${indent}- \`${field}\`: ${show(change.before)} → ${show(change.after)}`,
+  )
+}
+
+function viewLines(views: Record<string, FieldChange<unknown>> | undefined, indent: string): string[] {
+  return Object.entries(views ?? {}).flatMap(([column, change]) => {
+    const before = (change.before ?? {}) as Record<string, unknown>
+    const after = (change.after ?? {}) as Record<string, unknown>
+    if (change.before == null || change.after == null) {
+      return [`${indent}- \`${column}\`: ${show(change.before)} → ${show(change.after)}`]
+    }
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()
+    return keys
+      .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      .map((key) => `${indent}- \`${column}.${key}\`: ${show(before[key])} → ${show(after[key])}`)
+  })
+}
+
+function cardLines(change: CardChange): string[] {
+  const heading = `- **${change.type}** \`${change.id}\` ${change.title}`
+  if (change.type !== 'changed') return [heading]
+  const sections: Array<[string, string[]]> = [
+    ['fields', fieldLines(change.fields, '    ')],
+    ['lifecycle', fieldLines(change.lifecycle, '    ')],
+    ['conditions (5W1H)', fieldLines(change.conditions, '    ')],
+    ['views', viewLines(change.views, '    ')],
+    ['agent', fieldLines(change.agent, '    ')],
+  ]
+  return [
+    heading,
+    ...sections.filter(([, lines]) => lines.length > 0).flatMap(([name, lines]) => [`  - ${name}`, ...lines]),
+  ]
+}
+
+function edgeLine(change: EdgeChange): string {
+  const label = change.label ? ` "${change.label}"` : ''
+  return `- **${change.type}** \`${change.from}\` → \`${change.to}\`${label}`
+}
+
+function flowLines(flow: FlowChange): string[] {
+  return [
+    `### ${flow.type === 'changed' ? '' : `${flow.type}: `}${flow.title} (\`${flow.id}\`)`,
+    '',
+    ...fieldLines(flow.fields, ''),
+    ...(flow.cards.length > 0 ? ['**Cards**', '', ...flow.cards.flatMap(cardLines), ''] : []),
+    ...(flow.edges.length > 0 ? ['**Edges**', '', ...flow.edges.map(edgeLine), ''] : []),
+  ]
+}
+
+export function formatDiffMarkdown(from: string, to: string, diff: FeatureMapDiff): string {
+  const { summary } = diff
+  const count = (c: { added: number; removed: number; changed: number }) =>
+    `+${c.added} / -${c.removed} / ~${c.changed}`
+  const lines = [
+    `# featuremap diff: ${from} → ${to}`,
+    '',
+    `- flows: ${count(summary.flows)}`,
+    `- cards: ${count(summary.cards)}`,
+    `- edges: ${count(summary.edges)}`,
+    '',
+  ]
+  if (diff.flows.length === 0) return `${[...lines, 'No changes.'].join('\n')}\n`
+  return `${[...lines, ...diff.flows.flatMap(flowLines)].join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`
+}
+
+function matchLines(match: QueryMatch): string[] {
+  const conditions = match.conditions
+  const lines = [`## ${match.title} (\`${match.id}\`) — ${match.flowTitle}`]
+  if (match.subtitle) lines.push(match.subtitle)
+  if (match.lifecycle) {
+    const parts = Object.entries(match.lifecycle).map(([key, value]) => `${key}=${value}`)
+    lines.push(`- lifecycle: ${parts.join(', ')}`)
+  }
+  if (conditions) {
+    if (conditions.who) lines.push(`- who: ${conditions.who.join(', ')}`)
+    for (const key of ['when', 'where', 'what', 'why', 'how', 'ifBlocked'] as const) {
+      if (conditions[key]) lines.push(`- ${key}: ${conditions[key]}`)
+    }
+  }
+  if (match.agent?.routes) lines.push(`- routes: ${match.agent.routes.join(', ')}`)
+  if (match.agent?.codeRefs) lines.push(`- code: ${match.agent.codeRefs.join(', ')}`)
+  if (match.agent?.guards) lines.push(`- guards: ${match.agent.guards.join(', ')}`)
+  if (match.agent?.testRefs) lines.push(`- tests: ${match.agent.testRefs.join(', ')}`)
+  if (match.from) lines.push(`- from: ${match.from.map((link) => link.card + (link.label ? ` ("${link.label}")` : '')).join(', ')}`)
+  if (match.to) lines.push(`- to: ${match.to.map((link) => link.card + (link.label ? ` ("${link.label}")` : '')).join(', ')}`)
+  if (match.note) lines.push(`- note: ${match.note}`)
+  return [...lines, '']
+}
+
+export function formatQueryMarkdown(result: QueryResult): string {
+  const header = `# featuremap query: ${result.total} card${result.total === 1 ? '' : 's'}`
+  return `${[header, '', ...result.matches.flatMap(matchLines)].join('\n').trimEnd()}\n`
+}
