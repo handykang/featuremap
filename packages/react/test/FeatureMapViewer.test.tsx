@@ -192,6 +192,9 @@ describe('FeatureMapViewer', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Payment details' })
     expect(within(dialog).getByText('Before / After Compare')).toBeInTheDocument()
+    for (const label of ['Who', 'When', 'Where', 'What', 'Why', 'How']) {
+      expect(within(dialog).getByText(label)).toBeInTheDocument()
+    }
     expect(within(dialog).getByText('If Blocked')).toBeInTheDocument()
     expect(within(dialog).getByRole('slider')).toBeInTheDocument()
     // Collapsible measures its inner box only, so padding on the outer box clips the last row.

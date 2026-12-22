@@ -300,7 +300,7 @@ export function CanvasView({
           )}
         </div>
         <div className="glass pointer-events-auto hidden rounded-xl px-3 py-1.5 text-[11.5px] text-muted-foreground md:block">
-          Drag canvas to pan · Hover a card for 5W1H · Click to pin details
+          Drag canvas to pan · Hover a card for who/where · Click for full 5W1H
         </div>
       </div>
 

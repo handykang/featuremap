@@ -7,6 +7,7 @@ import type { Rect, Size } from '../model/minimap'
 import { cn } from '../lib/utils'
 
 const POPOVER_WIDTH = 300
+const POPOVER_ROWS = W5H1_ROWS.filter(({ field }) => field === 'who' || field === 'where')
 
 export interface CardConditionsPopoverProps {
   id: string
@@ -37,7 +38,7 @@ export function CardConditionsPopover({ id, meta, card, anchor, stage }: CardCon
         {card.code ? `${card.code} · ${card.title}` : card.title}
       </div>
       <dl>
-        {W5H1_ROWS.map(({ field, label, ko }) => {
+        {POPOVER_ROWS.map(({ field, label, ko }) => {
           const value = formatConditionValue(card.conditions?.[field], meta)
           return (
             <div

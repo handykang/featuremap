@@ -147,14 +147,14 @@ describe('CanvasView', () => {
     expect((cursor.y - after.y) / after.zoom).toBeCloseTo((cursor.y - before.y) / before.zoom)
   })
 
-  it('shows 5W1H while a card is hovered and hides it on leave', () => {
+  it('shows only who and where while a card is hovered and hides it on leave', () => {
     renderCanvas()
     const node = document.querySelector('[data-canvas-node]')!
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
     fireEvent.pointerEnter(node)
     const popover = screen.getByRole('tooltip')
-    expect(popover.querySelectorAll('dt')).toHaveLength(6)
+    expect([...popover.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Who 누가', 'Where 어디서'])
     expect(node).toHaveAttribute('aria-describedby', popover.id)
 
     fireEvent.pointerLeave(node)
