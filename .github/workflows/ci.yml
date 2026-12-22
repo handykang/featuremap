@@ -24,3 +24,5 @@ jobs:
       - run: node packages/cli/dist/bin.js validate examples/single-file/featuremap.json
       - run: node packages/cli/dist/bin.js validate examples/multi-file
       - run: node packages/cli/dist/bin.js validate examples/photosorter
+      - run: node packages/cli/dist/bin.js build examples/photosorter -o "$RUNNER_TEMP/featuremap-dist"
+      - run: test -f "$RUNNER_TEMP/featuremap-dist/index.html" && test -f "$RUNNER_TEMP/featuremap-dist/featuremap-assets/shots/landing-v1.1.webp"

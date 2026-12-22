@@ -1,4 +1,6 @@
 import { FeatureMapValidationError, VersionResolutionError, formatIssue } from '@featuremap/schema'
+import { buildCommand } from './commands/build.js'
+import { devCommand } from './commands/dev.js'
 import { diffCommand } from './commands/diff.js'
 import { queryCommand } from './commands/query.js'
 import { snapshotCommand } from './commands/snapshot.js'
@@ -12,6 +14,8 @@ Commands:
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
   diff     <path> --from <v1> --to <v2|current> [--format md|json]
   query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
+  dev      <path> [--port <n>] [--host <addr>] [--open]
+  build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
 
 <path> is a single featuremap JSON file or a directory containing featuremap.config.json.
 `
@@ -21,6 +25,8 @@ const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> =
   snapshot: snapshotCommand,
   diff: diffCommand,
   query: queryCommand,
+  dev: devCommand,
+  build: buildCommand,
 }
 
 export async function run(argv: string[], io: CliIo): Promise<number> {

@@ -144,12 +144,24 @@ featuremap validate <path> [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
+featuremap dev      <path> [--port <n>] [--host <addr>] [--open]
+featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
 ```
 
 - **validate** loads and validates. It exits with 1 when anything is wrong.
 - **snapshot** writes the current flows to `versions/<v>.json`, sets `meta.currentVersion` and adds or completes the `versions[]` entry. It refuses to overwrite an existing snapshot without `--force`.
 - **diff** compares two versions, or a version with `current`, and reports added, removed and changed flows, cards and edges. Changed cards list `conditions` per 5W1H field, `views` per column, `lifecycle` and `agent`.
 - **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references.
+
+- **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json` and `versions/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
+- **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
+
+```sh
+featuremap dev examples/photosorter --open
+featuremap build examples/photosorter -o dist-featuremap --base /docs/featuremap/
+```
+
+The viewer reads `window.__FEATUREMAP_DATA__` if present, otherwise `./featuremap-bundle.json` (or `/__featuremap/data.json` under `dev`).
 
 ```sh
 featuremap diff examples/multi-file --from 1.1.0 --to current
@@ -171,7 +183,7 @@ const admin = queryFeatureMap(doc, { who: 'admin' })
 
 ```sh
 pnpm install
-pnpm build
+pnpm build       # schema -> react -> viewer -> cli (the CLI embeds apps/viewer/dist)
 pnpm typecheck
 pnpm test
 ```
