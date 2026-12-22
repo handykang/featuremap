@@ -1,114 +1,85 @@
+<div align="center">
+
 # featuremap
 
-A feature and screen flow map that **humans and AI agents read from the same JSON**.
+**One source-of-truth JSON for both _human visual flow reviews_ and _AI agent context_ — versioned, 5W1H entry conditions, built with React + beUI.**
 
-Every screen is a card. Every card says who can see it, when, from where, what they do there, why it exists, how it is triggered and what happens when the conditions are not met (**5W1H**). Every card also knows the version it was introduced in. An agent can ask "which screens can an admin reach, and which files guard them?" without reading the whole document.
+[![CI](https://github.com/handykang/featuremap/actions/workflows/ci.yml/badge.svg)](https://github.com/handykang/featuremap/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/live%20demo-handykang.github.io%2Ffeaturemap-6366f1)](https://handykang.github.io/featuremap/)
+[![한국어 README](https://img.shields.io/badge/README-한국어-lightgrey)](README.ko.md)
 
-## Live demo
+[**Live Demo**](https://handykang.github.io/featuremap/) · [Quick Start](#quick-start-60-seconds) · [CLI](#cli-reference) · [For AI agents](#for-ai-agents) · [한국어](README.ko.md)
 
-**https://handykang.github.io/featuremap/**
+<img src="docs/assets/viewer-canvas-dark.webp" alt="featuremap viewer: canvas of PhotoSorter screen cards with a 1.0.0 to 1.1.0 version diff (dark theme)" width="900">
 
-The demo opens the [PhotoSorter](examples/photosorter) dataset with real screenshots captured from the public app. It starts on the `1.0.0 → 1.1.0` diff, so one click on the *First screen* card opens the Before/After slider with the real images.
+</div>
 
-- **List and canvas views** of every screen card, grouped by flow.
-- **Version diff** (`Added` / `Changed` / `Removed`) with per-field 5W1H changes.
-- **Detail drawer** with 5W1H, agent bindings (routes, code refs, guards, tests) and a Before/After slider.
-- **Dataset switcher** for PhotoSorter, Shopfront (multi-file) and Single-file, plus a *JSON* button to load your own files.
-- Light and dark themes, command palette (`⌘K`).
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/viewer-detail-diff.webp" alt="Detail drawer with Before/After slider, 5W1H field diff and agent bindings"></td>
+    <td width="50%"><img src="docs/assets/viewer-canvas-chulgang.webp" alt="Canvas view of the 출강이오 sample with Added and Changed cards"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Detail drawer: Before/After slider, 5W1H field diff, agent bindings</sub></td>
+    <td align="center"><sub>Canvas branches for the 출강이오 (Chulgang) sample</sub></td>
+  </tr>
+</table>
 
-The deploy workflow is [`deploy-pages.yml`](.github/workflows/deploy-pages.yml). To serve the app from a sub path locally, build with `VITE_BASE_PATH=/featuremap/ pnpm build` (default `/`).
+## Why featuremap?
 
-> Phase 1 (schema, loaders, version diff, CLI) and Phase 2 (React viewer, Tailwind v4, Motion, beUI) are both in this repository.
-
-한국어 요약은 [아래](#한국어-요약)에 있습니다. 라이브 데모: <https://handykang.github.io/featuremap/>
-
-## For AI agents
-
-Point an agent at [`llms.txt`](llms.txt) (also served at <https://handykang.github.io/featuremap/llms.txt>). It covers the schema, the CLI and how to write 5W1H cards.
-
-## Share a view
-
-The demo keeps its state in the URL, so you can send a teammate an exact screen or version diff. Use the **링크 복사 (Copy link)** button in the top bar, or build the link yourself:
-
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`
-
-Unknown `flow`, `card`, `v` or `diff` values fall back to the defaults. Example: <https://handykang.github.io/featuremap/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>
-
-JSON uploads in the demo are limited to 5MB per file, 50 files and 15MB in total.
-
-## Design principles
-
-1. **Strict by default.** Unknown fields are errors, so a typo like `titel` or `ifBlock` fails at once instead of silently disappearing.
-2. **Do not guess.** Every 5W1H field is optional. An empty field means "not verified", which is better than a plausible sentence.
-3. **One model, two layouts.** A single `featuremap.json` and a directory of many files load into the same normalized document.
-4. **Two version axes.** `schemaVersion` is the format. `meta.currentVersion` and `versions[]` are the product.
-5. **Agents read slices.** `featuremap query` returns only the matching cards with their 5W1H, routes and code references.
-
-## Packages
-
-| Package | Purpose |
+| Screen specs and Figma files today | featuremap |
 | --- | --- |
-| [`@featuremap/schema`](packages/schema) | Zod schemas, generated JSON Schema, `loadFeatureMap`, `diffFeatureMaps`, `queryFeatureMap` |
-| [`@featuremap/cli`](packages/cli) | The `featuremap` binary: `validate`, `snapshot`, `diff`, `query` |
+| Versions live in file names and chat threads. Nobody can say what changed in 1.1.0. | **Versioned by design.** `versions[]` and per-version snapshots give a hybrid diff down to the 5W1H field. |
+| The spec shows a screen but not **when** it appears. Conditions live in someone's head. | **5W1H `conditions`** on every card: `who`, `when`, `where`, `what`, `why`, `how`, `ifBlocked`. |
+| AI agents cannot read screenshots or Figma frames, so they guess routes and guards. | **`agent` bindings** (`routes`, `codeRefs`, `guards`, `testRefs`) and `featuremap query` return only the slice an agent needs. |
+| Reviewers get a PDF or a wall of frames. | **Interactive React + beUI viewer** with list, canvas, Before/After slider and shareable URL deep links. |
 
-Requirements: Node 20+, pnpm.
+The same JSON feeds the viewer for humans and the CLI for agents. Nothing is copied between them.
+
+## Features
+
+| | Feature | What you get |
+| --- | --- | --- |
+| 🧠 | **Dual-Readable Schema** | One strict document: a visual card for people, `agent` context for AI. Unknown fields are errors, so typos fail fast. |
+| 📁 | **Single-File or Multi-File JSON** | `featuremap.json`, or `featuremap.config.json` + `flows/*.json` + `versions/*.json`. Both load into the same normalized document. |
+| ⏱️ | **First-Class Versioning & Visual Diff** | `featuremap snapshot` / `featuremap diff`, plus a Before/After slider and per-field 5W1H diff in the viewer. |
+| 🎯 | **5W1H Entry Conditions** | `who`, `when`, `where`, `what`, `why`, `how` and `ifBlocked`. Every field is optional: empty means "not verified". |
+| ⚛️ | **React 19 + Tailwind CSS v4 + Motion + beUI** | An embeddable `<FeatureMapViewer />` built with [beUI](https://beui.dev), also served by `featuremap dev` and exported by `featuremap build`. |
+
+## Quick Start (60 seconds)
+
+Requirements: Node 20+ and pnpm. The packages are not published to npm yet, so build from source.
 
 ```sh
-pnpm install
-pnpm build
-node packages/cli/dist/bin.js validate examples/multi-file
+git clone https://github.com/handykang/featuremap.git
+cd featuremap
+pnpm install && pnpm build
+
+alias featuremap="node $PWD/packages/cli/dist/bin.js"
+
+featuremap validate examples/photosorter
+featuremap dev examples/photosorter --open
 ```
 
-## Layouts
+`featuremap dev` serves the viewer on `http://127.0.0.1:4173` and live-reloads when the JSON changes.
 
-### Single file
+Your first map: save this as `featuremap.json` and run `featuremap validate featuremap.json`.
 
-```text
-featuremap.json
-```
-
-### Multiple files
-
-```text
-featuremap.config.json     meta + versions[]
-flows/*.json               one flow per file, merged in filename order
-versions/<version>.json    snapshots of released versions
-```
-
-`loadFeatureMap(path)` accepts either a file or a directory. Both produce the same `FeatureMapDocument`, with every snapshot resolved inline.
-
-Snapshots are hybrid: a `versions[]` entry may carry an inline `snapshot: { flows }`, reference a file with `snapshot: "versions/1.1.0.json"`, or omit the field when `versions/<version>.json` exists next to the config.
-
-See [`examples/single-file`](examples/single-file) and [`examples/multi-file`](examples/multi-file).
-
-## Schema
-
-JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift:
-
-| File | Describes |
-| --- | --- |
-| `packages/schema/schema/v1.json` | single `featuremap.json` |
-| `packages/schema/schema/v1-config.json` | `featuremap.config.json` |
-| `packages/schema/schema/v1-flow.json` | `flows/*.json` |
-| `packages/schema/schema/v1-snapshot.json` | `versions/*.json` |
-
-Point editors and agents at it with `"$schema": "./node_modules/@featuremap/schema/schema/v1.json"`. Regenerate with `pnpm schema:generate`.
-
-```jsonc
+```json
 {
+  "$schema": "./node_modules/@featuremap/schema/schema/v1.json",
   "schemaVersion": "1.0",
   "meta": {
     "name": "Shopfront",
-    "lang": "en",
-    "frame": "mobile",
-    "currentVersion": "1.2.0",
+    "frame": "desktop",
+    "currentVersion": "1.1.0",
     "columns": [{ "key": "web", "label": "Web", "kind": "web" }],
-    "surfaces": ["web"],
-    "audiences": { "guest": { "label": "Guest" }, "member": { "label": "Member", "tone": "sky" } },
-    "staleAfterDays": 30
+    "audiences": { "guest": { "label": "Guest" }, "member": { "label": "Member" } }
   },
   "versions": [
-    { "version": "1.1.0", "releasedAt": "2026-11-20", "title": "Social login", "snapshot": "versions/1.1.0.json" }
+    { "version": "1.0.0", "releasedAt": "2026-10-01", "title": "Launch" },
+    { "version": "1.1.0", "releasedAt": "2026-11-20", "title": "Social login" }
   ],
   "flows": [
     {
@@ -128,8 +99,13 @@ Point editors and agents at it with `"$schema": "./node_modules/@featuremap/sche
             "how": "Full page with a payment sheet.",
             "ifBlocked": "Guests are sent to /login and return here after sign-in."
           },
-          "views": { "web": { "path": "/checkout/payment", "image": "shots/payment.webp", "checkedAt": "2026-12-01" } },
-          "agent": { "routes": ["/checkout/payment"], "codeRefs": ["src/pages/payment.tsx"], "guards": ["requireMember"], "testRefs": ["e2e/checkout.spec.ts"] }
+          "views": { "web": { "path": "/checkout/payment" } },
+          "agent": {
+            "routes": ["/checkout/payment"],
+            "codeRefs": ["src/pages/payment.tsx"],
+            "guards": ["requireMember"],
+            "testRefs": ["e2e/checkout.spec.ts"]
+          }
         }
       ],
       "edges": []
@@ -138,18 +114,30 @@ Point editors and agents at it with `"$schema": "./node_modules/@featuremap/sche
 }
 ```
 
-### Cross validation
+Then freeze a version, change the map and compare:
 
-Beyond field shapes, the loader reports:
+```sh
+featuremap snapshot featuremap.json --version 1.1.0
+featuremap diff featuremap.json --from 1.1.0 --to current
+featuremap query featuremap.json --who member --format md
+```
 
-- duplicate `flow.id`, duplicate `card.id` (unique across the whole document) and duplicate versions
-- `edges[].from` / `to` that are not cards of the same flow
-- `conditions.who` entries that are not keys of `meta.audiences`
-- `views` keys that are not keys of `meta.columns`
-- `meta.surfaces`, `card.surface` and `edge.surface` that do not match the columns and surfaces
-- snapshot files whose `version` differs from their entry, files in `versions/` that no entry references, and snapshot paths that escape the directory
+Embed the viewer in your own React app:
 
-## CLI
+```tsx
+import { FeatureMapViewer } from '@featuremap/react'
+import '@featuremap/react/styles.css'
+import { parseFeatureMap } from '@featuremap/schema/browser'
+import raw from './featuremap.json'
+
+const document = parseFeatureMap(raw)
+
+export function Flows() {
+  return <FeatureMapViewer document={document} defaultView="canvas" defaultTheme="dark" />
+}
+```
+
+## CLI reference
 
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.
 
@@ -200,6 +188,61 @@ const diff = diffFeatureMaps({ flows: from.flows }, doc)
 const admin = queryFeatureMap(doc, { who: 'admin' })
 ```
 
+## Layouts
+
+```text
+featuremap.json                 single file
+
+featuremap.config.json          multiple files: meta + versions[]
+flows/*.json                    one flow per file, merged in filename order
+versions/<version>.json         snapshots of released versions
+```
+
+`loadFeatureMap(path)` accepts either a file or a directory. A `versions[]` entry may carry an inline `snapshot: { flows }`, reference a file with `snapshot: "versions/1.1.0.json"`, or omit the field when `versions/<version>.json` exists next to the config.
+
+JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json` and `v1-snapshot.json`. Regenerate with `pnpm schema:generate`.
+
+Beyond field shapes, the loader cross-validates duplicate ids, edges that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys missing from `meta.columns`, and snapshot files that do not match their `versions[]` entry or escape the directory.
+
+## For AI agents
+
+Point an agent at [`llms.txt`](llms.txt) (also served at <https://handykang.github.io/featuremap/llms.txt>). It covers the schema, the CLI and how to write 5W1H cards. Agents should call `featuremap query` for a slice instead of reading the whole document.
+
+## Share a view
+
+The demo keeps its state in the URL. Use the **Copy link** button in the top bar, or build the link yourself:
+
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`
+
+Example: <https://handykang.github.io/featuremap/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>. JSON uploads in the demo are limited to 5MB per file, 50 files and 15MB in total.
+
+## Monorepo packages
+
+| Path | Purpose |
+| --- | --- |
+| [`packages/schema`](packages/schema) | `@featuremap/schema`: Zod schemas, generated JSON Schema, `loadFeatureMap`, `diffFeatureMaps`, `queryFeatureMap` |
+| [`packages/cli`](packages/cli) | `@featuremap/cli`: the `featuremap` binary; embeds the built viewer for `dev` and `build` |
+| [`packages/react`](packages/react) | `@featuremap/react`: the embeddable `<FeatureMapViewer />` (React 19, Tailwind CSS v4, Motion, beUI) |
+| [`apps/web`](apps/web) | The live demo at <https://handykang.github.io/featuremap/>, deployed by [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) |
+| [`apps/viewer`](apps/viewer) | The standalone viewer bundle that the CLI embeds and serves |
+
+## Example datasets
+
+| Path | Shows |
+| --- | --- |
+| [`examples/photosorter`](examples/photosorter) | Real screenshots of the public PhotoSorter app, two versions (1.0.0 → 1.1.0) |
+| [`examples/chulgang`](examples/chulgang) | Korean sample (출강이오) with a branching canvas and 2.0.0 → 2.1.0 diff |
+| [`examples/multi-file`](examples/multi-file) | `featuremap.config.json` + `flows/*.json` + `versions/*.json` |
+| [`examples/single-file`](examples/single-file) | One `featuremap.json` |
+
+## Design principles
+
+1. **Strict by default.** A typo like `titel` or `ifBlock` fails at once instead of silently disappearing.
+2. **Do not guess.** An empty 5W1H field means "not verified", which is better than a plausible sentence.
+3. **One model, two layouts.** Single file and directory load into the same document.
+4. **Two version axes.** `schemaVersion` is the format. `meta.currentVersion` and `versions[]` are the product.
+5. **Agents read slices.** `featuremap query` returns only the matching cards.
+
 ## Development
 
 ```sh
@@ -209,23 +252,12 @@ pnpm typecheck
 pnpm test
 ```
 
+To serve the demo from a sub path, build with `VITE_BASE_PATH=/featuremap/ pnpm build` (default `/`).
+
 ## Roadmap
 
-- **Phase 1** (done): schema, JSON Schema, single and multi file loaders, version diff, CLI.
-- **Phase 2** (done): React viewer with Tailwind v4, Motion and beUI: canvas of cards, version switcher, 5W1H panel, stale `checkedAt` markers.
-- **Phase 3**: live demo on GitHub Pages with real screenshots (PhotoSorter).
-- **Later**: Figma sync, screenshot capture, MCP server for agents, migration tooling for future `schemaVersion`s.
-
-## 한국어 요약
-
-featuremap 은 화면 흐름 문서를 **사람과 AI 에이전트가 같은 JSON 으로** 읽게 하는 도구입니다.
-
-- 카드마다 육하원칙(`conditions`: who / when / where / what / why / how / ifBlocked)과 버전 정보(`lifecycle`)를 담습니다. 모든 필드는 선택이므로 확인하지 못한 항목은 비워 둡니다.
-- 미정의 필드와 오타는 즉시 에러입니다. `who` 의 audience 키, `views` 의 컬럼 키, 엣지의 카드 ID 는 교차 검증합니다.
-- 단일 `featuremap.json` 과 `featuremap.config.json` + `flows/*.json` + `versions/*.json` 디렉터리를 같은 방식으로 불러옵니다.
-- 라이브 데모(<https://handykang.github.io/featuremap/>)는 실제 앱 PhotoSorter 의 스크린샷으로 목록·캔버스·상세 드로어·Before/After 슬라이더를 보여 줍니다. 데이터는 [`examples/photosorter`](examples/photosorter) 입니다.
-- `featuremap diff` 는 버전 간 변경을 카드·5W1H 필드 단위로 보여 주고, `featuremap query` 는 에이전트가 필요한 화면만 가져가도록 돕습니다.
+Done: schema and loaders, version diff, CLI (`dev`, `build`, `migrate`), React viewer, live demo with real screenshots. Later: Figma sync, screenshot capture, an MCP server for agents, migration tooling for future `schemaVersion`s.
 
 ## License
 
-MIT
+[MIT](LICENSE)
