@@ -205,3 +205,59 @@ describe('FeatureMapViewer', () => {
     expect(screen.getByRole('dialog', { name: 'Order complete details' })).toBeInTheDocument()
   })
 })
+
+describe('dropdown portal + minimap viewport', () => {
+  let doc: Awaited<ReturnType<typeof loadFeatureMap>>
+
+  beforeAll(async () => {
+    installBrowserShims()
+    doc = await loadFeatureMap(multiFileDir)
+  })
+
+  afterEach(() => {
+    cleanup()
+    document.documentElement.classList.remove('dark')
+  })
+
+  it('renders the version listbox in document.body, outside the overflow-hidden header', async () => {
+    const user = userEvent.setup()
+    render(<FeatureMapViewer document={doc} now={new Date(Date.UTC(2026, 11, 22))} />)
+
+    await user.click(document.querySelector('button[aria-haspopup="listbox"]') as HTMLElement)
+
+    const listbox = await screen.findByRole('listbox')
+    expect(listbox.closest('header')).toBeNull()
+    expect(listbox.parentElement).toBe(document.body)
+    expect(listbox).toHaveClass('fixed')
+    const options = within(listbox).getAllByRole('option')
+    expect(options.length).toBeGreaterThan(0)
+
+    await user.click(options[0] as HTMLElement)
+    expect(screen.queryByRole('listbox', { hidden: false })).toBeNull()
+  })
+
+  it('renders the viewport rectangle inside the canvas overview minimap', () => {
+    render(
+      <FeatureMapViewer
+        document={doc}
+        defaultView="canvas"
+        now={new Date(Date.UTC(2026, 11, 22))}
+      />,
+    )
+    const rect = screen.getByTestId('minimap-viewport')
+    expect(screen.getByTestId('canvas-minimap')).toContainElement(rect)
+    expect(rect.style.width).not.toBe('')
+  })
+})
+
+describe('chulgang sample dataset', () => {
+  it('loads with four roles, three groups, ten cards and a 2.0.0 → 2.1.0 diff', async () => {
+    const chulgang = await loadFeatureMap(path.resolve(process.cwd(), 'examples/chulgang'))
+    expect(chulgang.meta.name).toBe('출강이오 (Chulgang)')
+    expect(Object.keys(chulgang.meta.audiences ?? {}).sort()).toEqual(['admin', 'client', 'guest', 'instructor'])
+    expect(new Set(chulgang.flows.map((flow) => flow.group)).size).toBe(3)
+    expect(chulgang.flows).toHaveLength(4)
+    expect(chulgang.flows.flatMap((flow) => flow.cards)).toHaveLength(10)
+    expect(chulgang.versions.map((entry) => entry.version)).toEqual(['2.0.0', '2.1.0'])
+  })
+})

@@ -1,8 +1,15 @@
 import type { CardChange, DiffSummary, EdgeChange, Flow, Meta } from '@featuremap/schema/browser'
-import { useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { MISSING_FIELD_LABEL } from '../model/agent-context'
 import { computeCanvasLayout } from '../model/canvas-layout'
+import {
+  computeContentBounds,
+  computeMinimapTransform,
+  computeViewportRect,
+  panForMinimapPoint,
+  type Size,
+} from '../model/minimap'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { cn } from '../lib/utils'
@@ -23,6 +30,7 @@ export interface CanvasViewProps {
 
 const MIN_ZOOM = 0.45
 const MAX_ZOOM = 1.65
+const MINIMAP_SIZE: Size = { width: 154, height: 72 }
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100))
@@ -60,6 +68,26 @@ export function CanvasView({
   const [isDragging, setIsDragging] = useState(false)
   const dragOrigin = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const minimapRef = useRef<HTMLDivElement>(null)
+  const [isMinimapDragging, setIsMinimapDragging] = useState(false)
+  const [stageSize, setStageSize] = useState<Size>({ width: 960, height: 600 })
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    const measure = () => {
+      setStageSize((current) =>
+        current.width === stage.clientWidth && current.height === stage.clientHeight
+          ? current
+          : { width: stage.clientWidth, height: stage.clientHeight },
+      )
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [])
 
   const layout = useMemo(
     () => computeCanvasLayout(flows, isDiffEnabled ? edgeChangesByKey : new Map()),
@@ -129,7 +157,47 @@ export function CanvasView({
     })
   }
 
-  const miniScale = Math.min(156 / Math.max(layout.width, 1), 72 / Math.max(layout.height, 1))
+  const minimapTransform = useMemo(
+    () => computeMinimapTransform(computeContentBounds(layout.nodes, layout), MINIMAP_SIZE),
+    [layout],
+  )
+  const viewportRect = computeViewportRect(
+    minimapTransform,
+    { container: stageSize, panX: pan.x, panY: pan.y, zoom },
+    MINIMAP_SIZE,
+  )
+
+  const panToMinimapPoint = (event: PointerEvent<HTMLDivElement>) => {
+    const box = minimapRef.current?.getBoundingClientRect()
+    if (!box) return
+    setPan(
+      panForMinimapPoint(
+        minimapTransform,
+        { x: event.clientX - box.left, y: event.clientY - box.top },
+        stageSize,
+        zoom,
+      ),
+    )
+  }
+
+  const handleMinimapPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setIsMinimapDragging(true)
+    panToMinimapPoint(event)
+  }
+
+  const handleMinimapPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isMinimapDragging) return
+    event.stopPropagation()
+    panToMinimapPoint(event)
+  }
+
+  const handleMinimapPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    event.stopPropagation()
+    setIsMinimapDragging(false)
+  }
 
   return (
     <main
@@ -398,7 +466,16 @@ export function CanvasView({
           <span>Overview</span>
           <span className="font-mono tabular-nums">{layout.nodes.length}</span>
         </div>
-        <div className="relative h-[74px] w-full overflow-hidden rounded-md border border-border/70 bg-muted/60 dark:bg-black/35">
+        <div
+          ref={minimapRef}
+          data-testid="canvas-minimap"
+          role="presentation"
+          onPointerDown={handleMinimapPointerDown}
+          onPointerMove={handleMinimapPointerMove}
+          onPointerUp={handleMinimapPointerUp}
+          onPointerCancel={handleMinimapPointerUp}
+          className="relative h-[74px] w-full cursor-pointer touch-none overflow-hidden rounded-md border border-border/70 bg-muted/60 dark:bg-black/35"
+        >
           {layout.nodes.map((node) => {
             const change = isDiffEnabled
               ? cardChangesByKey.get(cardKey(node.flowId, node.card.id))
@@ -417,14 +494,28 @@ export function CanvasView({
                         : 'bg-foreground/30',
                 )}
                 style={{
-                  left: 4 + node.x * miniScale,
-                  top: 4 + node.y * miniScale,
-                  width: Math.max(8, node.width * miniScale),
-                  height: Math.max(5, node.height * miniScale),
+                  left: minimapTransform.offsetX + (node.x - minimapTransform.bounds.x) * minimapTransform.scale,
+                  top: minimapTransform.offsetY + (node.y - minimapTransform.bounds.y) * minimapTransform.scale,
+                  width: Math.max(8, node.width * minimapTransform.scale),
+                  height: Math.max(5, node.height * minimapTransform.scale),
                 }}
               />
             )
           })}
+          <span
+            data-testid="minimap-viewport"
+            aria-hidden
+            className={cn(
+              'pointer-events-none absolute rounded-[3px] border-[1.5px] border-indigo-600 bg-indigo-500/15 shadow-[0_0_0_1px_rgba(255,255,255,0.55)] dark:border-indigo-300 dark:bg-indigo-400/20 dark:shadow-[0_0_0_1px_rgba(0,0,0,0.5)]',
+              !isDragging && !isMinimapDragging && 'transition-[left,top,width,height] duration-100 ease-out',
+            )}
+            style={{
+              left: viewportRect.x,
+              top: viewportRect.y,
+              width: viewportRect.width,
+              height: viewportRect.height,
+            }}
+          />
         </div>
       </div>
 

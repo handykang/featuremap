@@ -1,0 +1,113 @@
+{
+  "$schema": "../../../packages/schema/schema/v1-flow.json",
+  "id": "admin-settle",
+  "title": "정산",
+  "subtitle": "승인 · 내역",
+  "group": "운영",
+  "cards": [
+    {
+      "id": "settle-approve",
+      "code": "A3",
+      "title": "출강 완료 정산 승인",
+      "subtitle": "완료된 출강을 검토하고 정산 승인",
+      "keywords": [
+        "settlement"
+      ],
+      "position": {
+        "col": 0,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "2.0.0",
+        "status": "active",
+        "updatedIn": "2.1.0"
+      },
+      "conditions": {
+        "who": [
+          "admin"
+        ],
+        "when": "출강이 완료되고 정산 요청이 생성되었을 때",
+        "where": "운영 어드민 > 정산 승인 화면",
+        "what": "완료된 출강의 정산 요청을 검토해 건별 또는 일괄로 승인한다. 일괄 승인은 증빙이 모두 확인되고 금액 불일치가 없는 건에만 허용된다.",
+        "why": "정산 오류를 막고 강사에게 정확한 금액을 제때 지급한다.",
+        "how": "정산 목록 · 체크박스 선택 · 「일괄 승인」 · 건별 「승인」",
+        "ifBlocked": "증빙 누락이나 금액 불일치가 있는 건이 선택에 포함되면 일괄 승인이 막히고, 해당 건 목록이 표시된다."
+      },
+      "views": {
+        "web": {
+          "path": "/admin/settlements",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/admin/settlements"
+        ],
+        "codeRefs": [
+          "src/admin/pages/SettlementApprove.tsx",
+          "src/features/settlement/approve.ts"
+        ],
+        "guards": [
+          "증빙·금액 일치 건만 일괄 승인",
+          "승인 후 되돌리기 불가"
+        ],
+        "testRefs": [
+          "tests/settlement/approve.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "settle-history",
+      "code": "A4",
+      "title": "정산 내역 조회",
+      "subtitle": "승인된 정산과 지급 상태",
+      "keywords": [
+        "history"
+      ],
+      "position": {
+        "col": 1,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "2.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "admin"
+        ],
+        "when": "정산 승인 이후 지급 상태를 확인할 때",
+        "where": "운영 어드민 > 정산 내역",
+        "what": "승인된 정산의 지급 일자와 상태를 기간별로 조회한다.",
+        "why": "지급 지연과 이의 제기에 대응할 근거를 남긴다.",
+        "how": "기간 필터 · 상태 배지 · 「내역 내려받기」",
+        "ifBlocked": "조회 기간이 너무 넓으면 기간을 나누어 조회하도록 안내한다."
+      },
+      "views": {
+        "web": {
+          "path": "/admin/settlements/history",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/admin/settlements/history"
+        ],
+        "codeRefs": [
+          "src/admin/pages/SettlementHistory.tsx"
+        ],
+        "guards": [
+          "운영자 권한만 접근"
+        ],
+        "testRefs": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "settle-approve",
+      "to": "settle-history",
+      "label": "승인 완료"
+    }
+  ]
+}

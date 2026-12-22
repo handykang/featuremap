@@ -13,6 +13,7 @@ const resolvedVirtualId = `\0${virtualId}`
 function featuremapExamplesPlugin(): Plugin {
   const multiDir = path.join(repoRoot, 'examples/multi-file')
   const photoSorterDir = path.join(repoRoot, 'examples/photosorter')
+  const chulgangDir = path.join(repoRoot, 'examples/chulgang')
   const singleFile = path.join(repoRoot, 'examples/single-file/featuremap.json')
 
   return {
@@ -23,15 +24,17 @@ function featuremapExamplesPlugin(): Plugin {
     },
     async load(id) {
       if (id !== resolvedVirtualId) return null
-      const [multiFile, single, photoSorter] = await Promise.all([
+      const [multiFile, single, photoSorter, chulgang] = await Promise.all([
         loadFeatureMap(multiDir),
         loadFeatureMap(singleFile),
         loadFeatureMap(photoSorterDir),
+        loadFeatureMap(chulgangDir),
       ])
       return [
         `export const multiFileDocument = ${JSON.stringify(multiFile)};`,
         `export const singleFileDocument = ${JSON.stringify(single)};`,
         `export const photoSorterDocument = ${JSON.stringify(photoSorter)};`,
+        `export const chulgangDocument = ${JSON.stringify(chulgang)};`,
         '',
       ].join('\n')
     },

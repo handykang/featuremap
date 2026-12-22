@@ -1,0 +1,170 @@
+{
+  "$schema": "../../../packages/schema/schema/v1-flow.json",
+  "id": "matching",
+  "title": "강사 매칭",
+  "subtitle": "비교 · 추천 · 확정 결제",
+  "group": "매칭",
+  "cards": [
+    {
+      "id": "compare",
+      "code": "M1",
+      "title": "강사 지원서·프로필 비교",
+      "subtitle": "지원 강사 2~3명을 나란히 비교",
+      "keywords": [
+        "compare"
+      ],
+      "position": {
+        "col": 0,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "2.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "client",
+          "instructor"
+        ],
+        "when": "강사가 의뢰에 지원했거나 의뢰자가 후보를 둘 이상 선택했을 때",
+        "where": "의뢰자 웹 > 의뢰 상세 > 비교하기",
+        "what": "경력, 강의 방식, 제안 금액, 후기 요약을 표 형태로 나란히 비교한다.",
+        "why": "의뢰자가 근거를 보고 한 명을 고를 수 있게 한다.",
+        "how": "비교 표 · 항목 강조 · 「이 강사로 진행」 버튼",
+        "ifBlocked": "비교 대상이 1명뿐이면 비교 표 대신 프로필 상세를 보여 준다."
+      },
+      "views": {
+        "web": {
+          "path": "/request/:id/compare",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/request/:id/compare"
+        ],
+        "codeRefs": [
+          "src/pages/matching/CompareTable.tsx"
+        ],
+        "guards": [
+          "지원을 철회한 강사는 목록에서 제외"
+        ],
+        "testRefs": [
+          "tests/matching/compare.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "ai-match",
+      "code": "M2",
+      "title": "AI 추천 매칭",
+      "subtitle": "요청서 분석으로 최적 강사 제안",
+      "keywords": [
+        "ai",
+        "recommend"
+      ],
+      "position": {
+        "col": 0,
+        "row": 1
+      },
+      "lifecycle": {
+        "since": "2.1.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "client",
+          "admin"
+        ],
+        "when": "의뢰자가 「AI 추천 받기」를 선택하거나 운영 담당자가 배정 보조를 켰을 때",
+        "where": "의뢰자 웹 > 의뢰 상세 > AI 추천 패널",
+        "what": "요청서의 주제·일정·예산과 강사 이력을 종합해 상위 후보 3명과 추천 사유를 제시한다.",
+        "why": "후보 탐색 시간을 줄이고 수동 배정의 편차를 낮춘다.",
+        "how": "추천 패널 · 추천 사유 요약 · 「이 후보로 비교하기」",
+        "ifBlocked": "AI 추천이 어려운 요청은 수동 목록으로 전환하고 사유를 안내한다."
+      },
+      "views": {
+        "web": {
+          "path": "/request/:id/ai-match",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/request/:id/ai-match"
+        ],
+        "codeRefs": [
+          "src/pages/matching/AiMatchPanel.tsx",
+          "src/features/match/rank-instructors.ts"
+        ],
+        "guards": [
+          "개인 식별 정보는 추천 입력에서 제외",
+          "추천 결과는 참고용으로만 표시"
+        ],
+        "testRefs": [
+          "tests/match/rank-instructors.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "confirm-pay",
+      "code": "M3",
+      "title": "출강 확정 및 결제",
+      "subtitle": "계약 조건 확인 후 결제",
+      "keywords": [
+        "pay"
+      ],
+      "position": {
+        "col": 1,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "2.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "client"
+        ],
+        "when": "의뢰자가 최종 강사를 선택해 출강을 확정할 때",
+        "where": "의뢰자 웹 > 확정 · 결제 화면",
+        "what": "일정, 장소, 금액을 최종 확인하고 결제 수단으로 결제한다.",
+        "why": "확정과 결제를 한 흐름으로 묶어 일정 누락과 이탈을 막는다.",
+        "how": "계약 요약 · 결제 수단 선택 · 「확정하고 결제」",
+        "ifBlocked": "결제가 실패하면 확정은 보류되고 다른 수단으로 재시도할 수 있다."
+      },
+      "views": {
+        "web": {
+          "path": "/request/:id/confirm",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/request/:id/confirm"
+        ],
+        "codeRefs": [
+          "src/pages/matching/ConfirmPay.tsx"
+        ],
+        "guards": [
+          "결제 완료 전에는 일정 확정 처리 안 함"
+        ],
+        "testRefs": [
+          "tests/matching/confirm-pay.test.ts"
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "ai-match",
+      "to": "compare",
+      "label": "AI 추천 후보"
+    },
+    {
+      "from": "compare",
+      "to": "confirm-pay",
+      "label": "강사 선택"
+    }
+  ]
+}

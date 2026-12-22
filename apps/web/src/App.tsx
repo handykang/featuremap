@@ -12,19 +12,21 @@ import {
 import { formatIssues, type FeatureMapDocument } from '@featuremap/schema/browser'
 import { AlertTriangle, Upload } from 'lucide-react'
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { multiFileDocument, photoSorterDocument, singleFileDocument } from 'virtual:featuremap-examples'
+import { chulgangDocument, multiFileDocument, photoSorterDocument, singleFileDocument } from 'virtual:featuremap-examples'
 import { parseUploadedDataset } from './dataset-loader'
 import { resolvePhotoSorterImageUrl } from './image-url'
 
-type DatasetKey = 'photosorter' | 'multi' | 'single' | 'custom'
+type DatasetKey = 'photosorter' | 'multi' | 'single' | 'chulgang' | 'custom'
 
 const PRESETS: ReadonlyArray<{ key: Exclude<DatasetKey, 'custom'>; label: string; title: string }> = [
   { key: 'photosorter', label: 'PhotoSorter', title: 'PhotoSorter (Real Screenshots)' },
   { key: 'multi', label: 'Shopfront', title: 'Shopfront (Multi-file)' },
   { key: 'single', label: 'Single', title: 'Single-file' },
+  { key: 'chulgang', label: '출강이오', title: '출강이오 (한국어 샘플)' },
 ]
 
 const PHOTOSORTER_COMPARE = { target: '1.1.0', base: '1.0.0' } as const
+const CHULGANG_COMPARE = { target: '2.1.0', base: '2.0.0' } as const
 
 interface InitialQueryState {
   view: ViewerMode
@@ -68,14 +70,18 @@ export function App() {
       ? singleFileDocument
       : activeDataset === 'multi'
         ? multiFileDocument
-        : activeDataset === 'custom' && customDocument
+        : activeDataset === 'chulgang'
+          ? chulgangDocument
+          : activeDataset === 'custom' && customDocument
           ? customDocument
           : photoSorterDocument
 
   const isPhotoSorter = document === photoSorterDocument
-  const defaultTargetVersion = initial.version ?? (isPhotoSorter ? PHOTOSORTER_COMPARE.target : undefined)
-  const defaultBaseVersion = initial.base ?? (isPhotoSorter ? PHOTOSORTER_COMPARE.base : undefined)
-  const defaultDiffEnabled = initial.diff ?? isPhotoSorter
+  const isChulgang = document === chulgangDocument
+  const compare = isPhotoSorter ? PHOTOSORTER_COMPARE : isChulgang ? CHULGANG_COMPARE : undefined
+  const defaultTargetVersion = initial.version ?? compare?.target
+  const defaultBaseVersion = initial.base ?? compare?.base
+  const defaultDiffEnabled = initial.diff ?? compare !== undefined
 
   const handleUploadChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files

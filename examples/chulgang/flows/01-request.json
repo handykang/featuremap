@@ -1,0 +1,169 @@
+{
+  "$schema": "../../../packages/schema/schema/v1-flow.json",
+  "id": "request",
+  "title": "견적 요청",
+  "subtitle": "요청서 작성 · 후보 추천",
+  "group": "의뢰",
+  "cards": [
+    {
+      "id": "quote-form",
+      "code": "R1",
+      "title": "출강 견적 요청서 작성",
+      "subtitle": "교육 주제 · 일정 · 인원 입력",
+      "keywords": [
+        "quote",
+        "request"
+      ],
+      "position": {
+        "col": 0,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "2.0.0",
+        "status": "active",
+        "updatedIn": "2.1.0"
+      },
+      "conditions": {
+        "who": [
+          "client"
+        ],
+        "when": "교육 담당자가 외부 강사 출강이 필요해 새 의뢰를 시작할 때",
+        "where": "의뢰자 웹 > 출강 의뢰하기 화면",
+        "what": "교육 주제, 장소, 예산 범위와 함께 희망 일정과 참석 인원을 입력해 견적 요청서를 제출한다.",
+        "why": "조건이 구체적일수록 적합한 강사를 빠르게 추천하고 견적 왕복을 줄일 수 있다.",
+        "how": "입력 폼 · 희망 일정 날짜 선택 · 참석 인원 입력 · 「요청서 제출」 버튼",
+        "ifBlocked": "희망 일정이나 참석 인원이 비어 있으면 제출 버튼이 막히고, 누락된 항목에 안내 문구와 포커스가 표시된다. 인원은 1명 이상 정수여야 한다."
+      },
+      "views": {
+        "web": {
+          "path": "/request/new",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/request/new"
+        ],
+        "codeRefs": [
+          "src/pages/request/QuoteForm.tsx",
+          "src/features/request/validate-quote.ts"
+        ],
+        "guards": [
+          "희망 일정 필수",
+          "참석 인원 1명 이상",
+          "제출 중 중복 클릭 방지"
+        ],
+        "testRefs": [
+          "tests/request/quote-form.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "recommend-list",
+      "code": "R2",
+      "title": "조건별 강사 추천 목록",
+      "subtitle": "분야 · 지역 · 일정으로 후보 제시",
+      "keywords": [
+        "candidates"
+      ],
+      "position": {
+        "col": 1,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "2.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "client"
+        ],
+        "when": "견적 요청서를 제출한 직후, 또는 내 의뢰 상세를 다시 열 때",
+        "where": "의뢰자 웹 > 의뢰 상세 > 추천 강사 탭",
+        "what": "요청서 조건(분야·지역·일정)에 맞는 강사 후보를 카드 목록으로 보여 주고 필터와 정렬을 제공한다.",
+        "why": "의뢰자가 직접 강사를 검색하지 않아도 조건에 맞는 후보를 바로 비교할 수 있게 한다.",
+        "how": "후보 카드 · 분야/지역 필터 · 평점순/가까운순 정렬 · 「프로필 보기」",
+        "ifBlocked": "조건에 맞는 후보가 없으면 조건 완화를 제안하고, 운영 담당자에게 수동 추천을 요청할 수 있다."
+      },
+      "views": {
+        "web": {
+          "path": "/request/:id/candidates",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/request/:id/candidates"
+        ],
+        "codeRefs": [
+          "src/pages/request/CandidateList.tsx",
+          "src/features/match/filter-candidates.ts"
+        ],
+        "guards": [
+          "본인이 작성한 의뢰만 조회"
+        ],
+        "testRefs": [
+          "tests/match/filter-candidates.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "request-done",
+      "code": "R3",
+      "title": "요청서 접수 완료",
+      "subtitle": "접수 번호 · 다음 단계 안내",
+      "keywords": [
+        "done"
+      ],
+      "position": {
+        "col": 2,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "2.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "client"
+        ],
+        "when": "요청서 제출이 정상 처리된 직후",
+        "where": "의뢰자 웹 > 접수 완료 화면",
+        "what": "접수 번호와 검수 예상 시간, 이후 진행 단계를 안내한다.",
+        "why": "제출 후 무엇을 기다려야 하는지 알려 불안과 문의를 줄인다.",
+        "how": "접수 번호 표시 · 「내 의뢰 보기」 · 알림 수신 설정 안내",
+        "ifBlocked": "제출에 실패하면 입력값을 유지한 채 재시도 안내를 보여 준다."
+      },
+      "views": {
+        "web": {
+          "path": "/request/done",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/request/done"
+        ],
+        "codeRefs": [
+          "src/pages/request/RequestDone.tsx"
+        ],
+        "guards": [
+          "접수 번호가 없으면 목록으로 이동"
+        ],
+        "testRefs": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "quote-form",
+      "to": "request-done",
+      "label": "제출"
+    },
+    {
+      "from": "request-done",
+      "to": "recommend-list",
+      "label": "추천 보기"
+    }
+  ]
+}

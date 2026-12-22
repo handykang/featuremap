@@ -1,0 +1,56 @@
+{
+  "$schema": "../../packages/schema/schema/v1-config.json",
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "출강이오 (Chulgang)",
+    "lang": "ko",
+    "frame": "desktop",
+    "currentVersion": "2.1.0",
+    "columns": [
+      {
+        "key": "web",
+        "label": "Web",
+        "short": "WB",
+        "kind": "web"
+      }
+    ],
+    "surfaces": [
+      "web"
+    ],
+    "audiences": {
+      "guest": {
+        "label": "비회원",
+        "tone": "neutral"
+      },
+      "client": {
+        "label": "출강 의뢰자",
+        "tone": "sky"
+      },
+      "instructor": {
+        "label": "강사",
+        "tone": "emerald"
+      },
+      "admin": {
+        "label": "운영 관리자",
+        "tone": "violet"
+      }
+    },
+    "staleAfterDays": 30
+  },
+  "versions": [
+    {
+      "version": "2.0.0",
+      "releasedAt": "2026-11-10",
+      "title": "기본 견적·수동 매칭·정산",
+      "summary": "견적 요청서 작성, 수동 강사 비교·확정, 어드민 정산 승인 흐름.",
+      "snapshot": "versions/2.0.0.json"
+    },
+    {
+      "version": "2.1.0",
+      "releasedAt": "2026-12-15",
+      "title": "AI 추천 매칭",
+      "summary": "AI 추천 매칭 추가, 견적 요청 필수 검증 보강, 일괄 정산 승인 조건 업데이트.",
+      "snapshot": "versions/2.1.0.json"
+    }
+  ]
+}
