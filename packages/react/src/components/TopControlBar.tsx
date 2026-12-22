@@ -54,22 +54,28 @@ export function TopControlBar({
   return (
     <header className="relative z-30 flex h-[52px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border bg-card px-3.5">
       <div className="flex min-w-0 shrink-0 items-center gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2" data-testid="brand">
           <div className="grid size-7 shrink-0 place-items-center rounded-lg bg-zinc-900 text-white shadow-sm dark:bg-gradient-to-br dark:from-indigo-500 dark:to-sky-400">
             <Layers className="size-4" />
           </div>
-          <span className="text-[13.5px] font-semibold tracking-tight text-foreground whitespace-nowrap">
-            {meta.name}
+          <span className="text-[14px] font-bold tracking-tight text-foreground whitespace-nowrap">
+            featuremap
           </span>
         </div>
-        <span className="hidden text-border-strong 2xl:inline">/</span>
-        <span className="hidden truncate text-[13px] font-medium text-muted-foreground 2xl:inline">
-          {activeGroupLabel}
-        </span>
-        <span className="text-border-strong">/</span>
-        <span className="truncate text-[13px] font-semibold text-foreground whitespace-nowrap">
-          {activeFlowLabel}
-        </span>
+        <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border-strong" />
+        <nav aria-label="Project breadcrumb" className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[13px] font-medium text-muted-foreground whitespace-nowrap" title={meta.name}>
+            {meta.name}
+          </span>
+          <span className="hidden text-border-strong 2xl:inline">/</span>
+          <span className="hidden truncate text-[13px] font-medium text-muted-foreground 2xl:inline">
+            {activeGroupLabel}
+          </span>
+          <span className="text-border-strong">/</span>
+          <span className="truncate text-[13px] font-semibold text-foreground whitespace-nowrap">
+            {activeFlowLabel}
+          </span>
+        </nav>
       </div>
 
       <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
