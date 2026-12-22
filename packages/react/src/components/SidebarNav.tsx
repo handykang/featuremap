@@ -235,11 +235,6 @@ export function SidebarNav({
                     {entry.isCurrent ? 'latest' : isBase ? 'base' : (entry.releasedAt ?? 'draft')}
                   </span>
                 </div>
-                {(entry.title || entry.summary) && (
-                  <span className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
-                    {entry.summary ?? entry.title}
-                  </span>
-                )}
               </button>
             )
           })}
