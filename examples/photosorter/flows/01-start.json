@@ -1,8 +1,8 @@
 {
   "$schema": "../../../packages/schema/schema/v1-flow.json",
   "id": "start",
-  "title": "시작",
-  "subtitle": "폴더 고르기 · 정리 방식 선택",
+  "title": "PhotoSorter 정리 흐름",
+  "subtitle": "랜딩에서 AI 분류 또는 날짜별 정리로 분기",
   "group": "진입",
   "cards": [
     {
@@ -17,7 +17,7 @@
       ],
       "position": {
         "col": 0,
-        "row": 0
+        "row": 1
       },
       "lifecycle": {
         "since": "1.0.0",
@@ -58,7 +58,226 @@
           "packages/core/tests/date-folders.test.mjs"
         ]
       }
+    },
+    {
+      "id": "ai-results",
+      "code": "P2",
+      "title": "AI 분류 결과",
+      "subtitle": "카테고리 카드 · 지도 · 일정표",
+      "keywords": [
+        "ai",
+        "category",
+        "map"
+      ],
+      "position": {
+        "col": 1,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "visitor"
+        ],
+        "when": "카테고리별(AI)로 폴더를 읽고 분류가 끝났을 때",
+        "where": "첫 화면에서 폴더를 고른 직후(데모는 ?demo)",
+        "what": "카테고리별 장수 카드, 지도, 날짜별 보기, 일정표, 베스트 샷을 본다. 사진을 눌러 크게 보고 카테고리를 고친다.",
+        "why": "촬영 시각과 위치를 읽고 AI 가 장면을 나눠, 정리 전에 결과를 눈으로 확인한다.",
+        "how": "브라우저 안의 AI 모델이 사진마다 카테고리를 고른다(업로드 없음).",
+        "ifBlocked": "AI 모델을 불러오지 못하면 오류 카드를 보여 주고 다시 시도하게 한다."
+      },
+      "views": {
+        "web": {
+          "path": "/?demo",
+          "image": "shots/ai-results-v1.0.webp",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/?demo"
+        ],
+        "codeRefs": [
+          "apps/web/src/app/Stage.jsx",
+          "apps/web/src/app/Results.jsx"
+        ]
+      }
+    },
+    {
+      "id": "export",
+      "code": "P3",
+      "title": "내보내기 · 정리하기",
+      "subtitle": "카테고리/날짜 폴더 · zip",
+      "keywords": [
+        "organize",
+        "zip",
+        "folders"
+      ],
+      "position": {
+        "col": 2,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.0.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "visitor"
+        ],
+        "when": "분류 결과를 확인한 뒤",
+        "where": "결과 화면 맨 아래 「정리하기」 영역",
+        "what": "폴더 이름 기준(카테고리 또는 날짜)을 고르고 폴더 정리 또는 zip 으로 내려받는다.",
+        "why": "확인한 결과를 실제 폴더 구조로 남긴다.",
+        "how": "폴더 API 로 원본 옆에 복사하거나 zip 을 만든다.",
+        "ifBlocked": "데모에서는 정리 버튼이 동작하지 않고 안내 문구만 보인다."
+      },
+      "views": {
+        "web": {
+          "path": "/?demo",
+          "image": "shots/export-v1.0.webp",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/?demo"
+        ],
+        "codeRefs": [
+          "packages/core/src/organize.js",
+          "apps/web/src/app/Results.jsx"
+        ]
+      }
+    },
+    {
+      "id": "date-result",
+      "code": "P4",
+      "title": "날짜별 즉시 정리 결과",
+      "subtitle": "AI 없이 촬영일 카드",
+      "keywords": [
+        "date",
+        "exif",
+        "instant"
+      ],
+      "position": {
+        "col": 1,
+        "row": 2
+      },
+      "lifecycle": {
+        "since": "1.1.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "visitor"
+        ],
+        "when": "날짜별(빠름) 모드 선택 후 폴더 드롭",
+        "where": "랜딩 화면 모드 토글 → 폴더 선택",
+        "what": "EXIF 촬영일 기준 날짜 폴더 즉시 미리보기 및 정리",
+        "why": "AI 모델 150MB 다운로드 마찰 제거",
+        "how": "로컬 브라우저 EXIF 파싱(업로드 0%)",
+        "ifBlocked": "EXIF 날짜 없으면 파일 수정일(lastModified)로 폴백"
+      },
+      "views": {
+        "web": {
+          "path": "/?demo",
+          "image": "shots/date-result-v1.1.webp",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/",
+          "/?demo"
+        ],
+        "codeRefs": [
+          "packages/core/src/date-folders.js",
+          "packages/core/src/sort-mode.js",
+          "packages/core/src/media.js",
+          "apps/web/src/app/Stage.jsx"
+        ],
+        "guards": [
+          "sortMode === \"date\" 이면 AI 모델을 받거나 불러오지 않음",
+          "촬영일이 없으면 lastModified 로 폴백"
+        ],
+        "testRefs": [
+          "packages/core/tests/date-folders.test.mjs"
+        ]
+      }
+    },
+    {
+      "id": "date-folders",
+      "code": "P5",
+      "title": "날짜 폴더 미리보기",
+      "subtitle": "구조 · 시간대 분할 · 장수",
+      "keywords": [
+        "date",
+        "folders",
+        "preview"
+      ],
+      "position": {
+        "col": 2,
+        "row": 2
+      },
+      "lifecycle": {
+        "since": "1.1.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "visitor"
+        ],
+        "when": "날짜별(빠름) 모드로 읽기가 끝났을 때",
+        "where": "결과 화면 맨 아래 「정리하기」 영역",
+        "what": "폴더 구조(연/월/일, 일, 월, 여행 n일차)와 시간대 분할을 고르고 폴더별 장수를 미리 확인한 뒤 폴더 정리 또는 zip 으로 내려받는다.",
+        "why": "실제로 만들기 전에 폴더 모양을 눈으로 확인한다.",
+        "how": "원본은 그대로 두고 복사한다.",
+        "ifBlocked": "카테고리 폴더 옵션은 비활성화되고, 카테고리를 쓰려면 「카테고리별」로 다시 시작하라고 안내한다."
+      },
+      "views": {
+        "web": {
+          "path": "/?demo",
+          "image": "shots/date-folders-v1.1.webp",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/?demo"
+        ],
+        "codeRefs": [
+          "packages/core/src/date-folders.js",
+          "packages/core/src/organize.js",
+          "apps/web/src/app/Results.jsx"
+        ],
+        "testRefs": [
+          "packages/core/tests/date-folders.test.mjs"
+        ]
+      }
     }
   ],
-  "edges": []
+  "edges": [
+    {
+      "from": "landing",
+      "to": "ai-results",
+      "label": "AI 카테고리 분류"
+    },
+    {
+      "from": "landing",
+      "to": "date-result",
+      "label": "날짜별 정리"
+    },
+    {
+      "from": "ai-results",
+      "to": "export",
+      "label": "내보내기"
+    },
+    {
+      "from": "date-result",
+      "to": "date-folders",
+      "label": "폴더 보기"
+    }
+  ]
 }

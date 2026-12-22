@@ -2,7 +2,8 @@
 "use client";
 import { Check, ChevronDown } from "lucide-react";
 import { AnimatePresence, animate, type MotionValue, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type Variants, } from "motion/react";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from "react";
+import { createPortal } from "react-dom";
+import { createContext, type ReactNode, type RefObject, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import { MENU_ITEM_CLASS, MenuItemHighlight } from "./menu/menu-item-highlight";
 import { EASE_OUT } from "../lib/ease";
 import { type DismissReason, useDismiss } from "../lib/hooks/use-dismiss";
@@ -57,6 +58,8 @@ interface SelectContextValue {
     disabled: boolean;
     placement: Placement;
     setPlacement: (p: Placement) => void;
+    panelRef: RefObject<HTMLDivElement | null>;
+    owns: (node: Node | null) => boolean;
 }
 const SelectContext = createContext<SelectContextValue | null>(null);
 interface ActiveOption {
@@ -91,6 +94,10 @@ export function Select({ value, defaultValue, onValueChange, open: openProp, def
     const reduce = useReducedMotion() ?? false;
     const baseId = useId();
     const rootRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    const owns = useCallback((node: Node | null) => Boolean(node) &&
+        (Boolean(rootRef.current?.contains(node)) ||
+            Boolean(panelRef.current?.contains(node))), []);
     const [internalOpen, setInternalOpen] = useState(defaultOpen);
     const [internal, setInternal] = useState(defaultValue);
     const [labels, setLabels] = useState<Map<string, {
@@ -127,14 +134,14 @@ export function Select({ value, defaultValue, onValueChange, open: openProp, def
             return;
         const active = document.activeElement;
         if (rootRef.current?.contains(pointerFocusTarget) &&
-            (active === document.body || rootRef.current.contains(active)))
+            (active === document.body || owns(active)))
             pointerFocusTarget.focus({ preventScroll: true });
         setPointerFocusTarget(null);
-    }, [pointerFocusTarget]);
+    }, [pointerFocusTarget, owns]);
     const close = useCallback((quiet = false, now = false, pointerPick = false) => {
         const trigger = document.getElementById(`${baseId}-trigger`);
         if (trigger &&
-            rootRef.current?.contains(document.activeElement) &&
+            owns(document.activeElement) &&
             document.activeElement !== trigger) {
             if (pointerPick)
                 setPointerFocusTarget(trigger);
@@ -142,7 +149,7 @@ export function Select({ value, defaultValue, onValueChange, open: openProp, def
                 trigger.focus();
         }
         setOpen(false, quiet, now);
-    }, [baseId, setOpen]);
+    }, [baseId, setOpen, owns]);
     const select = useCallback((next: string, fromKeyboard = false) => {
         playSelect();
         if (!controlled)
@@ -172,7 +179,9 @@ export function Select({ value, defaultValue, onValueChange, open: openProp, def
         return () => animation.stop();
     }, [open, progress, reduce, instant]);
     const dismiss = useCallback((reason: DismissReason) => (reason === "escape" ? close(false, true) : setOpen(false)), [close, setOpen]);
-    useDismiss(open, dismiss, rootRef);
+    useDismiss(open, dismiss, rootRef, {
+        ignore: (target) => Boolean(panelRef.current?.contains(target)),
+    });
     const rows = useMemo(() => Array.from(labels, ([id, entry]) => ({
         id,
         label: entry.label,
@@ -196,6 +205,8 @@ export function Select({ value, defaultValue, onValueChange, open: openProp, def
         disabled,
         placement,
         setPlacement,
+        panelRef,
+        owns,
     }), [
         current,
         open,
@@ -212,6 +223,7 @@ export function Select({ value, defaultValue, onValueChange, open: openProp, def
         baseId,
         disabled,
         placement,
+        owns,
     ]);
     return (<SelectContext.Provider value={ctx}>
       <div ref={rootRef} className={cn("relative", className)}>
@@ -272,8 +284,14 @@ export interface SelectContentProps {
 }
 export function SelectContent({ className, children }: SelectContentProps) {
     const ctx = useSelectContext("SelectContent");
-    const panelRef = useRef<HTMLDivElement>(null);
+    const panelRef = ctx.panelRef;
     const [height, setHeight] = useState(0);
+    const [anchor, setAnchor] = useState<{
+        left: number;
+        width: number;
+        top: number;
+        bottom: number;
+    } | null>(null);
     const { open, progress, reduce, setPlacement } = ctx;
     const { activeId, onKeyDown, moveTo } = useListbox({
         open,
@@ -318,6 +336,32 @@ export function SelectContent({ className, children }: SelectContentProps) {
         const above = rect.top;
         setPlacement(below < h + 16 && above > below ? "top" : "bottom");
     }, [open, ctx.triggerId, setPlacement]);
+    useLayoutEffect(() => {
+        if (!present)
+            return;
+        const trigger = document.getElementById(ctx.triggerId);
+        if (!trigger)
+            return;
+        const sync = () => {
+            const rect = trigger.getBoundingClientRect();
+            setAnchor({
+                left: rect.left,
+                width: rect.width,
+                top: rect.bottom,
+                bottom: window.innerHeight - rect.top,
+            });
+        };
+        sync();
+        window.addEventListener("resize", sync);
+        window.addEventListener("scroll", sync, true);
+        const observer = new ResizeObserver(sync);
+        observer.observe(trigger);
+        return () => {
+            window.removeEventListener("resize", sync);
+            window.removeEventListener("scroll", sync, true);
+            observer.disconnect();
+        };
+    }, [present, ctx.triggerId]);
     const isTop = ctx.placement === "top";
     const ready = height > 0 && !reduce;
     const fromY = ready ? (isTop ? GAP : -GAP) : 0;
@@ -341,7 +385,9 @@ export function SelectContent({ className, children }: SelectContentProps) {
         return `inset(${inset} round ${corners})`;
     });
     const opacity = useTransform(progress, reduce ? [0, 1] : [0, 0.12], [0, 1]);
-    return (<motion.div ref={panelRef} id={ctx.listId} role="listbox" aria-labelledby={ctx.triggerId} aria-hidden={!open} inert={!open} onKeyDown={(event) => {
+    if (typeof document === "undefined")
+        return null;
+    return createPortal(<motion.div ref={panelRef} id={ctx.listId} role="listbox" aria-labelledby={ctx.triggerId} aria-hidden={!open} inert={!open} onKeyDown={(event) => {
             setGlide(false);
             if (event.key === "Tab")
                 ctx.close(false, true);
@@ -361,13 +407,17 @@ export function SelectContent({ className, children }: SelectContentProps) {
             pointerEvents: open ? "auto" : "none",
             marginTop: isTop ? 0 : GAP,
             marginBottom: isTop ? GAP : 0,
-        }} className={cn("absolute left-0 right-0 z-20 overflow-hidden border border-border bg-background shadow-[0_8px_24px_-8px_rgb(0_0_0/0.16)]", isTop ? "bottom-full" : "top-full", className)}>
+            left: anchor?.left,
+            width: anchor ? Math.max(anchor.width, 0) : undefined,
+            top: !isTop ? anchor?.top : undefined,
+            bottom: isTop ? anchor?.bottom : undefined,
+        }} className={cn("fixed z-[100] overflow-hidden border border-border bg-background shadow-[0_8px_24px_-8px_rgb(0_0_0/0.16)]", className)}>
       <ActiveOptionContext.Provider value={active}>
         <motion.div initial={false} animate={open ? "show" : "hidden"} className="p-2">
           {children}
         </motion.div>
       </ActiveOptionContext.Provider>
-    </motion.div>);
+    </motion.div>, document.body);
 }
 export interface SelectItemProps {
     value: string;

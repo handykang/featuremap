@@ -5,8 +5,8 @@
   "flows": [
     {
       "id": "start",
-      "title": "시작",
-      "subtitle": "폴더 고르기 · 정리 방식 선택",
+      "title": "PhotoSorter 정리 흐름",
+      "subtitle": "랜딩에서 AI 분류 또는 날짜별 정리로 분기",
       "group": "진입",
       "cards": [
         {
@@ -21,7 +21,7 @@
           ],
           "position": {
             "col": 0,
-            "row": 0
+            "row": 1
           },
           "lifecycle": {
             "since": "1.0.0",
@@ -62,16 +62,7 @@
               "packages/core/tests/date-folders.test.mjs"
             ]
           }
-        }
-      ],
-      "edges": []
-    },
-    {
-      "id": "ai-sort",
-      "title": "AI 카테고리 분류",
-      "subtitle": "브라우저 안 AI 로 장면 나누기",
-      "group": "정리",
-      "cards": [
+        },
         {
           "id": "ai-results",
           "code": "P2",
@@ -83,7 +74,7 @@
             "map"
           ],
           "position": {
-            "col": 0,
+            "col": 1,
             "row": 0
           },
           "lifecycle": {
@@ -129,7 +120,7 @@
             "folders"
           ],
           "position": {
-            "col": 1,
+            "col": 2,
             "row": 0
           },
           "lifecycle": {
@@ -163,21 +154,7 @@
               "apps/web/src/app/Results.jsx"
             ]
           }
-        }
-      ],
-      "edges": [
-        {
-          "from": "ai-results",
-          "to": "export"
-        }
-      ]
-    },
-    {
-      "id": "date-sort",
-      "title": "날짜별 정리 (빠름)",
-      "subtitle": "AI 없이 촬영일로 바로 정리",
-      "group": "정리",
-      "cards": [
+        },
         {
           "id": "date-result",
           "code": "P4",
@@ -189,8 +166,8 @@
             "instant"
           ],
           "position": {
-            "col": 0,
-            "row": 0
+            "col": 1,
+            "row": 2
           },
           "lifecycle": {
             "since": "1.1.0",
@@ -245,8 +222,8 @@
             "preview"
           ],
           "position": {
-            "col": 1,
-            "row": 0
+            "col": 2,
+            "row": 2
           },
           "lifecycle": {
             "since": "1.1.0",
@@ -287,8 +264,24 @@
       ],
       "edges": [
         {
+          "from": "landing",
+          "to": "ai-results",
+          "label": "AI 카테고리 분류"
+        },
+        {
+          "from": "landing",
+          "to": "date-result",
+          "label": "날짜별 정리"
+        },
+        {
+          "from": "ai-results",
+          "to": "export",
+          "label": "내보내기"
+        },
+        {
           "from": "date-result",
-          "to": "date-folders"
+          "to": "date-folders",
+          "label": "폴더 보기"
         }
       ]
     }
