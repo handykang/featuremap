@@ -1,0 +1,43 @@
+{
+  "$schema": "../../packages/schema/schema/v1-config.json",
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "PhotoSorter",
+    "lang": "ko",
+    "frame": "desktop",
+    "currentVersion": "1.1.0",
+    "columns": [
+      {
+        "key": "web",
+        "label": "Web",
+        "short": "WB",
+        "kind": "web"
+      }
+    ],
+    "surfaces": [
+      "web"
+    ],
+    "audiences": {
+      "visitor": {
+        "label": "방문자",
+        "tone": "sky"
+      }
+    },
+    "staleAfterDays": 30
+  },
+  "versions": [
+    {
+      "version": "1.0.0",
+      "title": "AI 카테고리 분류",
+      "summary": "폴더를 고르면 브라우저 안 AI 가 카테고리로 나누고 지도·일정표로 보여 준다.",
+      "snapshot": "versions/1.0.0.json"
+    },
+    {
+      "version": "1.1.0",
+      "releasedAt": "2026-12-21",
+      "title": "날짜별 정리 모드 (PR #18)",
+      "summary": "AI 모델 없이 촬영일로 바로 폴더를 정리하는 「날짜별(빠름)」 모드를 추가했다.",
+      "snapshot": "versions/1.1.0.json"
+    }
+  ]
+}

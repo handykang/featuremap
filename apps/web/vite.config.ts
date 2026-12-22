@@ -12,6 +12,7 @@ const resolvedVirtualId = `\0${virtualId}`
 
 function featuremapExamplesPlugin(): Plugin {
   const multiDir = path.join(repoRoot, 'examples/multi-file')
+  const photoSorterDir = path.join(repoRoot, 'examples/photosorter')
   const singleFile = path.join(repoRoot, 'examples/single-file/featuremap.json')
 
   return {
@@ -22,16 +23,29 @@ function featuremapExamplesPlugin(): Plugin {
     },
     async load(id) {
       if (id !== resolvedVirtualId) return null
-      const [multiFile, single] = await Promise.all([
+      const [multiFile, single, photoSorter] = await Promise.all([
         loadFeatureMap(multiDir),
         loadFeatureMap(singleFile),
+        loadFeatureMap(photoSorterDir),
       ])
-      return `export const multiFileDocument = ${JSON.stringify(multiFile)};\nexport const singleFileDocument = ${JSON.stringify(single)};\n`
+      return [
+        `export const multiFileDocument = ${JSON.stringify(multiFile)};`,
+        `export const singleFileDocument = ${JSON.stringify(single)};`,
+        `export const photoSorterDocument = ${JSON.stringify(photoSorter)};`,
+        '',
+      ].join('\n')
     },
   }
 }
 
+function normalizeBasePath(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim()
+  if (!trimmed || trimmed === '/') return '/'
+  return `/${trimmed.replace(/^\/+|\/+$/g, '')}/`
+}
+
 export default defineConfig({
+  base: normalizeBasePath(process.env.VITE_BASE_PATH),
   plugins: [react(), tailwindcss(), featuremapExamplesPlugin()],
   resolve: {
     alias: [

@@ -12,15 +12,24 @@ import {
 import { formatIssues, type FeatureMapDocument } from '@featuremap/schema/browser'
 import { AlertTriangle, Upload } from 'lucide-react'
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { multiFileDocument, singleFileDocument } from 'virtual:featuremap-examples'
+import { multiFileDocument, photoSorterDocument, singleFileDocument } from 'virtual:featuremap-examples'
 import { parseUploadedDataset } from './dataset-loader'
+import { resolvePhotoSorterImageUrl } from './image-url'
 
-type DatasetKey = 'multi' | 'single' | 'custom'
+type DatasetKey = 'photosorter' | 'multi' | 'single' | 'custom'
+
+const PRESETS: ReadonlyArray<{ key: Exclude<DatasetKey, 'custom'>; label: string; title: string }> = [
+  { key: 'photosorter', label: 'PhotoSorter', title: 'PhotoSorter (Real Screenshots)' },
+  { key: 'multi', label: 'Shopfront', title: 'Shopfront (Multi-file)' },
+  { key: 'single', label: 'Single', title: 'Single-file' },
+]
+
+const PHOTOSORTER_COMPARE = { target: '1.1.0', base: '1.0.0' } as const
 
 interface InitialQueryState {
   view: ViewerMode
   theme: ThemeMode
-  diff: boolean
+  diff: boolean | undefined
   version?: string
   base?: string
   flow: string
@@ -30,12 +39,13 @@ interface InitialQueryState {
 
 function readInitialQueryState(): InitialQueryState {
   if (typeof window === 'undefined') {
-    return { view: 'list', theme: 'light', diff: false, flow: 'all', card: null, cmdk: false }
+    return { view: 'list', theme: 'light', diff: undefined, flow: 'all', card: null, cmdk: false }
   }
   const params = new URLSearchParams(window.location.search)
   const view = params.get('view') === 'canvas' ? 'canvas' : 'list'
   const theme = params.get('theme') === 'dark' ? 'dark' : 'light'
-  const diff = params.get('diff') === '1' || params.get('diff') === 'true'
+  const diffParam = params.get('diff')
+  const diff = diffParam === null ? undefined : diffParam === '1' || diffParam === 'true'
   const version = params.get('version') ?? undefined
   const base = params.get('base') ?? undefined
   const flow = params.get('flow') ?? 'all'
@@ -47,7 +57,7 @@ function readInitialQueryState(): InitialQueryState {
 
 export function App() {
   const initial = useMemo(() => readInitialQueryState(), [])
-  const [activeDataset, setActiveDataset] = useState<DatasetKey>('multi')
+  const [activeDataset, setActiveDataset] = useState<DatasetKey>('photosorter')
   const [customDocument, setCustomDocument] = useState<FeatureMapDocument | null>(null)
   const [customLabel, setCustomLabel] = useState<string>('')
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -56,9 +66,16 @@ export function App() {
   const document =
     activeDataset === 'single'
       ? singleFileDocument
-      : activeDataset === 'custom' && customDocument
-        ? customDocument
-        : multiFileDocument
+      : activeDataset === 'multi'
+        ? multiFileDocument
+        : activeDataset === 'custom' && customDocument
+          ? customDocument
+          : photoSorterDocument
+
+  const isPhotoSorter = document === photoSorterDocument
+  const defaultTargetVersion = initial.version ?? (isPhotoSorter ? PHOTOSORTER_COMPARE.target : undefined)
+  const defaultBaseVersion = initial.base ?? (isPhotoSorter ? PHOTOSORTER_COMPARE.base : undefined)
+  const defaultDiffEnabled = initial.diff ?? isPhotoSorter
 
   const handleUploadChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files
@@ -87,30 +104,22 @@ export function App() {
   const headerControls = (
     <div className="hidden shrink-0 items-center gap-1.5 xl:flex">
       <div className="inline-flex h-8 items-center rounded-lg border border-border bg-muted/70 p-0.5 text-[11px] font-medium">
-        <button
-          type="button"
-          aria-label="multi-file"
-          onClick={() => setActiveDataset('multi')}
-          className={
-            activeDataset === 'multi'
-              ? 'h-6.5 rounded-md bg-card px-2 font-semibold text-foreground shadow-xs whitespace-nowrap'
-              : 'h-6.5 rounded-md px-2 text-muted-foreground hover:text-foreground whitespace-nowrap'
-          }
-        >
-          multi
-        </button>
-        <button
-          type="button"
-          aria-label="single-file"
-          onClick={() => setActiveDataset('single')}
-          className={
-            activeDataset === 'single'
-              ? 'h-6.5 rounded-md bg-card px-2 font-semibold text-foreground shadow-xs whitespace-nowrap'
-              : 'h-6.5 rounded-md px-2 text-muted-foreground hover:text-foreground whitespace-nowrap'
-          }
-        >
-          single
-        </button>
+        {PRESETS.map((preset) => (
+          <button
+            key={preset.key}
+            type="button"
+            aria-label={preset.title}
+            title={preset.title}
+            onClick={() => setActiveDataset(preset.key)}
+            className={
+              activeDataset === preset.key
+                ? 'h-6.5 rounded-md bg-card px-2 font-semibold text-foreground shadow-xs whitespace-nowrap'
+                : 'h-6.5 rounded-md px-2 text-muted-foreground hover:text-foreground whitespace-nowrap'
+            }
+          >
+            {preset.label}
+          </button>
+        ))}
         {customDocument && (
           <button
             type="button"
@@ -149,12 +158,14 @@ export function App() {
   return (
     <div className="relative h-screen w-screen overflow-hidden">
       <FeatureMapViewer
+        key={activeDataset}
         document={document}
         defaultView={initial.view}
         defaultTheme={initial.theme}
-        defaultDiffEnabled={initial.diff}
-        defaultTargetVersion={initial.version}
-        defaultBaseVersion={initial.base}
+        defaultDiffEnabled={defaultDiffEnabled}
+        defaultTargetVersion={defaultTargetVersion}
+        defaultBaseVersion={defaultBaseVersion}
+        resolveImageUrl={isPhotoSorter ? resolvePhotoSorterImageUrl : undefined}
         defaultFlowId={initial.flow}
         defaultSelectedCardId={initial.card}
         defaultCommandPaletteOpen={initial.cmdk}

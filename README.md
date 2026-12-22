@@ -4,9 +4,23 @@ A feature and screen flow map that **humans and AI agents read from the same JSO
 
 Every screen is a card. Every card says who can see it, when, from where, what they do there, why it exists, how it is triggered and what happens when the conditions are not met (**5W1H**). Every card also knows the version it was introduced in. An agent can ask "which screens can an admin reach, and which files guard them?" without reading the whole document.
 
-> Phase 1 (this repository state): schema, loaders, version diff and the CLI. The React viewer (Tailwind v4, Motion, beUI) is Phase 2.
+## Live demo
 
-한국어 요약은 [아래](#한국어-요약)에 있습니다.
+**https://handykang.github.io/featuremap/**
+
+The demo opens the [PhotoSorter](examples/photosorter) dataset with real screenshots captured from the public app. It starts on the `1.0.0 → 1.1.0` diff, so one click on the *First screen* card opens the Before/After slider with the real images.
+
+- **List and canvas views** of every screen card, grouped by flow.
+- **Version diff** (`Added` / `Changed` / `Removed`) with per-field 5W1H changes.
+- **Detail drawer** with 5W1H, agent bindings (routes, code refs, guards, tests) and a Before/After slider.
+- **Dataset switcher** for PhotoSorter, Shopfront (multi-file) and Single-file, plus a *JSON* button to load your own files.
+- Light and dark themes, command palette (`⌘K`).
+
+The deploy workflow is [`deploy-pages.yml`](.github/workflows/deploy-pages.yml). To serve the app from a sub path locally, build with `VITE_BASE_PATH=/featuremap/ pnpm build` (default `/`).
+
+> Phase 1 (schema, loaders, version diff, CLI) and Phase 2 (React viewer, Tailwind v4, Motion, beUI) are both in this repository.
+
+한국어 요약은 [아래](#한국어-요약)에 있습니다. 라이브 데모: <https://handykang.github.io/featuremap/>
 
 ## Design principles
 
@@ -164,8 +178,9 @@ pnpm test
 
 ## Roadmap
 
-- **Phase 1** (done here): schema, JSON Schema, single and multi file loaders, version diff, CLI.
-- **Phase 2**: React viewer with Tailwind v4, Motion and beUI: canvas of cards, version switcher, 5W1H panel, stale `checkedAt` markers.
+- **Phase 1** (done): schema, JSON Schema, single and multi file loaders, version diff, CLI.
+- **Phase 2** (done): React viewer with Tailwind v4, Motion and beUI: canvas of cards, version switcher, 5W1H panel, stale `checkedAt` markers.
+- **Phase 3**: live demo on GitHub Pages with real screenshots (PhotoSorter).
 - **Later**: Figma sync, screenshot capture, MCP server for agents, migration tooling for future `schemaVersion`s.
 
 ## 한국어 요약
@@ -175,6 +190,7 @@ featuremap 은 화면 흐름 문서를 **사람과 AI 에이전트가 같은 JSO
 - 카드마다 육하원칙(`conditions`: who / when / where / what / why / how / ifBlocked)과 버전 정보(`lifecycle`)를 담습니다. 모든 필드는 선택이므로 확인하지 못한 항목은 비워 둡니다.
 - 미정의 필드와 오타는 즉시 에러입니다. `who` 의 audience 키, `views` 의 컬럼 키, 엣지의 카드 ID 는 교차 검증합니다.
 - 단일 `featuremap.json` 과 `featuremap.config.json` + `flows/*.json` + `versions/*.json` 디렉터리를 같은 방식으로 불러옵니다.
+- 라이브 데모(<https://handykang.github.io/featuremap/>)는 실제 앱 PhotoSorter 의 스크린샷으로 목록·캔버스·상세 드로어·Before/After 슬라이더를 보여 줍니다. 데이터는 [`examples/photosorter`](examples/photosorter) 입니다.
 - `featuremap diff` 는 버전 간 변경을 카드·5W1H 필드 단위로 보여 주고, `featuremap query` 는 에이전트가 필요한 화면만 가져가도록 돕습니다.
 
 ## License

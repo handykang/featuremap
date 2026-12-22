@@ -237,6 +237,7 @@ function ViewerShell({
             diffSummary={viewModel.diffSummary}
             cardChangesByKey={viewModel.cardChangesByKey}
             edgeChangesByKey={viewModel.edgeChangesByKey}
+            resolveImageUrl={resolveImageUrl}
             onSelectCard={handleSelectCard}
           />
         )}
