@@ -25,13 +25,6 @@ export interface ListViewProps {
   onSelectCard: (flowId: string, cardId: string) => void
 }
 
-function diffBorderClass(type: CardChange['type'] | undefined): string {
-  if (type === 'added') return 'border-l-[3px] border-l-emerald-500'
-  if (type === 'changed') return 'border-l-[3px] border-l-amber-500'
-  if (type === 'removed') return 'border-l-[3px] border-l-rose-500 opacity-90'
-  return ''
-}
-
 function summaryText(value: string | undefined): string {
   return value && value.trim().length > 0 ? value : MISSING_FIELD_LABEL
 }
@@ -112,7 +105,7 @@ export function ListView({
                   No matching screens in this flow.
                 </div>
               ) : (
-                <div className="flex flex-col gap-3.5">
+                <div className="flex flex-wrap items-start gap-3.5">
                   {flow.cards.map((card) => {
                     const change = isDiffEnabled
                       ? cardChangesByKey.get(cardKey(flow.id, card.id))
@@ -144,8 +137,8 @@ export function ListView({
                           }
                         }}
                         className={cn(
-                          'flex cursor-pointer flex-col gap-3 rounded-xl border border-border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          diffBorderClass(change?.type),
+                          'flex w-fit max-w-full min-w-[min(100%,360px)] cursor-pointer flex-col gap-3 rounded-xl border border-border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          change?.type === 'removed' && 'opacity-90',
                           isSelected &&
                             'border-primary ring-2 ring-primary/20 dark:border-indigo-400 dark:ring-indigo-400/25',
                         )}
@@ -212,6 +205,7 @@ export function ListView({
                         <ScreenSurfaceGrid
                           card={card}
                           columns={meta.columns}
+                          metaFrame={meta.frame}
                           resolveImageUrl={resolveImageUrl}
                         />
 
@@ -276,7 +270,7 @@ export function ListView({
                           onSelectCard(flow.id, card.id)
                         }
                       }}
-                      className="flex cursor-pointer flex-col gap-2 rounded-xl border border-dashed border-rose-300 border-l-[3px] border-l-rose-500 bg-rose-50/40 p-4 text-left opacity-90 transition-opacity hover:opacity-100 dark:border-rose-400/40 dark:bg-rose-950/20"
+                      className="flex cursor-pointer flex-col gap-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/40 p-4 text-left opacity-90 transition-opacity hover:opacity-100 dark:border-rose-400/40 dark:bg-rose-950/20"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">

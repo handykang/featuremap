@@ -14,7 +14,7 @@ const TextSchema = z.string().min(1)
 const SchemaRefSchema = z.string().optional()
 
 export const ColumnKindSchema = z.enum(['figma', 'web', 'app', 'image'])
-export const FrameSchema = z.enum(['phone', 'desktop'])
+export const FrameSchema = z.enum(['desktop', 'tablet', 'mobile', 'phone'])
 export const LangSchema = z.enum(['ko', 'en'])
 export const LifecycleStatusSchema = z.enum(['active', 'draft', 'deprecated'])
 export const AudienceToneSchema = z.enum(['neutral', 'sky', 'violet', 'emerald', 'amber', 'rose'])
@@ -25,6 +25,7 @@ export const ColumnSchema = z
     label: TextSchema,
     short: z.string().optional(),
     kind: ColumnKindSchema,
+    frame: FrameSchema.optional(),
   })
   .strict()
 

@@ -5,22 +5,28 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  ALL_FLOWS,
   FeatureMapViewer,
+  applyViewerLink,
+  parseViewerLink,
+  toViewerDefaults,
   type ThemeMode,
-  type ViewerMode,
+  type ViewerLinkState,
 } from '@featuremap/react'
 import { formatIssues, type FeatureMapDocument } from '@featuremap/schema/browser'
 import { AlertTriangle, Upload } from 'lucide-react'
-import { useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { chulgangDocument, multiFileDocument, photoSorterDocument, singleFileDocument } from 'virtual:featuremap-examples'
 import { parseUploadedDataset } from './dataset-loader'
+import { DEFAULT_PRESET, parseDatasetParam, withDatasetParam, type PresetKey } from './dataset-param'
 import { resolveChulgangImageUrl, resolvePhotoSorterImageUrl } from './image-url'
+import { checkUploadLimits } from './upload-limits'
 
-type DatasetKey = 'photosorter' | 'multi' | 'single' | 'chulgang' | 'custom'
+type DatasetKey = PresetKey | 'custom'
 
-const PRESETS: ReadonlyArray<{ key: Exclude<DatasetKey, 'custom'>; label: string; title: string }> = [
+const PRESETS: ReadonlyArray<{ key: PresetKey; label: string; title: string }> = [
   { key: 'photosorter', label: 'PhotoSorter', title: 'PhotoSorter (Real Screenshots)' },
-  { key: 'multi', label: 'Shopfront', title: 'Shopfront (Multi-file)' },
+  { key: 'shopfront', label: 'Shopfront', title: 'Shopfront (Multi-file)' },
   { key: 'single', label: 'Single', title: 'Single-file' },
   { key: 'chulgang', label: '출강이오', title: '출강이오 (한국어 샘플)' },
 ]
@@ -28,64 +34,97 @@ const PRESETS: ReadonlyArray<{ key: Exclude<DatasetKey, 'custom'>; label: string
 const PHOTOSORTER_COMPARE = { target: '1.1.0', base: '1.0.0' } as const
 const CHULGANG_COMPARE = { target: '2.1.0', base: '2.0.0' } as const
 
-interface InitialQueryState {
-  view: ViewerMode
+interface DemoQueryState {
   theme: ThemeMode
-  diff: boolean | undefined
-  version?: string
-  base?: string
-  flow: string
-  card: string | null
   cmdk: boolean
 }
 
-function readInitialQueryState(): InitialQueryState {
-  if (typeof window === 'undefined') {
-    return { view: 'list', theme: 'light', diff: undefined, flow: 'all', card: null, cmdk: false }
-  }
-  const params = new URLSearchParams(window.location.search)
-  const view = params.get('view') === 'canvas' ? 'canvas' : 'list'
-  const theme = params.get('theme') === 'dark' ? 'dark' : 'light'
-  const diffParam = params.get('diff')
-  const diff = diffParam === null ? undefined : diffParam === '1' || diffParam === 'true'
-  const version = params.get('version') ?? undefined
-  const base = params.get('base') ?? undefined
-  const flow = params.get('flow') ?? 'all'
-  const card = params.get('card')
-  const cmdk = params.get('cmdk') === '1' || params.get('cmdk') === 'true'
+const PRESET_DOCUMENTS: Record<PresetKey, FeatureMapDocument> = {
+  photosorter: photoSorterDocument,
+  shopfront: multiFileDocument,
+  single: singleFileDocument,
+  chulgang: chulgangDocument,
+}
 
-  return { view, theme, diff, version, base, flow, card, cmdk }
+const PRESET_COMPARE: Partial<Record<PresetKey, { target: string; base: string }>> = {
+  photosorter: PHOTOSORTER_COMPARE,
+  chulgang: CHULGANG_COMPARE,
+}
+
+function readDemoQueryState(): DemoQueryState {
+  const params = new URLSearchParams(window.location.search)
+  const cmdk = params.get('cmdk')
+  return { theme: params.get('theme') === 'dark' ? 'dark' : 'light', cmdk: cmdk === '1' || cmdk === 'true' }
+}
+
+function readLinkState(preset: PresetKey): ViewerLinkState {
+  const search = window.location.search
+  const params = new URLSearchParams(search)
+  const parsed = parseViewerLink(search, PRESET_DOCUMENTS[preset])
+  const compare = PRESET_COMPARE[preset]
+  const hasVersionParams = params.has('diff') || params.has('v') || params.has('version')
+  if (!compare || hasVersionParams) return parsed
+  return { ...parsed, version: compare.target, diffBase: compare.base }
 }
 
 export function App() {
-  const initial = useMemo(() => readInitialQueryState(), [])
-  const [activeDataset, setActiveDataset] = useState<DatasetKey>('photosorter')
+  const demo = useMemo(readDemoQueryState, [])
+  const initialPreset = useMemo(() => parseDatasetParam(new URLSearchParams(window.location.search).get('dataset')), [])
+  const [activeDataset, setActiveDataset] = useState<DatasetKey>(initialPreset)
+  const [restoredLink, setRestoredLink] = useState<ViewerLinkState | null>(() => readLinkState(initialPreset))
   const [customDocument, setCustomDocument] = useState<FeatureMapDocument | null>(null)
   const [customLabel, setCustomLabel] = useState<string>('')
   const [uploadError, setUploadError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const document =
-    activeDataset === 'single'
-      ? singleFileDocument
-      : activeDataset === 'multi'
-        ? multiFileDocument
-        : activeDataset === 'chulgang'
-          ? chulgangDocument
-          : activeDataset === 'custom' && customDocument
-          ? customDocument
-          : photoSorterDocument
-
+    activeDataset === 'custom' ? (customDocument ?? photoSorterDocument) : PRESET_DOCUMENTS[activeDataset]
+  const presetKey = activeDataset === 'custom' ? null : activeDataset
   const isPhotoSorter = document === photoSorterDocument
   const isChulgang = document === chulgangDocument
-  const compare = isPhotoSorter ? PHOTOSORTER_COMPARE : isChulgang ? CHULGANG_COMPARE : undefined
-  const defaultTargetVersion = initial.version ?? compare?.target
-  const defaultBaseVersion = initial.base ?? compare?.base
-  const defaultDiffEnabled = initial.diff ?? compare !== undefined
+  const compare = presetKey ? PRESET_COMPARE[presetKey] : undefined
+  const viewerDefaults = restoredLink
+    ? toViewerDefaults(restoredLink)
+    : {
+        defaultView: 'list' as const,
+        defaultFlowId: ALL_FLOWS,
+        defaultSelectedCardId: null,
+        defaultTargetVersion: compare?.target,
+        defaultBaseVersion: compare?.base,
+        defaultDiffEnabled: compare !== undefined,
+      }
+
+  const syncUrl = useCallback(
+    (state: ViewerLinkState) => {
+      const withDataset = presetKey ? withDatasetParam(window.location.href, presetKey) : window.location.href
+      const next = applyViewerLink(withDataset, state, document, { keepExplicitDiffOff: compare !== undefined })
+      if (next !== window.location.href) window.history.replaceState(null, '', next)
+    },
+    [presetKey, document, compare],
+  )
+
+  const buildShareUrl = useCallback(
+    (state: ViewerLinkState) => {
+      const withDataset = withDatasetParam(window.location.href, presetKey ?? DEFAULT_PRESET)
+      return applyViewerLink(withDataset, state, document, { keepExplicitDiffOff: compare !== undefined })
+    },
+    [presetKey, document, compare],
+  )
+
+  const selectPreset = (key: PresetKey) => {
+    setRestoredLink(null)
+    setActiveDataset(key)
+  }
 
   const handleUploadChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files
     if (!fileList || fileList.length === 0) return
+    const limit = checkUploadLimits(Array.from(fileList))
+    if (!limit.ok) {
+      setUploadError(limit.message)
+      event.target.value = ''
+      return
+    }
     try {
       const files = await Promise.all(
         Array.from(fileList).map(async (file) => ({
@@ -101,6 +140,7 @@ export function App() {
       setUploadError(null)
       setCustomDocument(parsed.document)
       setCustomLabel(parsed.sourceLabel)
+      setRestoredLink(null)
       setActiveDataset('custom')
     } finally {
       event.target.value = ''
@@ -116,7 +156,7 @@ export function App() {
             type="button"
             aria-label={preset.title}
             title={preset.title}
-            onClick={() => setActiveDataset(preset.key)}
+            onClick={() => selectPreset(preset.key)}
             className={
               activeDataset === preset.key
                 ? 'h-6.5 rounded-md bg-card px-2 font-semibold text-foreground shadow-xs whitespace-nowrap'
@@ -166,16 +206,13 @@ export function App() {
       <FeatureMapViewer
         key={activeDataset}
         document={document}
-        defaultView={initial.view}
-        defaultTheme={initial.theme}
-        defaultDiffEnabled={defaultDiffEnabled}
-        defaultTargetVersion={defaultTargetVersion}
-        defaultBaseVersion={defaultBaseVersion}
+        {...viewerDefaults}
+        defaultTheme={demo.theme}
         resolveImageUrl={isPhotoSorter ? resolvePhotoSorterImageUrl : isChulgang ? resolveChulgangImageUrl : undefined}
-        defaultFlowId={initial.flow}
-        defaultSelectedCardId={initial.card}
-        defaultCommandPaletteOpen={initial.cmdk}
+        defaultCommandPaletteOpen={demo.cmdk}
         headerExtra={headerControls}
+        onLinkStateChange={syncUrl}
+        buildShareUrl={activeDataset === 'custom' ? undefined : buildShareUrl}
       />
 
       {uploadError && (

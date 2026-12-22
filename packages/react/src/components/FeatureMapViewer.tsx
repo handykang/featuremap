@@ -8,9 +8,11 @@ import {
   listComparableBaseVersions,
   listVersionOptions,
 } from '../model/versions'
+import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
 import { ThemeProvider, type ThemeMode } from '../lib/theme'
 import { cn } from '../lib/utils'
-import { TooltipProvider } from '../ui/tooltip'
+import { Tooltip, TooltipProvider } from '../ui/tooltip'
+import { CopyButton } from '../ui/copy-button'
 import { CanvasView } from './CanvasView'
 import { DetailDrawer } from './DetailDrawer'
 import { ListView } from './ListView'
@@ -32,6 +34,8 @@ export interface FeatureMapViewerProps {
   now?: Date
   headerExtra?: ReactNode
   className?: string
+  onLinkStateChange?: (state: ViewerLinkState) => void
+  buildShareUrl?: (state: ViewerLinkState) => string
 }
 
 interface SelectedCardRef {
@@ -58,13 +62,15 @@ function ViewerShell({
   defaultDiffEnabled = false,
   defaultTargetVersion,
   defaultBaseVersion,
-  defaultFlowId = 'all',
+  defaultFlowId = ALL_FLOWS,
   defaultSelectedCardId = null,
   defaultCommandPaletteOpen = false,
   resolveImageUrl,
   now,
   headerExtra,
   className,
+  onLinkStateChange,
+  buildShareUrl,
 }: Omit<FeatureMapViewerProps, 'defaultTheme'>) {
   const effectiveNow = useMemo(() => now ?? new Date(), [now])
   const versionOptions = useMemo(() => listVersionOptions(document), [document])
@@ -121,6 +127,31 @@ function ViewerShell({
     () => buildSearchEntries(document, viewModel),
     [document, viewModel],
   )
+
+  const linkState = useMemo<ViewerLinkState>(
+    () => ({
+      flowId: selectedFlowId,
+      cardId: selection?.cardId ?? null,
+      view: viewMode,
+      version: viewModel.targetVersion,
+      diffBase: viewModel.isDiffEnabled ? viewModel.baseVersion : null,
+    }),
+    [selectedFlowId, selection, viewMode, viewModel.targetVersion, viewModel.isDiffEnabled, viewModel.baseVersion],
+  )
+
+  useEffect(() => {
+    onLinkStateChange?.(linkState)
+  }, [linkState, onLinkStateChange])
+
+  const shareAction = buildShareUrl ? (
+    <Tooltip content="링크 복사 (Copy link)" side="bottom">
+      <CopyButton
+        value={() => buildShareUrl(linkState)}
+        labels={{ copy: '링크 복사 (Copy link)', copied: '링크 복사됨 (Link copied)' }}
+        className="h-8 rounded-lg bg-muted/70"
+      />
+    </Tooltip>
+  ) : null
 
   const handleTargetVersionChange = useCallback(
     (nextVersion: string) => {
@@ -193,6 +224,7 @@ function ViewerShell({
         onViewModeChange={setViewMode}
         onOpenSearch={() => setIsSearchOpen(true)}
         headerExtra={headerExtra}
+        shareAction={shareAction}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">

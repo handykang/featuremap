@@ -1,6 +1,12 @@
-import { FeatureMapViewer } from '@featuremap/react'
+import {
+  FeatureMapViewer,
+  applyViewerLink,
+  parseViewerLink,
+  toViewerDefaults,
+  type ViewerLinkState,
+} from '@featuremap/react'
 import { formatIssue } from '@featuremap/schema/browser'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DEV_EVENTS_URL, isDevMode, loadBundle, makeImageResolver, type BundlePayload } from './bundle'
 
 export function App() {
@@ -39,6 +45,24 @@ export function App() {
   const shown = payload?.ok ? payload : lastGood
   const resolveImageUrl = useMemo(() => (shown ? makeImageResolver(shown.assetBase) : undefined), [shown])
 
+  const shownDocument = shown?.document
+  const viewerDefaults = useMemo(
+    () => (shownDocument ? toViewerDefaults(parseViewerLink(window.location.search, shownDocument)) : null),
+    [shownDocument],
+  )
+  const syncUrl = useCallback(
+    (state: ViewerLinkState) => {
+      if (!shownDocument) return
+      const next = applyViewerLink(window.location.href, state, shownDocument)
+      if (next !== window.location.href) window.history.replaceState(null, '', next)
+    },
+    [shownDocument],
+  )
+  const buildShareUrl = useCallback(
+    (state: ViewerLinkState) => (shownDocument ? applyViewerLink(window.location.href, state, shownDocument) : window.location.href),
+    [shownDocument],
+  )
+
   useEffect(() => {
     if (shown?.title) document.title = shown.title
   }, [shown?.title])
@@ -46,7 +70,14 @@ export function App() {
   return (
     <div className="relative h-screen w-screen overflow-hidden">
       {shown ? (
-        <FeatureMapViewer key={revision} document={shown.document} resolveImageUrl={resolveImageUrl} />
+        <FeatureMapViewer
+          key={revision}
+          document={shown.document}
+          resolveImageUrl={resolveImageUrl}
+          {...viewerDefaults}
+          onLinkStateChange={syncUrl}
+          buildShareUrl={buildShareUrl}
+        />
       ) : payload === null ? (
         <div className="p-6 text-sm text-muted-foreground">Loading…</div>
       ) : null}

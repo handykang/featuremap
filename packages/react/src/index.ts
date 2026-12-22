@@ -32,3 +32,13 @@ export {
   formatDiffCopyText,
   type ConditionFieldDiff,
 } from './model/spec-diff'
+export {
+  ALL_FLOWS,
+  applyViewerLink,
+  isSameLinkState,
+  parseViewerLink,
+  toViewerDefaults,
+  type ApplyViewerLinkOptions,
+  type ViewerLinkDefaults,
+  type ViewerLinkState,
+} from './model/deep-link'

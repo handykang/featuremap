@@ -28,6 +28,7 @@ export interface TopControlBarProps {
   onViewModeChange: (mode: ViewerMode) => void
   onOpenSearch: () => void
   headerExtra?: ReactNode
+  shareAction?: ReactNode
 }
 
 export function TopControlBar({
@@ -47,6 +48,7 @@ export function TopControlBar({
   onViewModeChange,
   onOpenSearch,
   headerExtra,
+  shareAction,
 }: TopControlBarProps) {
   const selectableTargets = versions.filter((option) => option.hasSnapshot)
   const canCompare = comparableBaseVersions.length > 0
@@ -176,6 +178,7 @@ export function TopControlBar({
 
       <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
         {headerExtra}
+        {shareAction}
         <button
           type="button"
           onClick={onOpenSearch}

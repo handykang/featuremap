@@ -94,6 +94,36 @@ describe('FeatureMapViewer', () => {
     expect(screen.getByText('~3 Changed')).toBeInTheDocument()
   })
 
+  it('reports link state whenever flow, view or diff changes', async () => {
+    const user = userEvent.setup()
+    const onLinkStateChange = vi.fn()
+    render(<FeatureMapViewer document={doc} defaultFlowId="checkout" onLinkStateChange={onLinkStateChange} />)
+
+    await user.click(screen.getByRole('tab', { name: 'Canvas' }))
+    await user.click(screen.getByRole('switch', { name: 'Toggle diff mode' }))
+
+    expect(onLinkStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ flowId: 'checkout', view: 'canvas', diffBase: expect.any(String) }),
+    )
+  })
+
+  it('falls back to defaults for an unknown card and flow id', () => {
+    render(<FeatureMapViewer document={doc} defaultFlowId="all" defaultSelectedCardId="missing" />)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('copies the share url built from the current state', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    render(<FeatureMapViewer document={doc} defaultFlowId="checkout" buildShareUrl={(state) => `https://x.dev/?flow=${state.flowId}`} />)
+
+    await user.click(screen.getByRole('button', { name: '링크 복사 (Copy link)' }))
+
+    expect(writeText).toHaveBeenCalledWith('https://x.dev/?flow=checkout')
+  })
+
   it('switches between list view and canvas view with zoom controls', async () => {
     const user = userEvent.setup()
     render(

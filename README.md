@@ -22,6 +22,20 @@ The deploy workflow is [`deploy-pages.yml`](.github/workflows/deploy-pages.yml).
 
 한국어 요약은 [아래](#한국어-요약)에 있습니다. 라이브 데모: <https://handykang.github.io/featuremap/>
 
+## For AI agents
+
+Point an agent at [`llms.txt`](llms.txt) (also served at <https://handykang.github.io/featuremap/llms.txt>). It covers the schema, the CLI and how to write 5W1H cards.
+
+## Share a view
+
+The demo keeps its state in the URL, so you can send a teammate an exact screen or version diff. Use the **링크 복사 (Copy link)** button in the top bar, or build the link yourself:
+
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`
+
+Unknown `flow`, `card`, `v` or `diff` values fall back to the defaults. Example: <https://handykang.github.io/featuremap/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>
+
+JSON uploads in the demo are limited to 5MB per file, 50 files and 15MB in total.
+
 ## Design principles
 
 1. **Strict by default.** Unknown fields are errors, so a typo like `titel` or `ifBlock` fails at once instead of silently disappearing.
@@ -86,7 +100,7 @@ Point editors and agents at it with `"$schema": "./node_modules/@featuremap/sche
   "meta": {
     "name": "Shopfront",
     "lang": "en",
-    "frame": "phone",
+    "frame": "mobile",
     "currentVersion": "1.2.0",
     "columns": [{ "key": "web", "label": "Web", "kind": "web" }],
     "surfaces": ["web"],
@@ -146,6 +160,7 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
+featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 ```
 
 - **validate** loads and validates. It exits with 1 when anything is wrong.
@@ -155,6 +170,12 @@ featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--jso
 
 - **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json` and `versions/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
 - **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
+- **migrate** converts a [`flow-docs`](https://github.com/handykang/handy-skills) `flows.json` into a strict `featuremap` document. `meta.title` becomes `meta.name`, `cards[].access` becomes `cards[].conditions` (`state`→`when`, `from`→`where`, `task`→`what`, `blocked`→`ifBlocked`, `who` stays), column objects (`figma`, `web`, `app`, …) move into `cards[].views`, and `edges[]` are kept. The default output is one `featuremap.json`; `--split` writes a directory (`featuremap.config.json`, `flows/*.json`, `versions/<v>.json`). `--version` sets `meta.currentVersion` (default `1.0.0`). The result is re-validated before the command succeeds, and it prints a report with the converted counts and what to review by hand (dropped fields such as `meta.figma` or `cards[].same`, renamed duplicate card ids, dropped edges). It refuses to overwrite existing output without `--force`.
+
+```sh
+featuremap migrate flows.json --out featuremap.json
+featuremap migrate flows.json --out docs/featuremap --split --version 1.0.0
+```
 
 ```sh
 featuremap dev examples/photosorter --open
