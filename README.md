@@ -9,7 +9,7 @@
 [![Live Demo](https://img.shields.io/badge/live%20demo-handykang.github.io%2Ffeaturemap-6366f1)](https://handykang.github.io/featuremap/)
 [![한국어 README](https://img.shields.io/badge/README-한국어-lightgrey)](README.ko.md)
 
-[**Live Demo**](https://handykang.github.io/featuremap/) · [Quick Start](#quick-start-60-seconds) · [CLI](#cli-reference) · [For AI agents](#for-ai-agents) · [한국어](README.ko.md)
+[**Live Demo**](https://handykang.github.io/featuremap/) · [Quick Start](#quick-start-60-seconds) · [CLI](#cli-reference) · [Customize](#configuration--customization-guide) · [For AI agents](#for-ai-agents) · [한국어](README.ko.md)
 
 <img src="docs/assets/viewer-canvas-dark.webp" alt="featuremap viewer: canvas of PhotoSorter screen cards with a 1.0.0 to 1.1.0 version diff (dark theme)" width="900">
 
@@ -215,6 +215,60 @@ The demo keeps its state in the URL. Use the **Copy link** button in the top bar
 `?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`
 
 Example: <https://handykang.github.io/featuremap/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>. JSON uploads in the demo are limited to 5MB per file, 50 files and 15MB in total.
+
+## Configuration & Customization Guide
+
+[한국어 버전](README.ko.md#설정--커스터마이징-가이드)
+
+Every pixel of the viewer is driven by the JSON. This table shows which field controls which part of the UI. Field names match [`packages/schema/src/schema.ts`](packages/schema/src/schema.ts).
+
+### UI ↔ JSON mapping
+
+| UI area | JSON field | What it controls |
+| --- | --- | --- |
+| Top bar breadcrumb | `meta.name` | The project name in `featuremap \| <meta.name> / <group> / <flow>`. The group segment appears on wide screens (`2xl`). |
+| Sidebar group header | `flows[].group` | Flows with the same `group` are listed under one header. |
+| Sidebar flow row | `flows[].title`, `flows[].cards` | The flow name, and a card count that is computed from `cards.length` (never typed by hand). The dot before the name shows the diff status when diff is on. |
+| Freshness chip on each card (list view) | `cards[].views.<column>.checkedAt`, `meta.staleAfterDays` | A clock chip with the latest `checkedAt` date. It turns amber when the date is older than `meta.staleAfterDays` (default `30`). |
+| Sidebar **Audience (Who)** filter chips | `meta.audiences.<key>.label`, `meta.audiences.<key>.tone` | One chip per audience. `label` is the text. `tone` is the color: `neutral`, `sky`, `violet`, `emerald`, `amber` or `rose`. |
+| Card audience badges and the filter result | `cards[].conditions.who` | Keys that must exist in `meta.audiences`. Selecting a chip keeps only the cards whose `who` contains that key. |
+| Screen preview shape | `meta.frame`, `meta.columns[].frame` | `desktop`, `tablet`, `mobile` or `phone`. A column's `frame` wins over `meta.frame`. The compact card is drawn at that device's aspect ratio. |
+| Screen preview columns | `meta.columns[]`, `cards[].views` | Each column (`kind`: `figma`, `web`, `app`, `image`) is one preview. `views` keys must exist in `meta.columns`. |
+| Detail drawer: 5W1H | `cards[].conditions` | `who`, `when`, `where`, `what`, `why`, `how` and `ifBlocked`. |
+| Detail drawer: agent bindings | `cards[].agent` | `routes`, `codeRefs`, `guards`, `testRefs`. |
+| Version select, diff badges, Before/After | `meta.currentVersion`, `versions[]` | See [Versioning and diff](#versioning-and-diff). |
+
+### Writing cards: do not guess
+
+- **`conditions`:** answer the 5W1H only with what you have verified. **Leave a field out instead of writing a plausible guess.** An empty field is shown as "not verified", and the diff and `featuremap query` treat it the same way.
+- **`ifBlocked`:** what the user sees when the entry condition is not met (redirect, error, empty state).
+- **`agent`:** `routes` are URL paths or deep links, `codeRefs` are source files, `guards` are the permission or feature-flag checks, and `testRefs` are the tests that cover the screen. List only what exists in the repository.
+- **`who`:** use audience keys, not labels. A key missing from `meta.audiences` fails validation.
+
+### Versioning and diff
+
+Versioning is hybrid: `versions[]` in the config lists the releases, and each release can point to a frozen snapshot.
+
+1. Edit the map. The document always represents `meta.currentVersion`.
+2. Freeze a release with `featuremap snapshot featuremap.json --version 1.1.0`. This writes `versions/<version>.json` and lists the version in `versions[]`. A `versions[]` entry may also carry an inline `snapshot`.
+3. In the viewer, pick a version in the top bar and turn on diff. Cards and flows are compared to the base version and marked `added`, `changed` or `removed`. Changed cards list each 5W1H field that differs.
+4. In the terminal, `featuremap diff <path> --from 1.1.0 --to current` prints the same comparison.
+
+`lifecycle.since`, `updatedIn`, `deprecatedIn` and `status` are separate labels on a card. They do not drive the diff.
+
+## Demo app vs your own project
+
+The live demo at <https://handykang.github.io/featuremap/> is the app in [`apps/web`](apps/web). It is not the same as what you get when you use featuremap in a project.
+
+| | Live demo (`apps/web`) | Your project (`<FeatureMapViewer />`, `featuremap dev`, `featuremap build`) |
+| --- | --- | --- |
+| Sample switcher: `PhotoSorter`, `Shopfront`, `Single`, `출강이오` | Shown | **Not shown.** Only your own data is rendered. |
+| **JSON** upload button | Shown | **Not shown.** |
+| How they get in the top bar | The demo passes them through the optional `headerExtra` prop of `<FeatureMapViewer />` | `headerExtra` is empty unless you pass something |
+| Data | Bundled sample datasets, or a file you upload (5MB per file, 50 files, 15MB in total) | The JSON you load |
+| URL state | `?dataset=...` selects a sample | No `dataset` parameter. The other link parameters work the same. |
+
+So the four sample buttons and the upload button are demo furniture. In your own app, `<FeatureMapViewer document={document} />` renders only your document. `featuremap dev` and `featuremap build` do the same for the directory you give them. If you want your own controls in the top bar, pass them as `headerExtra`.
 
 ## Monorepo packages
 

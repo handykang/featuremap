@@ -9,7 +9,7 @@
 [![Live Demo](https://img.shields.io/badge/live%20demo-handykang.github.io%2Ffeaturemap-6366f1)](https://handykang.github.io/featuremap/)
 [![English README](https://img.shields.io/badge/README-English-lightgrey)](README.md)
 
-[**라이브 데모**](https://handykang.github.io/featuremap/) · [빠른 시작](#빠른-시작-60초) · [CLI](#cli-레퍼런스) · [AI 에이전트용](#ai-에이전트용) · [English](README.md)
+[**라이브 데모**](https://handykang.github.io/featuremap/) · [빠른 시작](#빠른-시작-60초) · [CLI](#cli-레퍼런스) · [커스터마이징](#설정--커스터마이징-가이드) · [AI 에이전트용](#ai-에이전트용) · [English](README.md)
 
 <img src="docs/assets/viewer-canvas-dark.webp" alt="featuremap 뷰어: PhotoSorter 화면 카드 캔버스와 1.0.0 → 1.1.0 버전 diff (다크 테마)" width="900">
 
@@ -207,6 +207,60 @@ JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인�
 `?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`
 
 예: <https://handykang.github.io/featuremap/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>. 데모의 JSON 업로드는 파일당 5MB, 50개, 총 15MB 로 제한됩니다.
+
+## 설정 & 커스터마이징 가이드
+
+[English version](README.md#configuration--customization-guide)
+
+뷰어의 모든 화면 요소는 JSON 이 결정합니다. 아래 표는 어떤 필드가 UI 의 어느 영역을 제어하는지 보여 줍니다. 필드 이름은 [`packages/schema/src/schema.ts`](packages/schema/src/schema.ts) 와 같습니다.
+
+### UI ↔ JSON 매핑
+
+| UI 영역 | JSON 필드 | 제어하는 것 |
+| --- | --- | --- |
+| 상단 헤더 | `meta.name` | `featuremap \| <meta.name> / <group> / <flow>` 에서 프로젝트명. 그룹 구간은 넓은 화면(`2xl`)에서만 보입니다. |
+| 좌측 사이드바 그룹 헤더 | `flows[].group` | `group` 이 같은 플로우를 한 헤더 아래에 모읍니다. |
+| 좌측 사이드바 플로우 행 | `flows[].title`, `flows[].cards` | 플로우 이름과 카드 수. 카드 수는 `cards.length` 로 자동 계산하니 직접 적지 않습니다. 이름 앞 점은 diff 를 켰을 때 변경 상태를 나타냅니다. |
+| 카드의 신선도 표시(목록 뷰) | `cards[].views.<column>.checkedAt`, `meta.staleAfterDays` | 가장 최근 `checkedAt` 날짜를 시계 칩으로 보여 줍니다. 날짜가 `meta.staleAfterDays`(기본 `30`) 보다 오래되면 호박색으로 바뀝니다. |
+| 사이드바 **AUDIENCE (WHO)** 필터 칩 | `meta.audiences.<key>.label`, `meta.audiences.<key>.tone` | 대상별 칩 하나. `label` 은 글자, `tone` 은 색(`neutral`, `sky`, `violet`, `emerald`, `amber`, `rose`)입니다. |
+| 카드의 대상 배지와 필터 결과 | `cards[].conditions.who` | `meta.audiences` 에 있는 키여야 합니다. 칩을 고르면 `who` 에 그 키가 들어 있는 카드만 남습니다. |
+| 화면 미리보기 모양 | `meta.frame`, `meta.columns[].frame` | `desktop`, `tablet`, `mobile`, `phone`. 컬럼의 `frame` 이 `meta.frame` 보다 우선합니다. 컴팩트 카드가 해당 기기 비율로 그려집니다. |
+| 화면 미리보기 컬럼 | `meta.columns[]`, `cards[].views` | 컬럼(`kind`: `figma`, `web`, `app`, `image`) 하나가 미리보기 하나입니다. `views` 의 키는 `meta.columns` 에 있어야 합니다. |
+| 상세 패널: 5W1H | `cards[].conditions` | `who`, `when`, `where`, `what`, `why`, `how`, `ifBlocked`. |
+| 상세 패널: 에이전트 바인딩 | `cards[].agent` | `routes`, `codeRefs`, `guards`, `testRefs`. |
+| 버전 선택, diff 배지, Before/After | `meta.currentVersion`, `versions[]` | [버전 관리와 diff](#버전-관리와-diff) 참고. |
+
+### 카드 작성 원칙: 추측하지 않기
+
+- **`conditions`:** 확인한 내용만 5W1H 로 적습니다. **모르는 항목은 그럴듯하게 쓰지 말고 생략합니다.** 비어 있으면 "미확인"으로 표시되고, diff 와 `featuremap query` 도 같은 방식으로 다룹니다.
+- **`ifBlocked`:** 진입 조건을 만족하지 못했을 때 사용자가 보는 것(리다이렉트, 에러, 빈 상태)을 적습니다.
+- **`agent`:** `routes` 는 URL 경로나 딥링크, `codeRefs` 는 소스 파일, `guards` 는 권한·피처 플래그 검사, `testRefs` 는 그 화면을 다루는 테스트입니다. 저장소에 실제로 있는 것만 적습니다.
+- **`who`:** 라벨이 아니라 audience 키를 씁니다. `meta.audiences` 에 없는 키는 검증에서 실패합니다.
+
+### 버전 관리와 diff
+
+버전 관리는 하이브리드입니다. 설정의 `versions[]` 가 릴리스 목록이고, 각 릴리스는 고정된 스냅샷을 가리킬 수 있습니다.
+
+1. 맵을 수정합니다. 문서는 항상 `meta.currentVersion` 의 상태를 나타냅니다.
+2. `featuremap snapshot featuremap.json --version 1.1.0` 으로 릴리스를 고정합니다. `versions/<version>.json` 을 만들고 `versions[]` 에 버전을 등록합니다. `versions[]` 항목에 `snapshot` 을 인라인으로 넣을 수도 있습니다.
+3. 뷰어 상단에서 버전을 고르고 diff 를 켭니다. 카드와 플로우를 기준 버전과 비교해 `added`, `changed`, `removed` 로 표시하고, 바뀐 카드는 달라진 5W1H 필드를 보여 줍니다.
+4. 터미널에서는 `featuremap diff <path> --from 1.1.0 --to current` 가 같은 비교를 출력합니다.
+
+`lifecycle.since`, `updatedIn`, `deprecatedIn`, `status` 는 카드에 붙는 별도 라벨이며 diff 계산에는 쓰이지 않습니다.
+
+## 데모 앱 vs 내 프로젝트
+
+<https://handykang.github.io/featuremap/> 라이브 데모는 [`apps/web`](apps/web) 앱입니다. 프로젝트에 featuremap 을 붙여 쓸 때 보이는 화면과는 다릅니다.
+
+| | 라이브 데모 (`apps/web`) | 내 프로젝트 (`<FeatureMapViewer />`, `featuremap dev`, `featuremap build`) |
+| --- | --- | --- |
+| 샘플 전환 버튼: `PhotoSorter`, `Shopfront`, `Single`, `출강이오` | 보임 | **보이지 않음.** 내 데이터만 렌더링됩니다. |
+| **JSON** 업로드 버튼 | 보임 | **보이지 않음.** |
+| 상단 바에 들어가는 방식 | 데모가 `<FeatureMapViewer />` 의 선택 prop `headerExtra` 로 넘깁니다 | 직접 넘기지 않으면 `headerExtra` 는 비어 있습니다 |
+| 데이터 | 내장 샘플, 또는 업로드한 파일(파일당 5MB, 50개, 합계 15MB) | 내가 로드한 JSON |
+| URL 상태 | `?dataset=...` 로 샘플 선택 | `dataset` 파라미터 없음. 나머지 링크 파라미터는 동일 |
+
+즉 샘플 4개 전환 버튼과 업로드 버튼은 데모 앱의 장식입니다. 내 앱에서 `<FeatureMapViewer document={document} />` 는 내 문서만 렌더링하고, `featuremap dev` 와 `featuremap build` 도 지정한 디렉터리만 보여 줍니다. 상단 바에 직접 만든 컨트롤을 넣고 싶다면 `headerExtra` 로 넘기세요.
 
 ## 모노레포 패키지
 
