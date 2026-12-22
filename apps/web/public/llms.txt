@@ -14,7 +14,7 @@
 
 ## Schema essentials (schemaVersion "1.0")
 
-- meta: name, lang (ko|en), frame (phone|desktop), currentVersion, columns[{key,label,short?,kind: figma|web|app|image}], surfaces? (column keys), audiences{key:{label,tone?}}, staleAfterDays (default 30)
+- meta: name, lang (ko|en), frame (desktop|tablet|mobile; phone = legacy alias of mobile), currentVersion, columns[{key,label,short?,kind: figma|web|app|image, frame? (overrides meta.frame per column)}], surfaces? (column keys), audiences{key:{label,tone?}}, staleAfterDays (default 30)
 - flow: id, title, subtitle?, group?, cards[], edges[{from,to,label?,surface?}]
 - card: id (unique across the whole document), title, code?, subtitle?, note?, keywords?, surface?, position?{col,row}, lifecycle?{since,updatedIn,deprecatedIn,status: active|draft|deprecated}, conditions?, views?{columnKey: {image,checkedAt(YYYY-MM-DD),path,node,note,text} | null}, agent?{routes,codeRefs,guards,testRefs}
 - versions[]: { version, releasedAt?, title?, summary?, snapshot?: path | { flows[] } }

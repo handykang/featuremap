@@ -4,7 +4,7 @@
   "meta": {
     "name": "Shopfront",
     "lang": "en",
-    "frame": "phone",
+    "frame": "mobile",
     "currentVersion": "1.2.0",
     "columns": [
       {

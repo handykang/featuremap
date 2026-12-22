@@ -1,4 +1,4 @@
-import type { Card, Column, View } from '@featuremap/schema/browser'
+import type { Card, Column, Meta, View } from '@featuremap/schema/browser'
 import { useMemo, useState } from 'react'
 import { ZoomIn } from 'lucide-react'
 import {
@@ -10,9 +10,20 @@ import { cn } from '../lib/utils'
 import { columnTagClass } from './badges'
 import { WireframeMock } from './WireframeMock'
 
+type DeviceFrame = 'desktop' | 'tablet' | 'mobile'
+
+const FRAME_WIDTH: Record<DeviceFrame, number> = { desktop: 400, tablet: 280, mobile: 168 }
+const FRAME_MAX_HEIGHT: Record<DeviceFrame, number> = { desktop: 300, tablet: 360, mobile: 380 }
+
+export function resolveFrame(column: Column, metaFrame: Meta['frame'] | undefined): DeviceFrame {
+  const frame = column.frame ?? metaFrame ?? 'desktop'
+  return frame === 'phone' ? 'mobile' : frame
+}
+
 export interface ScreenSurfaceGridProps {
   card: Card
   columns: Column[]
+  metaFrame?: Meta['frame']
   resolveImageUrl?: (path: string) => string
 }
 
@@ -25,7 +36,7 @@ function resolveViewMeta(column: Column, view: View | null | undefined): string 
   return column.kind
 }
 
-export function ScreenSurfaceGrid({ card, columns, resolveImageUrl }: ScreenSurfaceGridProps) {
+export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }: ScreenSurfaceGridProps) {
   const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set())
   const [lightboxId, setLightboxId] = useState<string | null>(null)
 
@@ -64,21 +75,19 @@ export function ScreenSurfaceGrid({ card, columns, resolveImageUrl }: ScreenSurf
       onValueChange={setLightboxId}
       label={`${card.title} screenshots`}
     >
-      <div
-        className="grid gap-2.5"
-        style={{
-          gridTemplateColumns: `repeat(${Math.min(Math.max(columns.length, 1), 3)}, minmax(0, 1fr))`,
-        }}
-      >
+      <div className="flex flex-wrap items-start gap-2.5">
         {columns.map((column) => {
           const view = card.views?.[column.key]
           const realImage = imageByColumn.get(column.key)
           const isExplicitNull = view === null
+          const frame = resolveFrame(column, metaFrame)
 
           return (
             <div
               key={column.key}
-              className="flex min-w-0 flex-col gap-2 rounded-[10px] border border-border bg-background/70 p-2 dark:bg-white/[0.02]"
+              data-frame={frame}
+              style={{ width: FRAME_WIDTH[frame] + 16 }}
+              className="flex max-w-full min-w-0 flex-col gap-2 rounded-[10px] border border-border bg-background/70 p-2 dark:bg-white/[0.02]"
             >
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-secondary-foreground">
@@ -108,7 +117,7 @@ export function ScreenSurfaceGrid({ card, columns, resolveImageUrl }: ScreenSurf
                     event.stopPropagation()
                     setLightboxId(realImage.id)
                   }}
-                  className="group relative h-[118px] w-full overflow-hidden rounded-lg border border-black/10 bg-card dark:border-white/10"
+                  className="group relative flex w-full items-start justify-center overflow-hidden rounded-lg border border-black/10 bg-muted/40 dark:border-white/10"
                 >
                   <img
                     src={realImage.src}
@@ -116,7 +125,8 @@ export function ScreenSurfaceGrid({ card, columns, resolveImageUrl }: ScreenSurf
                     onError={() => {
                       setFailedUrls((prev) => new Set(prev).add(realImage.src))
                     }}
-                    className="size-full object-cover object-top transition-transform duration-200 group-hover:scale-[1.03]"
+                    style={{ maxHeight: FRAME_MAX_HEIGHT[frame] }}
+                    className="block h-auto w-auto max-w-full object-contain"
                   />
                   <span className="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                     <ZoomIn className="size-3" />

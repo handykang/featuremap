@@ -100,7 +100,7 @@ Point editors and agents at it with `"$schema": "./node_modules/@featuremap/sche
   "meta": {
     "name": "Shopfront",
     "lang": "en",
-    "frame": "phone",
+    "frame": "mobile",
     "currentVersion": "1.2.0",
     "columns": [{ "key": "web", "label": "Web", "kind": "web" }],
     "surfaces": ["web"],

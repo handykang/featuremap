@@ -11,13 +11,15 @@
         "key": "web",
         "label": "Web",
         "short": "WB",
-        "kind": "web"
+        "kind": "web",
+        "frame": "desktop"
       },
       {
         "key": "mobile",
         "label": "Mobile",
         "short": "MB",
-        "kind": "web"
+        "kind": "web",
+        "frame": "mobile"
       }
     ],
     "surfaces": [

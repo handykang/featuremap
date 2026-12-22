@@ -98,6 +98,7 @@ function migrateColumns(rawColumns: unknown): Meta['columns'] {
       label: String(column.label ?? ''),
       short: nonEmptyString(column.short),
       kind: column.kind as Meta['columns'][number]['kind'],
+      frame: column.frame as Meta['columns'][number]['frame'],
     }),
   )
 }
