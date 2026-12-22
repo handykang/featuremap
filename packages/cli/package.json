@@ -1,18 +1,25 @@
 {
   "name": "@featuremap/cli",
   "version": "0.1.0",
-  "description": "featuremap command line: validate, snapshot, diff, query",
+  "description": "featuremap command line: validate, snapshot, diff, query, dev, build",
   "license": "MIT",
   "type": "module",
-  "bin": { "featuremap": "./dist/bin.js" },
+  "bin": {
+    "featuremap": "./dist/bin.js"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-viewer.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@featuremap/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@featuremap/viewer": "workspace:*"
   }
 }

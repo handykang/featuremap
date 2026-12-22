@@ -1,0 +1,74 @@
+import { FeatureMapViewer } from '@featuremap/react'
+import { formatIssue } from '@featuremap/schema/browser'
+import { useEffect, useMemo, useState } from 'react'
+import { DEV_EVENTS_URL, isDevMode, loadBundle, makeImageResolver, type BundlePayload } from './bundle'
+
+export function App() {
+  const [payload, setPayload] = useState<BundlePayload | null>(null)
+  const [revision, setRevision] = useState(0)
+  const [lastGood, setLastGood] = useState<Extract<BundlePayload, { ok: true }> | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const refresh = () => {
+      loadBundle()
+        .then((next) => {
+          if (cancelled) return
+          setPayload(next)
+          if (next.ok) {
+            setLastGood(next)
+            setRevision((value) => value + 1)
+          }
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return
+          const message = error instanceof Error ? error.message : String(error)
+          setPayload({ ok: false, issues: [{ path: '', message }] })
+        })
+    }
+    refresh()
+    if (!isDevMode()) return () => { cancelled = true }
+    const events = new EventSource(DEV_EVENTS_URL)
+    events.addEventListener('update', refresh)
+    return () => {
+      cancelled = true
+      events.close()
+    }
+  }, [])
+
+  const shown = payload?.ok ? payload : lastGood
+  const resolveImageUrl = useMemo(() => (shown ? makeImageResolver(shown.assetBase) : undefined), [shown])
+
+  useEffect(() => {
+    if (shown?.title) document.title = shown.title
+  }, [shown?.title])
+
+  return (
+    <div className="relative h-screen w-screen overflow-hidden">
+      {shown ? (
+        <FeatureMapViewer key={revision} document={shown.document} resolveImageUrl={resolveImageUrl} />
+      ) : payload === null ? (
+        <div className="p-6 text-sm text-muted-foreground">Loading…</div>
+      ) : null}
+      {payload && !payload.ok && (
+        <div
+          role="alert"
+          className={
+            shown
+              ? 'fixed right-4 bottom-4 z-50 max-w-lg rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-rose-900 shadow-xl'
+              : 'm-6 max-w-2xl rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-rose-900'
+          }
+        >
+          <p className="text-xs font-bold">
+            {payload.issues.length} issue{payload.issues.length === 1 ? '' : 's'} — fix the JSON and save to recover
+          </p>
+          <ul className="mt-1 list-disc pl-4 font-mono text-[11px] whitespace-pre-wrap">
+            {payload.issues.map((issue, index) => (
+              <li key={index}>{formatIssue(issue)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
