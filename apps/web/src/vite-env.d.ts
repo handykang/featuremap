@@ -3,4 +3,5 @@ declare module 'virtual:featuremap-examples' {
 
   export const multiFileDocument: FeatureMapDocument
   export const singleFileDocument: FeatureMapDocument
+  export const photoSorterDocument: FeatureMapDocument
 }

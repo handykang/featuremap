@@ -1,0 +1,64 @@
+{
+  "$schema": "../../../packages/schema/schema/v1-flow.json",
+  "id": "start",
+  "title": "시작",
+  "subtitle": "폴더 고르기 · 정리 방식 선택",
+  "group": "진입",
+  "cards": [
+    {
+      "id": "landing",
+      "code": "P1",
+      "title": "첫 화면",
+      "subtitle": "정리 방식 선택 + 폴더 드롭",
+      "keywords": [
+        "landing",
+        "dropzone",
+        "start"
+      ],
+      "position": {
+        "col": 0,
+        "row": 0
+      },
+      "lifecycle": {
+        "since": "1.0.0",
+        "updatedIn": "1.1.0",
+        "status": "active"
+      },
+      "conditions": {
+        "who": [
+          "visitor"
+        ],
+        "when": "사이트에 처음 들어왔을 때",
+        "where": "photosorter.handykang.com 루트 화면",
+        "what": "사진 폴더를 끌어다 놓거나 고른 뒤, 「카테고리별(AI)」과 「날짜별(빠름)」 중 정리 방식을 선택한다.",
+        "why": "처음부터 AI 모델 없이 바로 시작할 수 있는 길을 열어 준다.",
+        "how": "폴더 드롭 · 「폴더 선택」 · 「사진 선택」 · 「데모 해보기」(?demo)",
+        "ifBlocked": "폴더 선택을 지원하지 않는 브라우저에서는 「사진 선택」으로 파일을 직접 고른다."
+      },
+      "views": {
+        "web": {
+          "path": "/",
+          "image": "shots/landing-v1.1.webp",
+          "checkedAt": "2026-12-22"
+        }
+      },
+      "agent": {
+        "routes": [
+          "/",
+          "/?demo"
+        ],
+        "codeRefs": [
+          "apps/web/src/app/App.jsx",
+          "packages/core/src/sort-mode.js"
+        ],
+        "guards": [
+          "고른 정리 방식(sortMode)을 기억"
+        ],
+        "testRefs": [
+          "packages/core/tests/date-folders.test.mjs"
+        ]
+      }
+    }
+  ],
+  "edges": []
+}

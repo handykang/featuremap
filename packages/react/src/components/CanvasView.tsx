@@ -17,6 +17,7 @@ export interface CanvasViewProps {
   diffSummary: DiffSummary
   cardChangesByKey: ReadonlyMap<string, CardChange>
   edgeChangesByKey: ReadonlyMap<string, EdgeChange>
+  resolveImageUrl?: (path: string) => string
   onSelectCard: (flowId: string, cardId: string) => void
 }
 
@@ -51,6 +52,7 @@ export function CanvasView({
   diffSummary,
   cardChangesByKey,
   edgeChangesByKey,
+  resolveImageUrl,
   onSelectCard,
 }: CanvasViewProps) {
   const [zoom, setZoom] = useState(0.92)
@@ -308,6 +310,7 @@ export function CanvasView({
             : undefined
           const isSelected = selectedCardId === node.card.id
           const view = primaryColumn ? node.card.views?.[primaryColumn.key] : undefined
+          const imageUrl = view?.image && resolveImageUrl ? resolveImageUrl(view.image) : undefined
           const primaryRoute = node.card.agent?.routes?.[0] ?? view?.path ?? MISSING_FIELD_LABEL
 
           return (
@@ -356,7 +359,14 @@ export function CanvasView({
                 )}
               </div>
 
-              {primaryColumn && (
+              {imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt={`${node.card.title} screenshot`}
+                  draggable={false}
+                  className="h-[82px] w-full rounded-lg border border-black/10 object-cover object-top dark:border-white/10"
+                />
+              ) : primaryColumn && (
                 <WireframeMock
                   card={node.card}
                   column={primaryColumn}

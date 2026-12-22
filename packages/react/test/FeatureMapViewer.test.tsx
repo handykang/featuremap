@@ -110,6 +110,25 @@ describe('FeatureMapViewer', () => {
     expect(screen.getByText('92%')).toBeInTheDocument()
   })
 
+  it('renders resolved screenshots as canvas node thumbnails', async () => {
+    const withImage = structuredClone(doc)
+    const firstCard = withImage.flows[0]?.cards[0]
+    const webKey = withImage.meta.columns.find((column) => column.kind === 'web')?.key ?? ''
+    if (firstCard) firstCard.views = { ...firstCard.views, [webKey]: { path: '/x', image: 'shots/a.webp' } }
+    render(
+      <FeatureMapViewer
+        document={withImage}
+        defaultView="canvas"
+        resolveImageUrl={(imagePath) => `/base/${imagePath}`}
+        now={new Date(Date.UTC(2026, 11, 22))}
+      />,
+    )
+
+    const thumbnail = await screen.findByAltText(`${firstCard?.title} screenshot`)
+
+    expect(thumbnail).toHaveAttribute('src', '/base/shots/a.webp')
+  })
+
   it('opens detail drawer with 5W1H, 미확인 fallback, before/after slider and copy button', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn().mockResolvedValue(undefined)
