@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clampToSize,
   computeContentBounds,
   computeMinimapTransform,
   computeViewportRect,
   computeVisibleWorldRect,
   minimapToWorld,
   panForMinimapPoint,
+  unionRects,
   worldToMinimap,
 } from '../src/model/minimap'
 
@@ -97,5 +99,15 @@ describe('minimap geometry', () => {
     })
     expect(rect.x + rect.width / 2).toBeCloseTo(point.x)
     expect(rect.y + rect.height / 2).toBeCloseTo(point.y)
+  })
+
+  it('covers both rects when the viewport reaches past the content', () => {
+    expect(
+      unionRects({ x: 0, y: 0, width: 100, height: 50 }, { x: -20, y: 10, width: 60, height: 90 }),
+    ).toEqual({ x: -20, y: 0, width: 120, height: 100 })
+  })
+
+  it('clamps points outside the minimap to its edges', () => {
+    expect(clampToSize({ x: -5, y: 999 }, MINI)).toEqual({ x: 0, y: 72 })
   })
 })

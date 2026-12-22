@@ -206,6 +206,8 @@ JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인�
 
 `?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`
 
+값을 넣지 않으면 현재 버전을 캔버스로, Diff 는 끈 상태로 엽니다.
+
 예: <https://handykang.github.io/featuremap/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>. 데모의 JSON 업로드는 파일당 5MB, 50개, 총 15MB 로 제한됩니다.
 
 ## 모노레포 패키지

@@ -96,6 +96,8 @@ export function DiffStatusBadge({
       status={config.status}
       size="sm"
       showIcon
+      // Layout animation measures page coordinates, so a panned, zoomed or scrolled parent makes the badge drift off its card.
+      layout={false}
       className={cn('border font-semibold whitespace-nowrap', config.className, className)}
     >
       {text}

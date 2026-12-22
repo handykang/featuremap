@@ -1,7 +1,6 @@
 import type {
   Card,
   CardChange,
-  ConditionField,
   Flow,
   Meta,
 } from '@featuremap/schema/browser'
@@ -12,6 +11,7 @@ import {
   formatCardAgentContextMarkdown,
   MISSING_FIELD_LABEL,
 } from '../model/agent-context'
+import { formatConditionValue, W5H1_ROWS } from '../model/conditions'
 import {
   buildCardFileDiffLines,
   buildConditionFieldDiffs,
@@ -45,24 +45,6 @@ export interface DetailDrawerProps {
   isDiffEnabled: boolean
   resolveImageUrl?: (path: string) => string
   onOpenChange: (open: boolean) => void
-}
-
-const W5H1_ROWS: Array<{ field: ConditionField; label: string; ko: string }> = [
-  { field: 'who', label: 'Who', ko: '누가' },
-  { field: 'when', label: 'When', ko: '언제' },
-  { field: 'where', label: 'Where', ko: '어디서' },
-  { field: 'what', label: 'What', ko: '무엇을' },
-  { field: 'why', label: 'Why', ko: '왜' },
-  { field: 'how', label: 'How', ko: '어떻게' },
-]
-
-function formatConditionValue(value: unknown, meta: Meta): string {
-  if (Array.isArray(value)) {
-    if (value.length === 0) return MISSING_FIELD_LABEL
-    return value.map((item) => meta.audiences[String(item)]?.label ?? String(item)).join(', ')
-  }
-  if (typeof value === 'string' && value.trim().length > 0) return value
-  return MISSING_FIELD_LABEL
 }
 
 function AgentFieldRow({
@@ -420,7 +402,7 @@ export function DetailDrawer({
                   </span>
                   <span className="font-mono text-[10.5px] text-muted-foreground">toggle</span>
                 </CollapsibleTrigger>
-                <CollapsibleContent className="p-2.5">
+                <CollapsibleContent contentClassName="p-2.5">
                   {showRawAgentJson ? (
                     <CodeBlock
                       code={agentJsonPreview}

@@ -5,7 +5,6 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-  ALL_FLOWS,
   FeatureMapViewer,
   applyViewerLink,
   parseViewerLink,
@@ -31,9 +30,6 @@ const PRESETS: ReadonlyArray<{ key: PresetKey; label: string; title: string }> =
   { key: 'chulgang', label: '출강이오', title: '출강이오 (한국어 샘플)' },
 ]
 
-const PHOTOSORTER_COMPARE = { target: '1.1.0', base: '1.0.0' } as const
-const CHULGANG_COMPARE = { target: '2.1.0', base: '2.0.0' } as const
-
 interface DemoQueryState {
   theme: ThemeMode
   cmdk: boolean
@@ -46,11 +42,6 @@ const PRESET_DOCUMENTS: Record<PresetKey, FeatureMapDocument> = {
   chulgang: chulgangDocument,
 }
 
-const PRESET_COMPARE: Partial<Record<PresetKey, { target: string; base: string }>> = {
-  photosorter: PHOTOSORTER_COMPARE,
-  chulgang: CHULGANG_COMPARE,
-}
-
 function readDemoQueryState(): DemoQueryState {
   const params = new URLSearchParams(window.location.search)
   const cmdk = params.get('cmdk')
@@ -58,13 +49,7 @@ function readDemoQueryState(): DemoQueryState {
 }
 
 function readLinkState(preset: PresetKey): ViewerLinkState {
-  const search = window.location.search
-  const params = new URLSearchParams(search)
-  const parsed = parseViewerLink(search, PRESET_DOCUMENTS[preset])
-  const compare = PRESET_COMPARE[preset]
-  const hasVersionParams = params.has('diff') || params.has('v') || params.has('version')
-  if (!compare || hasVersionParams) return parsed
-  return { ...parsed, version: compare.target, diffBase: compare.base }
+  return parseViewerLink(window.location.search, PRESET_DOCUMENTS[preset])
 }
 
 export function App() {
@@ -82,33 +67,23 @@ export function App() {
   const presetKey = activeDataset === 'custom' ? null : activeDataset
   const isPhotoSorter = document === photoSorterDocument
   const isChulgang = document === chulgangDocument
-  const compare = presetKey ? PRESET_COMPARE[presetKey] : undefined
-  const viewerDefaults = restoredLink
-    ? toViewerDefaults(restoredLink)
-    : {
-        defaultView: 'list' as const,
-        defaultFlowId: ALL_FLOWS,
-        defaultSelectedCardId: null,
-        defaultTargetVersion: compare?.target,
-        defaultBaseVersion: compare?.base,
-        defaultDiffEnabled: compare !== undefined,
-      }
+  const viewerDefaults = restoredLink ? toViewerDefaults(restoredLink) : undefined
 
   const syncUrl = useCallback(
     (state: ViewerLinkState) => {
       const withDataset = presetKey ? withDatasetParam(window.location.href, presetKey) : window.location.href
-      const next = applyViewerLink(withDataset, state, document, { keepExplicitDiffOff: compare !== undefined })
+      const next = applyViewerLink(withDataset, state, document)
       if (next !== window.location.href) window.history.replaceState(null, '', next)
     },
-    [presetKey, document, compare],
+    [presetKey, document],
   )
 
   const buildShareUrl = useCallback(
     (state: ViewerLinkState) => {
       const withDataset = withDatasetParam(window.location.href, presetKey ?? DEFAULT_PRESET)
-      return applyViewerLink(withDataset, state, document, { keepExplicitDiffOff: compare !== undefined })
+      return applyViewerLink(withDataset, state, document)
     },
-    [presetKey, document, compare],
+    [presetKey, document],
   )
 
   const selectPreset = (key: PresetKey) => {

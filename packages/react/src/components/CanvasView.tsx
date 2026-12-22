@@ -1,19 +1,36 @@
 import type { CardChange, DiffSummary, EdgeChange, Flow, Meta } from '@featuremap/schema/browser'
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { MISSING_FIELD_LABEL } from '../model/agent-context'
+import { clampZoom, zoomAt, type CanvasCamera } from '../model/canvas-camera'
 import { computeCanvasLayout } from '../model/canvas-layout'
 import {
+  clampToSize,
   computeContentBounds,
   computeMinimapTransform,
   computeViewportRect,
+  computeVisibleWorldRect,
+  minimapToWorld,
   panForMinimapPoint,
+  unionRects,
+  worldToMinimap,
+  type MinimapTransform,
   type Size,
 } from '../model/minimap'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
+import { CardConditionsPopover } from './CardConditionsPopover'
 import { WireframeMock } from './WireframeMock'
 
 export interface CanvasViewProps {
@@ -28,13 +45,7 @@ export interface CanvasViewProps {
   onSelectCard: (flowId: string, cardId: string) => void
 }
 
-const MIN_ZOOM = 0.45
-const MAX_ZOOM = 1.65
 const MINIMAP_SIZE: Size = { width: 154, height: 72 }
-
-function clampZoom(value: number): number {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100))
-}
 
 function nodeRingClass(type: CardChange['type'] | undefined, isSelected: boolean): string {
   if (isSelected) {
@@ -63,13 +74,19 @@ export function CanvasView({
   resolveImageUrl,
   onSelectCard,
 }: CanvasViewProps) {
-  const [zoom, setZoom] = useState(0.92)
-  const [pan, setPan] = useState({ x: 16, y: 54 })
+  const [camera, setCamera] = useState<CanvasCamera>({ x: 16, y: 54, zoom: 0.92 })
+  const { zoom } = camera
+  const setPan = (pan: { x: number; y: number }) => setCamera((current) => ({ ...current, ...pan }))
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null)
+  const popoverId = useId()
   const [isDragging, setIsDragging] = useState(false)
   const dragOrigin = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null)
   const stageRef = useRef<HTMLDivElement>(null)
-  const minimapRef = useRef<HTMLDivElement>(null)
-  const [isMinimapDragging, setIsMinimapDragging] = useState(false)
+  const [minimapDrag, setMinimapDrag] = useState<{
+    transform: MinimapTransform
+    grabX: number
+    grabY: number
+  } | null>(null)
   const [stageSize, setStageSize] = useState<Size>({ width: 960, height: 600 })
 
   useLayoutEffect(() => {
@@ -107,8 +124,8 @@ export function CanvasView({
     dragOrigin.current = {
       x: event.clientX,
       y: event.clientY,
-      panX: pan.x,
-      panY: pan.y,
+      panX: camera.x,
+      panY: camera.y,
     }
     setIsDragging(true)
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -128,55 +145,61 @@ export function CanvasView({
     setIsDragging(false)
   }
 
-  const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
-    if (event.ctrlKey || event.metaKey) {
+  // React registers wheel listeners as passive, so preventDefault() there cannot stop the browser's own pinch zoom.
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
-      setZoom((current) => clampZoom(current + (event.deltaY < 0 ? 0.08 : -0.08)))
-      return
+      if (event.ctrlKey || event.metaKey) {
+        const box = stage.getBoundingClientRect()
+        const anchor = { x: event.clientX - box.left, y: event.clientY - box.top }
+        setCamera((current) => zoomAt(current, event.deltaY < 0 ? 0.08 : -0.08, anchor))
+        return
+      }
+      setCamera((current) => ({
+        ...current,
+        x: current.x - event.deltaX * 0.65,
+        y: current.y - event.deltaY * 0.65,
+      }))
     }
-    setPan((current) => ({
-      x: current.x - event.deltaX * 0.65,
-      y: current.y - event.deltaY * 0.65,
-    }))
-  }
+    stage.addEventListener('wheel', handleWheel, { passive: false })
+    return () => stage.removeEventListener('wheel', handleWheel)
+  }, [])
+
+  const zoomByButton = (delta: number) =>
+    setCamera((current) =>
+      zoomAt(current, delta, { x: stageSize.width / 2, y: stageSize.height / 2 }),
+    )
 
   const handleFit = () => {
-    const stage = stageRef.current
-    if (!stage) {
-      setZoom(0.9)
-      setPan({ x: 16, y: 54 })
-      return
-    }
-    const availW = Math.max(stage.clientWidth - 36, 400)
-    const availH = Math.max(stage.clientHeight - 96, 300)
+    const availW = Math.max(stageSize.width - 36, 400)
+    const availH = Math.max(stageSize.height - 96, 300)
     const fitted = clampZoom(Math.min(availW / layout.width, availH / layout.height, 1.05))
-    setZoom(fitted)
-    setPan({
-      x: Math.max(12, Math.round((stage.clientWidth - layout.width * fitted) / 2)),
+    setCamera({
+      zoom: fitted,
+      x: Math.max(12, Math.round((stageSize.width - layout.width * fitted) / 2)),
       y: 54,
     })
   }
 
-  const minimapTransform = useMemo(
-    () => computeMinimapTransform(computeContentBounds(layout.nodes, layout), MINIMAP_SIZE),
-    [layout],
-  )
-  const viewportRect = computeViewportRect(
-    minimapTransform,
-    { container: stageSize, panX: pan.x, panY: pan.y, zoom },
-    MINIMAP_SIZE,
-  )
+  const contentBounds = useMemo(() => computeContentBounds(layout.nodes, layout), [layout])
+  const viewState = { container: stageSize, panX: camera.x, panY: camera.y, zoom }
+  const visibleWorld = computeVisibleWorldRect(viewState)
+  // Frozen while dragging: rescaling under the pointer would make the rectangle run away from it.
+  const minimapTransform =
+    minimapDrag?.transform ??
+    computeMinimapTransform(unionRects(contentBounds, visibleWorld), MINIMAP_SIZE)
+  const viewportRect = computeViewportRect(minimapTransform, viewState, MINIMAP_SIZE)
 
-  const panToMinimapPoint = (event: PointerEvent<HTMLDivElement>) => {
-    const box = minimapRef.current?.getBoundingClientRect()
-    if (!box) return
-    setPan(
-      panForMinimapPoint(
-        minimapTransform,
-        { x: event.clientX - box.left, y: event.clientY - box.top },
-        stageSize,
-        zoom,
-      ),
+  const minimapPoint = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    return clampToSize(
+      {
+        x: event.clientX - box.left - event.currentTarget.clientLeft,
+        y: event.clientY - box.top - event.currentTarget.clientTop,
+      },
+      MINIMAP_SIZE,
     )
   }
 
@@ -184,20 +207,52 @@ export function CanvasView({
     if (event.button !== 0) return
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
-    setIsMinimapDragging(true)
-    panToMinimapPoint(event)
+    const point = minimapPoint(event)
+    const world = minimapToWorld(minimapTransform, point)
+    const isInsideViewport =
+      world.x >= visibleWorld.x &&
+      world.x <= visibleWorld.x + visibleWorld.width &&
+      world.y >= visibleWorld.y &&
+      world.y <= visibleWorld.y + visibleWorld.height
+    if (isInsideViewport) {
+      const center = worldToMinimap(minimapTransform, {
+        x: visibleWorld.x + visibleWorld.width / 2,
+        y: visibleWorld.y + visibleWorld.height / 2,
+      })
+      setMinimapDrag({
+        transform: minimapTransform,
+        grabX: point.x - center.x,
+        grabY: point.y - center.y,
+      })
+      return
+    }
+    setMinimapDrag({ transform: minimapTransform, grabX: 0, grabY: 0 })
+    setPan(panForMinimapPoint(minimapTransform, point, stageSize, zoom))
   }
 
   const handleMinimapPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!isMinimapDragging) return
+    if (!minimapDrag) return
     event.stopPropagation()
-    panToMinimapPoint(event)
+    const point = minimapPoint(event)
+    setPan(
+      panForMinimapPoint(
+        minimapDrag.transform,
+        { x: point.x - minimapDrag.grabX, y: point.y - minimapDrag.grabY },
+        stageSize,
+        zoom,
+      ),
+    )
   }
 
   const handleMinimapPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     event.stopPropagation()
-    setIsMinimapDragging(false)
+    setMinimapDrag(null)
   }
+
+  const hoveredNode =
+    hoveredKey && !selectedCardId && !isDragging && !minimapDrag
+      ? layout.nodes.find((node) => cardKey(node.flowId, node.card.id) === hoveredKey)
+      : undefined
 
   return (
     <main
@@ -206,11 +261,17 @@ export function CanvasView({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      onWheel={handleWheel}
       className={cn(
         'fm-dot-canvas relative flex-1 overflow-hidden select-none',
         isDragging ? 'cursor-grabbing' : 'cursor-grab',
       )}
+      style={
+        {
+          '--fm-dot-x': `${camera.x}px`,
+          '--fm-dot-y': `${camera.y}px`,
+          '--fm-dot-size': `${(zoom < 0.6 ? 44 : 22) * zoom}px`,
+        } as CSSProperties
+      }
     >
       <div
         data-canvas-ui="true"
@@ -239,7 +300,7 @@ export function CanvasView({
           )}
         </div>
         <div className="glass pointer-events-auto hidden rounded-xl px-3 py-1.5 text-[11.5px] text-muted-foreground md:block">
-          Drag canvas to pan · Click node to inspect 5W1H
+          Drag canvas to pan · Hover a card for who/where · Click for full 5W1H
         </div>
       </div>
 
@@ -248,13 +309,13 @@ export function CanvasView({
         style={{
           width: layout.width,
           height: layout.height,
-          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+          transform: `translate(${camera.x}px, ${camera.y}px) scale(${zoom})`,
         }}
       >
         {layout.lanes.map((lane) => (
           <div
             key={lane.flowId}
-            className="pointer-events-none absolute rounded-2xl border border-border/70 bg-card/35 dark:border-white/[0.06] dark:bg-white/[0.015]"
+            className="pointer-events-none absolute rounded-2xl border border-border bg-[#fcfcfd] dark:bg-[#0f1117]"
             style={{
               left: lane.x,
               top: lane.y,
@@ -262,7 +323,7 @@ export function CanvasView({
               height: lane.height,
             }}
           >
-            <div className="inline-flex items-center gap-1.5 rounded-br-lg rounded-tl-2xl border-r border-b border-border/80 bg-card/90 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground dark:bg-[#141720]/90">
+            <div className="inline-flex items-center gap-1.5 rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground dark:bg-[#141720]">
               {lane.group ? `${lane.group} · ${lane.title}` : lane.title}
             </div>
           </div>
@@ -381,13 +442,25 @@ export function CanvasView({
           const imageUrl = view?.image && resolveImageUrl ? resolveImageUrl(view.image) : undefined
           const primaryRoute = node.card.agent?.routes?.[0] ?? view?.path ?? MISSING_FIELD_LABEL
 
+          const nodeKey = cardKey(node.flowId, node.card.id)
+          const clearHover = () => setHoveredKey((current) => (current === nodeKey ? null : current))
+
           return (
             <BeuiCard
-              key={cardKey(node.flowId, node.card.id)}
+              key={nodeKey}
               data-canvas-node="true"
               size="compact"
               role="button"
               tabIndex={0}
+              aria-describedby={hoveredNode === node ? popoverId : undefined}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'touch') setHoveredKey(nodeKey)
+              }}
+              onPointerLeave={clearHover}
+              onFocus={(event) => {
+                if (event.currentTarget.matches(':focus-visible')) setHoveredKey(nodeKey)
+              }}
+              onBlur={clearHover}
               onClick={(event) => {
                 event.stopPropagation()
                 onSelectCard(node.flowId, node.card.id)
@@ -409,7 +482,7 @@ export function CanvasView({
                 height: node.height,
               }}
             >
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
                   {node.card.code && (
                     <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-foreground">
@@ -460,14 +533,13 @@ export function CanvasView({
 
       <div
         data-canvas-ui="true"
-        className="glass absolute bottom-4 left-4 z-20 hidden w-[176px] flex-col gap-1.5 rounded-xl p-2.5 lg:flex"
+        className="glass absolute bottom-[68px] left-4 z-20 hidden w-[176px] flex-col gap-1.5 rounded-xl p-2.5 lg:flex"
       >
         <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           <span>Overview</span>
           <span className="font-mono tabular-nums">{layout.nodes.length}</span>
         </div>
         <div
-          ref={minimapRef}
           data-testid="canvas-minimap"
           role="presentation"
           onPointerDown={handleMinimapPointerDown}
@@ -496,8 +568,8 @@ export function CanvasView({
                 style={{
                   left: minimapTransform.offsetX + (node.x - minimapTransform.bounds.x) * minimapTransform.scale,
                   top: minimapTransform.offsetY + (node.y - minimapTransform.bounds.y) * minimapTransform.scale,
-                  width: Math.max(8, node.width * minimapTransform.scale),
-                  height: Math.max(5, node.height * minimapTransform.scale),
+                  width: Math.max(3, node.width * minimapTransform.scale),
+                  height: Math.max(2, node.height * minimapTransform.scale),
                 }}
               />
             )
@@ -505,10 +577,7 @@ export function CanvasView({
           <span
             data-testid="minimap-viewport"
             aria-hidden
-            className={cn(
-              'pointer-events-none absolute rounded-[3px] border-[1.5px] border-indigo-600 bg-indigo-500/15 shadow-[0_0_0_1px_rgba(255,255,255,0.55)] dark:border-indigo-300 dark:bg-indigo-400/20 dark:shadow-[0_0_0_1px_rgba(0,0,0,0.5)]',
-              !isDragging && !isMinimapDragging && 'transition-[left,top,width,height] duration-100 ease-out',
-            )}
+            className="pointer-events-none absolute rounded-[3px] border-[1.5px] border-indigo-600 bg-indigo-500/15 shadow-[0_0_0_1px_rgba(255,255,255,0.55)] dark:border-indigo-300 dark:bg-indigo-400/20 dark:shadow-[0_0_0_1px_rgba(0,0,0,0.5)]"
             style={{
               left: viewportRect.x,
               top: viewportRect.y,
@@ -526,7 +595,7 @@ export function CanvasView({
         <button
           type="button"
           aria-label="Zoom out"
-          onClick={() => setZoom((current) => clampZoom(current - 0.12))}
+          onClick={() => zoomByButton(-0.12)}
           className="inline-flex size-7 items-center justify-center rounded-lg text-secondary-foreground transition-colors hover:bg-muted active:scale-[0.96]"
         >
           <Minus className="size-3.5" />
@@ -537,7 +606,7 @@ export function CanvasView({
         <button
           type="button"
           aria-label="Zoom in"
-          onClick={() => setZoom((current) => clampZoom(current + 0.12))}
+          onClick={() => zoomByButton(0.12)}
           className="inline-flex size-7 items-center justify-center rounded-lg text-secondary-foreground transition-colors hover:bg-muted active:scale-[0.96]"
         >
           <Plus className="size-3.5" />
@@ -553,6 +622,21 @@ export function CanvasView({
           Fit
         </button>
       </div>
+
+      {hoveredNode && (
+        <CardConditionsPopover
+          id={popoverId}
+          meta={meta}
+          card={hoveredNode.card}
+          stage={stageSize}
+          anchor={{
+            x: camera.x + hoveredNode.x * zoom,
+            y: camera.y + hoveredNode.y * zoom,
+            width: hoveredNode.width * zoom,
+            height: hoveredNode.height * zoom,
+          }}
+        />
+      )}
     </main>
   )
 }

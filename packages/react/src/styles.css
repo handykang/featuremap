@@ -193,7 +193,8 @@
 @utility fm-dot-canvas {
   background-color: var(--fm-canvas-bg);
   background-image: radial-gradient(var(--fm-canvas-dot) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-position: var(--fm-dot-x, 0) var(--fm-dot-y, 0);
+  background-size: var(--fm-dot-size, 22px) var(--fm-dot-size, 22px);
 }
 
 .dark .fm-dot-canvas {
@@ -201,7 +202,8 @@
     radial-gradient(circle at 26% 20%, rgb(99 102 241 / 0.09), transparent 44%),
     radial-gradient(circle at 74% 78%, rgb(16 185 129 / 0.065), transparent 42%),
     radial-gradient(rgb(255 255 255 / 0.095) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 22px 22px;
+  background-position: 0 0, 0 0, var(--fm-dot-x, 0) var(--fm-dot-y, 0);
+  background-size: 100% 100%, 100% 100%, var(--fm-dot-size, 22px) var(--fm-dot-size, 22px);
 }
 
 @utility fm-hatched {

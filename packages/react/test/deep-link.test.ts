@@ -13,14 +13,14 @@ beforeAll(async () => {
 const base = 'https://example.com/app/?dataset=shopfront'
 
 function stateOf(overrides: Partial<ViewerLinkState> = {}): ViewerLinkState {
-  return { flowId: 'all', cardId: null, view: 'list', version: doc.meta.currentVersion, diffBase: null, ...overrides }
+  return { flowId: 'all', cardId: null, view: 'canvas', version: doc.meta.currentVersion, diffBase: null, ...overrides }
 }
 
 describe('parseViewerLink', () => {
   it('restores flow, card, view, version and diff from the query', () => {
-    const state = parseViewerLink('?flow=login&card=login-form&view=canvas&v=1.1.0&diff=1.0.0', doc)
+    const state = parseViewerLink('?flow=login&card=login-form&view=list&v=1.1.0&diff=1.0.0', doc)
 
-    expect(state).toEqual({ flowId: 'login', cardId: 'login-form', view: 'canvas', version: '1.1.0', diffBase: '1.0.0' })
+    expect(state).toEqual({ flowId: 'login', cardId: 'login-form', view: 'list', version: '1.1.0', diffBase: '1.0.0' })
   })
 
   it('falls back to defaults for an empty query', () => {
@@ -31,7 +31,7 @@ describe('parseViewerLink', () => {
     ['unknown flow', '?flow=nope', { flowId: 'all' }],
     ['unknown card', '?card=nope', { cardId: null }],
     ['unknown version', '?v=9.9.9', { version: '1.2.0' }],
-    ['unknown view', '?view=grid', { view: 'list' }],
+    ['unknown view', '?view=grid', { view: 'canvas' }],
     ['unknown diff base', '?diff=9.9.9', { diffBase: null }],
     ['diff equal to the target version', '?v=1.1.0&diff=1.1.0', { diffBase: null }],
     ['diff off marker', '?diff=off', { diffBase: null }],
@@ -57,7 +57,7 @@ describe('applyViewerLink', () => {
 
   it('writes non-default state and keeps unrelated params', () => {
     const url = new URL(
-      applyViewerLink(`${base}&theme=dark`, stateOf({ flowId: 'login', cardId: 'login-form', view: 'canvas', version: '1.1.0', diffBase: '1.0.0' }), doc),
+      applyViewerLink(`${base}&theme=dark`, stateOf({ flowId: 'login', cardId: 'login-form', view: 'list', version: '1.1.0', diffBase: '1.0.0' }), doc),
     )
 
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -65,7 +65,7 @@ describe('applyViewerLink', () => {
       theme: 'dark',
       flow: 'login',
       card: 'login-form',
-      view: 'canvas',
+      view: 'list',
       v: '1.1.0',
       diff: '1.0.0',
     })
@@ -82,7 +82,7 @@ describe('applyViewerLink', () => {
   })
 
   it('round-trips through parseViewerLink', () => {
-    const state = stateOf({ flowId: 'checkout', cardId: 'cart', view: 'canvas', version: '1.1.0', diffBase: '1.0.0' })
+    const state = stateOf({ flowId: 'checkout', cardId: 'cart', view: 'list', version: '1.1.0', diffBase: '1.0.0' })
 
     const restored = parseViewerLink(new URL(applyViewerLink(base, state, doc)).search, doc)
 

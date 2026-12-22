@@ -214,6 +214,8 @@ The demo keeps its state in the URL. Use the **Copy link** button in the top bar
 
 `?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`
 
+Without parameters the viewer opens the current version on the canvas with diff off.
+
 Example: <https://handykang.github.io/featuremap/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>. JSON uploads in the demo are limited to 5MB per file, 50 files and 15MB in total.
 
 ## Monorepo packages

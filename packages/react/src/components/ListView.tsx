@@ -58,7 +58,7 @@ export function ListView({
   }
 
   return (
-    <main className="flex-1 overflow-y-auto px-6 py-5">
+    <main className="flex-1 overflow-y-auto px-6 pt-5 pb-20">
       <div className="mx-auto flex max-w-[1040px] flex-col gap-7">
         {flows.map((flow) => {
           const removedCards = isDiffEnabled
