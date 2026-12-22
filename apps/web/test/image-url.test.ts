@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolvePhotoSorterImageUrl } from '../src/image-url'
+import { resolveChulgangImageUrl, resolvePhotoSorterImageUrl } from '../src/image-url'
 
 describe('resolvePhotoSorterImageUrl', () => {
   it('resolves under the root base path', () => {
@@ -24,5 +24,17 @@ describe('resolvePhotoSorterImageUrl', () => {
     expect(resolvePhotoSorterImageUrl('https://example.com/a.png', '/featuremap/')).toBe(
       'https://example.com/a.png',
     )
+  })
+})
+
+describe('resolveChulgangImageUrl', () => {
+  it('resolves under the chulgang demo shot directory with the Pages base path', () => {
+    expect(resolveChulgangImageUrl('shots/home-hero-d.webp', '/featuremap/')).toBe(
+      '/featuremap/demo-shots/chulgang/home-hero-d.webp',
+    )
+  })
+
+  it('passes external URLs through', () => {
+    expect(resolveChulgangImageUrl('https://example.com/a.png', '/')).toBe('https://example.com/a.png')
   })
 })

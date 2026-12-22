@@ -251,13 +251,16 @@ describe('dropdown portal + minimap viewport', () => {
 })
 
 describe('chulgang sample dataset', () => {
-  it('loads with four roles, three groups, ten cards and a 2.0.0 → 2.1.0 diff', async () => {
+  it('loads the guest-public flow with real screenshots, labelled edges and a 2.0.0 → 2.1.0 diff', async () => {
     const chulgang = await loadFeatureMap(path.resolve(process.cwd(), 'examples/chulgang'))
     expect(chulgang.meta.name).toBe('출강이오 (Chulgang)')
-    expect(Object.keys(chulgang.meta.audiences ?? {}).sort()).toEqual(['admin', 'client', 'guest', 'instructor'])
-    expect(new Set(chulgang.flows.map((flow) => flow.group)).size).toBe(3)
-    expect(chulgang.flows).toHaveLength(4)
-    expect(chulgang.flows.flatMap((flow) => flow.cards)).toHaveLength(10)
+    expect(chulgang.flows).toHaveLength(1)
+    const cards = chulgang.flows.flatMap((flow) => flow.cards)
+    expect(cards).toHaveLength(8)
+    expect(cards.every((card) => card.views?.web?.image && card.views?.mobile?.image)).toBe(true)
+    const edges = chulgang.flows.flatMap((flow) => flow.edges)
+    expect(edges.every((edge) => Boolean(edge.label))).toBe(true)
+    expect(edges.filter((edge) => edge.from === 'home-hero')).toHaveLength(4)
     expect(chulgang.versions.map((entry) => entry.version)).toEqual(['2.0.0', '2.1.0'])
   })
 })

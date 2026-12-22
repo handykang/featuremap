@@ -12,27 +12,26 @@
         "label": "Web",
         "short": "WB",
         "kind": "web"
+      },
+      {
+        "key": "mobile",
+        "label": "Mobile",
+        "short": "MB",
+        "kind": "web"
       }
     ],
     "surfaces": [
-      "web"
+      "web",
+      "mobile"
     ],
     "audiences": {
       "guest": {
         "label": "비회원",
         "tone": "neutral"
       },
-      "client": {
-        "label": "출강 의뢰자",
-        "tone": "sky"
-      },
-      "instructor": {
-        "label": "강사",
+      "vendor": {
+        "label": "출강업체 지원자",
         "tone": "emerald"
-      },
-      "admin": {
-        "label": "운영 관리자",
-        "tone": "violet"
       }
     },
     "staleAfterDays": 30
@@ -41,15 +40,15 @@
     {
       "version": "2.0.0",
       "releasedAt": "2026-11-10",
-      "title": "기본 견적·수동 매칭·정산",
-      "summary": "견적 요청서 작성, 수동 강사 비교·확정, 어드민 정산 승인 흐름.",
+      "title": "기본 탐색 · 견적 흐름",
+      "summary": "홈, 클래스 찾기, 프로그램 상세, 견적 요청, 출강업체 등록 안내, FAQ 의 비로그인 공개 화면.",
       "snapshot": "versions/2.0.0.json"
     },
     {
       "version": "2.1.0",
       "releasedAt": "2026-12-15",
-      "title": "AI 추천 매칭",
-      "summary": "AI 추천 매칭 추가, 견적 요청 필수 검증 보강, 일괄 정산 승인 조건 업데이트.",
+      "title": "연말 기획전",
+      "summary": "시즌 기획전 화면과 홈 배너 진입 추가, 홈 히어로·클래스 찾기 화면 설명 갱신.",
       "snapshot": "versions/2.1.0.json"
     }
   ]

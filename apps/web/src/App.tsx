@@ -14,7 +14,7 @@ import { AlertTriangle, Upload } from 'lucide-react'
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { chulgangDocument, multiFileDocument, photoSorterDocument, singleFileDocument } from 'virtual:featuremap-examples'
 import { parseUploadedDataset } from './dataset-loader'
-import { resolvePhotoSorterImageUrl } from './image-url'
+import { resolveChulgangImageUrl, resolvePhotoSorterImageUrl } from './image-url'
 
 type DatasetKey = 'photosorter' | 'multi' | 'single' | 'chulgang' | 'custom'
 
@@ -171,7 +171,7 @@ export function App() {
         defaultDiffEnabled={defaultDiffEnabled}
         defaultTargetVersion={defaultTargetVersion}
         defaultBaseVersion={defaultBaseVersion}
-        resolveImageUrl={isPhotoSorter ? resolvePhotoSorterImageUrl : undefined}
+        resolveImageUrl={isPhotoSorter ? resolvePhotoSorterImageUrl : isChulgang ? resolveChulgangImageUrl : undefined}
         defaultFlowId={initial.flow}
         defaultSelectedCardId={initial.card}
         defaultCommandPaletteOpen={initial.cmdk}
