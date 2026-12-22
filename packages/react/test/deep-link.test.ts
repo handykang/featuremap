@@ -1,0 +1,98 @@
+import path from 'node:path'
+import { loadFeatureMap } from '@featuremap/schema'
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { FeatureMapDocument } from '@featuremap/schema/browser'
+import { applyViewerLink, parseViewerLink, toViewerDefaults, type ViewerLinkState } from '../src/model/deep-link'
+
+let doc: FeatureMapDocument
+
+beforeAll(async () => {
+  doc = await loadFeatureMap(path.resolve(process.cwd(), 'examples/multi-file'))
+})
+
+const base = 'https://example.com/app/?dataset=shopfront'
+
+function stateOf(overrides: Partial<ViewerLinkState> = {}): ViewerLinkState {
+  return { flowId: 'all', cardId: null, view: 'list', version: doc.meta.currentVersion, diffBase: null, ...overrides }
+}
+
+describe('parseViewerLink', () => {
+  it('restores flow, card, view, version and diff from the query', () => {
+    const state = parseViewerLink('?flow=login&card=login-form&view=canvas&v=1.1.0&diff=1.0.0', doc)
+
+    expect(state).toEqual({ flowId: 'login', cardId: 'login-form', view: 'canvas', version: '1.1.0', diffBase: '1.0.0' })
+  })
+
+  it('falls back to defaults for an empty query', () => {
+    expect(parseViewerLink('', doc)).toEqual(stateOf())
+  })
+
+  it.each([
+    ['unknown flow', '?flow=nope', { flowId: 'all' }],
+    ['unknown card', '?card=nope', { cardId: null }],
+    ['unknown version', '?v=9.9.9', { version: '1.2.0' }],
+    ['unknown view', '?view=grid', { view: 'list' }],
+    ['unknown diff base', '?diff=9.9.9', { diffBase: null }],
+    ['diff equal to the target version', '?v=1.1.0&diff=1.1.0', { diffBase: null }],
+    ['diff off marker', '?diff=off', { diffBase: null }],
+  ])('ignores %s', (_label, search, expected) => {
+    expect(parseViewerLink(search, doc)).toMatchObject(expected)
+  })
+
+  it('accepts the legacy diff=1&version=&base= form', () => {
+    const state = parseViewerLink('?diff=1&version=1.1.0&base=1.0.0', doc)
+
+    expect(state).toMatchObject({ version: '1.1.0', diffBase: '1.0.0' })
+  })
+
+  it('picks the default base for diff=true', () => {
+    expect(parseViewerLink('?diff=true', doc).diffBase).not.toBeNull()
+  })
+})
+
+describe('applyViewerLink', () => {
+  it('omits default values', () => {
+    expect(applyViewerLink(base, stateOf(), doc)).toBe(base)
+  })
+
+  it('writes non-default state and keeps unrelated params', () => {
+    const url = new URL(
+      applyViewerLink(`${base}&theme=dark`, stateOf({ flowId: 'login', cardId: 'login-form', view: 'canvas', version: '1.1.0', diffBase: '1.0.0' }), doc),
+    )
+
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      dataset: 'shopfront',
+      theme: 'dark',
+      flow: 'login',
+      card: 'login-form',
+      view: 'canvas',
+      v: '1.1.0',
+      diff: '1.0.0',
+    })
+  })
+
+  it('removes stale params and legacy keys', () => {
+    const url = new URL(applyViewerLink(`${base}&card=x&version=1.0.0&base=1.0.0&diff=1`, stateOf(), doc))
+
+    expect([...url.searchParams.keys()]).toEqual(['dataset'])
+  })
+
+  it('writes diff=off only when asked', () => {
+    expect(applyViewerLink(base, stateOf(), doc, { keepExplicitDiffOff: true })).toContain('diff=off')
+  })
+
+  it('round-trips through parseViewerLink', () => {
+    const state = stateOf({ flowId: 'checkout', cardId: 'cart', view: 'canvas', version: '1.1.0', diffBase: '1.0.0' })
+
+    const restored = parseViewerLink(new URL(applyViewerLink(base, state, doc)).search, doc)
+
+    expect(restored).toEqual(state)
+  })
+})
+
+describe('toViewerDefaults', () => {
+  it('enables diff only when a base exists', () => {
+    expect(toViewerDefaults(stateOf()).defaultDiffEnabled).toBe(false)
+    expect(toViewerDefaults(stateOf({ diffBase: '1.0.0' }))).toMatchObject({ defaultDiffEnabled: true, defaultBaseVersion: '1.0.0' })
+  })
+})
