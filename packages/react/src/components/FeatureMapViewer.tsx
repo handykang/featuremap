@@ -19,6 +19,7 @@ import { ListView } from './ListView'
 import { SearchPalette } from './SearchPalette'
 import { SidebarNav } from './SidebarNav'
 import { TopControlBar, type ViewerMode } from './TopControlBar'
+import { ViewModeToggle } from './ViewModeToggle'
 
 export interface FeatureMapViewerProps {
   document: FeatureMapDocument
@@ -58,7 +59,7 @@ function findCardSelection(
 
 function ViewerShell({
   document,
-  defaultView = 'list',
+  defaultView = 'canvas',
   defaultDiffEnabled = false,
   defaultTargetVersion,
   defaultBaseVersion,
@@ -217,11 +218,9 @@ function ViewerShell({
         baseVersion={viewModel.baseVersion ?? baseVersion}
         isDiffEnabled={viewModel.isDiffEnabled}
         diffSummary={viewModel.diffSummary}
-        viewMode={viewMode}
         onTargetVersionChange={handleTargetVersionChange}
         onBaseVersionChange={setBaseVersion}
         onDiffToggle={setIsDiffEnabled}
-        onViewModeChange={setViewMode}
         onOpenSearch={() => setIsSearchOpen(true)}
         headerExtra={headerExtra}
         shareAction={shareAction}
@@ -245,34 +244,37 @@ function ViewerShell({
           onSelectVersion={handleTargetVersionChange}
         />
 
-        {viewMode === 'list' ? (
-          <ListView
-            meta={document.meta}
-            flows={visibleFlows}
-            selectedAudience={selectedAudience}
-            selectedCardId={selection?.cardId ?? null}
-            isDiffEnabled={viewModel.isDiffEnabled}
-            targetVersion={viewModel.targetVersion}
-            baseVersion={viewModel.baseVersion}
-            cardChangesByKey={viewModel.cardChangesByKey}
-            removedCardsByFlow={viewModel.removedCardsByFlow}
-            resolveImageUrl={resolveImageUrl}
-            now={effectiveNow}
-            onSelectCard={handleSelectCard}
-          />
-        ) : (
-          <CanvasView
-            meta={document.meta}
-            flows={visibleFlows}
-            selectedCardId={selection?.cardId ?? null}
-            isDiffEnabled={viewModel.isDiffEnabled}
-            diffSummary={viewModel.diffSummary}
-            cardChangesByKey={viewModel.cardChangesByKey}
-            edgeChangesByKey={viewModel.edgeChangesByKey}
-            resolveImageUrl={resolveImageUrl}
-            onSelectCard={handleSelectCard}
-          />
-        )}
+        <div className="relative flex min-w-0 flex-1">
+          {viewMode === 'list' ? (
+            <ListView
+              meta={document.meta}
+              flows={visibleFlows}
+              selectedAudience={selectedAudience}
+              selectedCardId={selection?.cardId ?? null}
+              isDiffEnabled={viewModel.isDiffEnabled}
+              targetVersion={viewModel.targetVersion}
+              baseVersion={viewModel.baseVersion}
+              cardChangesByKey={viewModel.cardChangesByKey}
+              removedCardsByFlow={viewModel.removedCardsByFlow}
+              resolveImageUrl={resolveImageUrl}
+              now={effectiveNow}
+              onSelectCard={handleSelectCard}
+            />
+          ) : (
+            <CanvasView
+              meta={document.meta}
+              flows={visibleFlows}
+              selectedCardId={selection?.cardId ?? null}
+              isDiffEnabled={viewModel.isDiffEnabled}
+              diffSummary={viewModel.diffSummary}
+              cardChangesByKey={viewModel.cardChangesByKey}
+              edgeChangesByKey={viewModel.edgeChangesByKey}
+              resolveImageUrl={resolveImageUrl}
+              onSelectCard={handleSelectCard}
+            />
+          )}
+          <ViewModeToggle viewMode={viewMode} onViewModeChange={setViewMode} />
+        </div>
       </div>
 
       <DetailDrawer

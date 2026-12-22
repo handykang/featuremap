@@ -39,6 +39,24 @@ export function computeContentBounds(rects: ReadonlyArray<Rect>, fallback: Size)
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }
 
+export function unionRects(a: Rect, b: Rect): Rect {
+  const x = Math.min(a.x, b.x)
+  const y = Math.min(a.y, b.y)
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  }
+}
+
+export function clampToSize(point: { x: number; y: number }, size: Size): { x: number; y: number } {
+  return {
+    x: Math.min(size.width, Math.max(0, point.x)),
+    y: Math.min(size.height, Math.max(0, point.y)),
+  }
+}
+
 export function computeMinimapTransform(bounds: Rect, mini: Size, padding = 4): MinimapTransform {
   const availW = Math.max(mini.width - padding * 2, 1)
   const availH = Math.max(mini.height - padding * 2, 1)

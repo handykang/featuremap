@@ -1,10 +1,9 @@
 import type { DiffSummary, Meta } from '@featuremap/schema/browser'
 import type { ReactNode } from 'react'
-import { GitCompareArrows, Layers, LayoutGrid, List, Search } from 'lucide-react'
+import { GitCompareArrows, Layers, Search } from 'lucide-react'
 import type { VersionOption } from '../model/versions'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import { Switch } from '../ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
 import { ThemeToggle } from '../ui/theme-toggle'
 import { Tooltip } from '../ui/tooltip'
 import { cn } from '../lib/utils'
@@ -21,11 +20,9 @@ export interface TopControlBarProps {
   baseVersion: string | null
   isDiffEnabled: boolean
   diffSummary: DiffSummary
-  viewMode: ViewerMode
   onTargetVersionChange: (version: string) => void
   onBaseVersionChange: (version: string) => void
   onDiffToggle: (checked: boolean) => void
-  onViewModeChange: (mode: ViewerMode) => void
   onOpenSearch: () => void
   headerExtra?: ReactNode
   shareAction?: ReactNode
@@ -41,11 +38,9 @@ export function TopControlBar({
   baseVersion,
   isDiffEnabled,
   diffSummary,
-  viewMode,
   onTargetVersionChange,
   onBaseVersionChange,
   onDiffToggle,
-  onViewModeChange,
   onOpenSearch,
   headerExtra,
   shareAction,
@@ -151,29 +146,6 @@ export function TopControlBar({
             </>
           )}
         </div>
-
-        <Tabs
-          value={viewMode}
-          onValueChange={(next) => onViewModeChange(next)}
-          variant="segment"
-        >
-          <TabsList className="h-8 rounded-lg border border-border bg-muted/70 p-0.5">
-            <TabsTrigger
-              value="list"
-              className="h-6.5 gap-1 rounded-md px-2 text-xs font-medium"
-            >
-              <List className="size-3.5" />
-              List
-            </TabsTrigger>
-            <TabsTrigger
-              value="canvas"
-              className="h-6.5 gap-1 rounded-md px-2 text-xs font-medium"
-            >
-              <LayoutGrid className="size-3.5" />
-              Canvas
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
       </div>
 
       <div className="flex shrink-0 flex-nowrap items-center gap-1.5">

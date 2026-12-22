@@ -79,6 +79,7 @@ describe('FeatureMapViewer', () => {
       <FeatureMapViewer
         document={doc}
         defaultFlowId="checkout"
+        defaultView="list"
         now={new Date(Date.UTC(2026, 11, 22))}
       />,
     )
@@ -99,12 +100,23 @@ describe('FeatureMapViewer', () => {
     const onLinkStateChange = vi.fn()
     render(<FeatureMapViewer document={doc} defaultFlowId="checkout" onLinkStateChange={onLinkStateChange} />)
 
-    await user.click(screen.getByRole('tab', { name: 'Canvas' }))
+    expect(onLinkStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'canvas' }))
+    await user.click(screen.getByRole('tab', { name: 'List' }))
     await user.click(screen.getByRole('switch', { name: 'Toggle diff mode' }))
 
     expect(onLinkStateChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ flowId: 'checkout', view: 'canvas', diffBase: expect.any(String) }),
+      expect.objectContaining({ flowId: 'checkout', view: 'list', diffBase: expect.any(String) }),
     )
+  })
+
+  it('shows diff badges only while diff is on', async () => {
+    const user = userEvent.setup()
+    render(<FeatureMapViewer document={doc} />)
+    expect(document.querySelectorAll('[data-badge-label]')).toHaveLength(0)
+
+    await user.click(screen.getByRole('switch', { name: 'Toggle diff mode' }))
+
+    expect(document.querySelectorAll('[data-badge-label]').length).toBeGreaterThan(0)
   })
 
   it('falls back to defaults for an unknown card and flow id', () => {
@@ -182,6 +194,8 @@ describe('FeatureMapViewer', () => {
     expect(within(dialog).getByText('Before / After Compare')).toBeInTheDocument()
     expect(within(dialog).getByText('If Blocked')).toBeInTheDocument()
     expect(within(dialog).getByRole('slider')).toBeInTheDocument()
+    // Collapsible measures its inner box only, so padding on the outer box clips the last row.
+    expect(dialog.querySelector('[data-slot="collapsible-content"]')?.className).not.toMatch(/(^|\s)p[ytb]?-/)
 
     await user.click(within(dialog).getByRole('button', { name: /Copy Agent Context/i }))
     expect(writeText).toHaveBeenCalledTimes(1)

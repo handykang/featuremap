@@ -46,4 +46,4 @@ conditions = { who: audience keys[], when, where, what, why, how, ifBlocked }.
 
 ## Share a view (viewer URL)
 
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`. Unknown values fall back to defaults.
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`. Unknown values fall back to defaults: `view=canvas`, the current version, and no diff (Added/Changed marks appear only with `diff=`).

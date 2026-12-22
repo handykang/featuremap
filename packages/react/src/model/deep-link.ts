@@ -57,7 +57,7 @@ export function parseViewerLink(search: string, document: FeatureMapDocument): V
   return {
     flowId,
     cardId: resolveCardId(document, params.get('card')),
-    view: params.get('view') === 'canvas' ? 'canvas' : 'list',
+    view: params.get('view') === 'list' ? 'list' : 'canvas',
     version,
     diffBase: resolveDiffBase(document, version, params.get('diff'), params.get('base')),
   }
@@ -88,7 +88,7 @@ export function applyViewerLink(
   for (const name of OWNED_PARAMS) url.searchParams.delete(name)
   if (state.flowId !== ALL_FLOWS) url.searchParams.set('flow', state.flowId)
   if (state.cardId) url.searchParams.set('card', state.cardId)
-  if (state.view === 'canvas') url.searchParams.set('view', 'canvas')
+  if (state.view === 'list') url.searchParams.set('view', 'list')
   if (state.version !== document.meta.currentVersion) url.searchParams.set('v', state.version)
   if (state.diffBase) url.searchParams.set('diff', state.diffBase)
   else if (options.keepExplicitDiffOff) url.searchParams.set('diff', 'off')

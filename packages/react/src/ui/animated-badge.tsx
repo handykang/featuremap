@@ -74,16 +74,16 @@ const TEXT_ROLL_VARIANTS: Variants = {
 };
 const REST = { opacity: 1, y: 0, filter: "blur(0px)" } as const;
 const REST_EXIT = { opacity: 0, transition: { duration: 0 } } as const;
-export function AnimatedBadge({ status = "neutral", size = "md", children, icon, showIcon = true, pulse = status === "loading", contentKey, className, style, ...rest }: AnimatedBadgeProps) {
+export function AnimatedBadge({ status = "neutral", size = "md", children, icon, showIcon = true, pulse = status === "loading", contentKey, layout = true, className, style, ...rest }: AnimatedBadgeProps) {
     const reduce = useReducedMotion();
-    const slotLayout = reduce ? false : ("position" as const);
+    const slotLayout = reduce || layout === false ? false : ("position" as const);
     const Icon = ICONS[status];
     const hasLabel = children != null && typeof children !== "boolean" && children !== "";
     const resolvedContentKey = contentKey ??
         (typeof children === "string" || typeof children === "number"
             ? children
             : status);
-    return (<motion.span layout={!reduce} transition={SPRING_LAYOUT} style={style} className={cn("relative inline-flex shrink-0 items-center overflow-hidden whitespace-nowrap rounded-full border font-medium tabular-nums", "transition-colors duration-300", STATUS_CLASS[status], SIZE_CLASS[size], className)} {...rest}>
+    return (<motion.span layout={reduce ? false : layout} transition={SPRING_LAYOUT} style={style} className={cn("relative inline-flex shrink-0 items-center overflow-hidden whitespace-nowrap rounded-full border font-medium tabular-nums", "transition-colors duration-300", STATUS_CLASS[status], SIZE_CLASS[size], className)} {...rest}>
       
       {pulse && !reduce ? (<motion.span aria-hidden className="absolute inset-0 rounded-full bg-current" initial={{ opacity: 0.06 }} animate={{ opacity: [0.06, 0.18, 0.06] }} transition={{ duration: 1.6, repeat: Infinity, ease: EASE_IN_OUT }}/>) : null}
       
