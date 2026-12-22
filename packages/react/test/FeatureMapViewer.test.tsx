@@ -94,6 +94,14 @@ describe('FeatureMapViewer', () => {
     expect(screen.getByText('~3 Changed')).toBeInTheDocument()
   })
 
+  it('lists timeline versions without their summary text', () => {
+    render(<FeatureMapViewer document={doc} defaultFlowId="checkout" />)
+
+    expect(screen.getAllByText('v1.2.0').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Added social login and payment sheet.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Login, catalog and checkout.')).not.toBeInTheDocument()
+  })
+
   it('reports link state whenever flow, view or diff changes', async () => {
     const user = userEvent.setup()
     const onLinkStateChange = vi.fn()
