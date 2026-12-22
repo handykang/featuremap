@@ -15,6 +15,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: test -f packages/schema/dist/browser.js
+      - run: test -f packages/react/dist/index.js
+      - run: test -f packages/react/dist/styles.css
+      - run: test -f apps/web/dist/index.html
       - run: pnpm typecheck
       - run: pnpm test
       - run: node packages/cli/dist/bin.js validate examples/single-file/featuremap.json

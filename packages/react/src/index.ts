@@ -1,0 +1,34 @@
+export { FeatureMapViewer, type FeatureMapViewerProps } from './components/FeatureMapViewer'
+export type { ViewerMode } from './components/TopControlBar'
+export { ThemeProvider, useTheme, type ThemeMode, type ThemeProviderProps } from './lib/theme'
+export { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle, AlertClose } from './ui/alert'
+export {
+  buildVersionViewModel,
+  getDefaultCompareBaseVersion,
+  listComparableBaseVersions,
+  listVersionOptions,
+  resolveVersionDocumentFlows,
+  type VersionOption,
+  type VersionViewModel,
+} from './model/versions'
+export {
+  buildSearchEntries,
+  filterFlowsForView,
+  groupFlows,
+  type FlowFilterOptions,
+  type SearchCardEntry,
+} from './model/filter'
+export { evaluateFreshness, latestCheckedDate, type FreshnessStatus } from './model/freshness'
+export { computeCanvasLayout, type CanvasLayout, type PositionedCard, type PositionedEdge } from './model/canvas-layout'
+export {
+  formatCardAgentContextJson,
+  formatCardAgentContextMarkdown,
+  MISSING_FIELD_LABEL,
+  type AgentContextInput,
+} from './model/agent-context'
+export {
+  buildCardFileDiffLines,
+  buildConditionFieldDiffs,
+  formatDiffCopyText,
+  type ConditionFieldDiff,
+} from './model/spec-diff'
