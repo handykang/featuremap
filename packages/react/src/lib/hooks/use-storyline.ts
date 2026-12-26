@@ -62,14 +62,14 @@ export function useStoryline(viewModel: VersionViewModel, defaults: StorylineDef
 
   const setOrder = useCallback((cardIds: readonly string[]) => {
     setStory(cardIds)
-    setNextPick('one')
+    if (cardIds.length === 0) setNextPick('one')
   }, [])
 
   const restore = useCallback((cardIds: readonly string[], isOpen: boolean) => {
+    setPreviewOpen(isOpen)
     if (cardIds.join('\u0000') === storyRef.current.join('\u0000')) return
     setStory(cardIds)
     setPicking(cardIds.length > 0)
-    setPreviewOpen(isOpen)
     setNextPick('one')
     setAnnouncement('')
   }, [])

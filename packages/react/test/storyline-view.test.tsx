@@ -102,6 +102,14 @@ describe('storyline', () => {
     expect(tray()).toHaveTextContent('Pick cards in order')
   })
 
+  it('opens and closes the preview when the host changes only that', async () => {
+    const view = show({ defaultStory: LOGIN_STORY })
+
+    await act(async () => view.rerender(<FeatureMapViewer document={doc} defaultStory={LOGIN_STORY} defaultStoryOpen />))
+
+    expect(screen.getByRole('dialog', { name: 'Storyline preview' })).toBeInTheDocument()
+  })
+
   it('reorders with the arrow keys and removes with ×', () => {
     show({ defaultStory: LOGIN_STORY })
     const first = within(tray()).getAllByRole('button', { name: /^Reorder/ })[0]!

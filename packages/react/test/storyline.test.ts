@@ -167,6 +167,8 @@ describe('isPublicUrl', () => {
     ['http://192.168.0.4/a.png', false],
     ['http://172.20.1.1/a.png', false],
     ['http://[::1]/a.png', false],
+    ['http://[::ffff:127.0.0.1]/a.png', false],
+    ['http://localhost./a.png', false],
     ['http://macbook/a.png', false],
     ['http://macbook.local/a.png', false],
     ['data:image/png;base64,AAAA', false],

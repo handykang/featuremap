@@ -58,15 +58,14 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
                   onDragStart={() => {
                     wasDragged.current = true
                   }}
+                  onDragEnd={() => {
+                    setTimeout(() => {
+                      wasDragged.current = false
+                    })
+                  }}
                   className="group w-[76px] flex-col gap-0.5 rounded-lg border-0 bg-transparent p-0"
                 >
                   <SortableListHandle
-                    onPointerDown={() => {
-                      wasDragged.current = false
-                    }}
-                    onKeyDown={() => {
-                      wasDragged.current = false
-                    }}
                     onClick={() => {
                       if (!wasDragged.current) onShowStep(step)
                     }}

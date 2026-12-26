@@ -1,7 +1,7 @@
 const PRIVATE_IPV4 = /^(?:0|10|127|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))\./
 const IPV4 = /^\d+\.\d+\.\d+\.\d+$/
-const PRIVATE_IPV6 = /^\[(?:::1?|f[cd][0-9a-f]{2}:.*|fe80:.*)\]$/
-const PRIVATE_NAME = /(?:^|\.)(?:local|localhost|internal|test|lan)$/
+const PRIVATE_IPV6 = /^\[(?:::1?|::ffff:.*|f[cd][0-9a-f]{2}:.*|fe[89ab][0-9a-f]:.*)\]$/
+const PRIVATE_NAME = /(?:^|\.)(?:local|localhost|internal|test|lan)\.?$/
 
 function isPrivateHost(hostname: string): boolean {
   if (hostname.startsWith('[')) return PRIVATE_IPV6.test(hostname)
