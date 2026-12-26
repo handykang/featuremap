@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { USAGE } from '../src/cli.js'
 
 const read = (relative: string) => readFile(fileURLToPath(new URL(relative, import.meta.url)), 'utf8')
-const COMMANDS = ['validate', 'snapshot', 'diff', 'query', 'dev', 'build', 'migrate']
+const COMMANDS = ['validate', 'snapshot', 'diff', 'query', 'dev', 'build', 'capture', 'migrate']
 
 describe('llms.txt', () => {
   it('is identical at the repository root and in the web public directory', async () => {

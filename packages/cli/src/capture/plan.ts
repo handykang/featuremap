@@ -1,0 +1,103 @@
+import type { Card, Column, FeatureMapDocument } from '@featuremap/schema'
+import { UsageError } from '../io.js'
+import { resolveSettings, type CaptureConfig, type ResolvedSettings } from './config.js'
+
+export interface CaptureSelection {
+  cards: string[]
+  flows: string[]
+  columns: string[]
+}
+
+export interface CaptureTarget {
+  cardId: string
+  title: string
+  column: string
+  image: string | undefined
+}
+
+export interface CaptureShot extends CaptureTarget {
+  kind: 'shot'
+  url: string
+  baseUrl: string
+  settings: ResolvedSettings
+}
+
+export interface CaptureSkip extends CaptureTarget {
+  kind: 'skip'
+  reason: string
+}
+
+const ABSOLUTE_URL = /^[a-z][a-z0-9+.-]*:/i
+const HTTP_URL = /^https?:\/\//i
+const DYNAMIC_ROUTE = /[:*[\]{}]/
+
+function assertKnown(option: string, requested: readonly string[], known: readonly string[]): void {
+  const unknown = requested.filter((value) => !known.includes(value))
+  if (unknown.length > 0) {
+    throw new UsageError(`featuremap capture: unknown ${option} "${unknown.join('", "')}" (known: ${known.join(', ') || 'none'})`)
+  }
+}
+
+function selectColumns(document: FeatureMapDocument, config: CaptureConfig, requested: readonly string[]): Column[] {
+  const { columns } = document.meta
+  if (requested.length > 0) return columns.filter(({ key }) => requested.includes(key))
+  return columns.filter(({ key, kind }) => kind === 'web' || config.columns?.[key] !== undefined)
+}
+
+function openableAddress(card: Card, column: Column, config: CaptureConfig): string | undefined {
+  const view = card.views?.[column.key]
+  return (
+    config.cards?.[card.id]?.path ??
+    view?.path ??
+    card.agent?.routes?.find((route) => route.startsWith('/') && !DYNAMIC_ROUTE.test(route))
+  )
+}
+
+export function joinUrl(baseUrl: string, address: string): string {
+  if (ABSOLUTE_URL.test(address)) return address
+  return `${baseUrl.replace(/\/+$/, '')}/${address.replace(/^\/+/, '')}`
+}
+
+export function planCaptures(
+  document: FeatureMapDocument,
+  config: CaptureConfig,
+  selection: CaptureSelection,
+  baseUrlOverride: string | undefined,
+): Array<CaptureShot | CaptureSkip> {
+  const cardIds = document.flows.flatMap(({ cards }) => cards.map(({ id }) => id))
+  const columnKeys = document.meta.columns.map(({ key }) => key)
+  assertKnown('--card', selection.cards, cardIds)
+  assertKnown('--flow', selection.flows, document.flows.map(({ id }) => id))
+  assertKnown('--column', selection.columns, columnKeys)
+  assertKnown('card in the capture config', Object.keys(config.cards ?? {}), cardIds)
+  assertKnown('column in the capture config', Object.keys(config.columns ?? {}), columnKeys)
+
+  const cards = document.flows
+    .filter(({ id }) => selection.flows.length === 0 || selection.flows.includes(id))
+    .flatMap((flow) => flow.cards)
+    .filter(({ id }) => selection.cards.length === 0 || selection.cards.includes(id))
+
+  return cards.flatMap((card) =>
+    selectColumns(document, config, selection.columns).flatMap((column): Array<CaptureShot | CaptureSkip> => {
+      const view = card.views?.[column.key]
+      if (view === null) return []
+      const target = { cardId: card.id, title: card.title, column: column.key, image: view?.image }
+      const skip = (reason: string): CaptureSkip[] => [{ kind: 'skip', ...target, reason }]
+
+      const cardSettings = config.cards?.[card.id]
+      if (cardSettings?.skip) return skip(cardSettings.skip)
+      if (view === undefined && !cardSettings?.path) return skip(`no views.${column.key} on this card`)
+      const address = openableAddress(card, column, config)
+      if (!address) return skip(`no address: set views.${column.key}.path or a path in the capture config`)
+      if (ABSOLUTE_URL.test(address) && !HTTP_URL.test(address)) return skip(`not a web address: ${address}`)
+
+      const baseUrl = baseUrlOverride ?? config.columns?.[column.key]?.baseUrl ?? config.baseUrl
+      if (!baseUrl && !HTTP_URL.test(address)) {
+        throw new UsageError('featuremap capture: pass --base-url <url> or set baseUrl in the capture config')
+      }
+      const url = joinUrl(baseUrl ?? address, address)
+      const settings = resolveSettings(config, document.meta, column, card.id)
+      return [{ kind: 'shot', ...target, url, baseUrl: baseUrl ?? new URL(url).origin, settings }]
+    }),
+  )
+}

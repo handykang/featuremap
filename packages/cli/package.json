@@ -17,9 +17,19 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@featuremap/schema": "workspace:*"
+    "@featuremap/schema": "workspace:*",
+    "zod": "^4.0.0"
+  },
+  "peerDependencies": {
+    "playwright": ">=1.50.0"
+  },
+  "peerDependenciesMeta": {
+    "playwright": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "@featuremap/viewer": "workspace:*"
+    "@featuremap/viewer": "workspace:*",
+    "playwright": "1.66.1"
   }
 }

@@ -168,6 +168,7 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 ```
 
@@ -177,6 +178,7 @@ featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force
 - **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다.
 - **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다.
 - **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다.
+- **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
 - **migrate**: [`flow-docs`](https://github.com/handykang/handy-skills) 의 `flows.json` 을 엄격한 featuremap 문서로 변환합니다. 기본 출력은 `featuremap.json` 하나이고 `--split` 이면 디렉터리(`featuremap.config.json`, `flows/*.json`, `versions/<v>.json`)를 씁니다. 변환 뒤 다시 검증하며, 손으로 확인할 항목을 리포트로 출력합니다. `--force` 없이는 기존 출력을 덮어쓰지 않습니다.
 
 ```sh
@@ -215,6 +217,62 @@ versions/<version>.json         배포된 버전의 스냅샷
 JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인합니다: `packages/schema/schema/v1.json`(단일 파일), `v1-config.json`, `v1-flow.json`, `v1-snapshot.json`. 재생성은 `pnpm schema:generate`.
 
 필드 형태 외에도 중복 id, 없는 카드를 가리키는 엣지, `meta.audiences` 에 없는 `conditions.who`, `meta.columns` 에 없는 `views` 키, `versions[]` 항목과 맞지 않거나 디렉터리를 벗어나는 스냅샷 파일을 교차 검증합니다.
+
+## 화면 다시 찍기
+
+`featuremap capture` 는 카드의 `views.<column>.path` 를 열어 스크린샷을 새로 찍고, 바뀐 것만 저장합니다.
+
+```sh
+npm i -D playwright && npx playwright install chromium
+featuremap capture featuremap --base-url http://localhost:3000
+featuremap capture featuremap --card login --card cart --column mobile
+```
+
+Playwright 는 선택 설치라 이 명령을 쓰지 않으면 아무것도 내려받지 않습니다. 앱은 먼저 띄워 두세요. `web` 종류의 열을 찍고, 크기는 `frame` 을 따릅니다(데스크톱 1280×800, 태블릿 820×1180, 모바일 390×844 2배).
+
+- **바뀐 화면:** 이미지를 바꾸고 `checkedAt` 을 오늘로 적습니다. 배포된 버전이나 다른 카드가 함께 쓰는 이미지는 덮어쓰지 않고 새 파일을 만듭니다.
+- **그대로인 화면:** 아무것도 쓰지 않습니다. 두 번 돌려도 Git 변경이 없습니다.
+- **실패한 화면:** 이유를 알려 주고 기존 이미지는 그대로 두며 다음 카드로 넘어갑니다. 종료 코드는 1입니다. HTTP 오류, 다른 화면으로 이동(로그인 등), 계속 바뀌는 화면은 실패입니다.
+
+설정과 준비 단계는 맵 옆의 `featuremap.capture.mjs` 에 적습니다.
+
+```js
+// featuremap/featuremap.capture.mjs
+/** @type {import('@featuremap/cli').CaptureConfig} */
+export default {
+  baseUrl: 'http://localhost:3000',
+  locale: 'ko-KR',
+  theme: 'light',
+  hide: ['.toast'],
+  columns: {
+    'web-dark': { theme: 'dark' },
+  },
+  cards: {
+    'photo-result': {
+      path: '/',
+      afterOpen: async ({ page }) => {
+        await page.locator('input[type=file]').setInputFiles('featuremap/sample.jpg')
+        await page.getByText('완료').waitFor()
+      },
+    },
+    payment: { skip: '실제 카드가 필요함' },
+  },
+}
+```
+
+| 설정 | 뜻 |
+| --- | --- |
+| `baseUrl`, `viewport`, `deviceScaleFactor`, `isMobile`, `locale`, `timezone`, `theme` | 화면을 여는 방법. `locale` 과 `timezone` 의 기본값은 `meta.lang` 을 따릅니다. |
+| `now` | 화면이 보는 현재 시각. 기본값 `2026-01-01T03:00:00Z` |
+| `beforeOpen`, `afterOpen` | 주소를 열기 전후의 준비 단계. Playwright 의 `page`, `context` 로 API 흉내, 로그인, 파일 고르기를 합니다. |
+| `waitFor` | 먼저 보여야 하는 요소 |
+| `mask`, `hide` | 회색으로 덮거나 숨길 요소. 지도, 광고, 알림, 자동으로 넘어가는 배너에 씁니다. |
+| `allowRedirect` | 다른 화면으로 옮겨 가도 허용. `/` → `/ko/` 같은 언어 주소는 항상 허용합니다. |
+| `launchOptions` | Playwright 에 그대로 전달. 예: `{ channel: 'chrome' }` |
+
+전체, `columns.<key>`, `cards.<id>` 에 적을 수 있고 더 자세한 쪽이 이깁니다. 준비 단계와 `mask`, `hide` 는 더해집니다. `cards.<id>` 에는 `path` 와 `skip` 도 쓸 수 있습니다.
+
+CSS 애니메이션, 시각, `Math.random`, 글자 커서는 고정됩니다. 글꼴은 운영체제마다 달라서 같은 종류의 컴퓨터에서 찍어야 합니다. 새 이미지는 PNG 이고, 기존 `.webp` 는 무손실 WebP 로 유지합니다. 다만 GitHub 모바일 앱에서는 WebP 가 안 보일 수 있습니다. 설정 파일은 코드로 실행되니 믿을 수 없는 브랜치에서는 이 명령을 돌리지 마세요.
 
 ## PR 에 붙이는 스토리라인
 
@@ -337,13 +395,14 @@ pnpm install
 pnpm build       # schema -> react -> viewer -> cli (CLI 가 apps/viewer/dist 를 내장)
 pnpm typecheck
 pnpm test
+pnpm test:e2e    # 실제 브라우저로 촬영 확인: npx playwright install chromium
 ```
 
 데모를 하위 경로로 서빙하려면 `VITE_BASE_PATH=/featuremap/ pnpm build` 로 빌드하세요(기본 `/`).
 
 ## 로드맵
 
-완료: 스키마와 로더, 버전 diff, CLI(`dev`, `build`, `migrate`), React 뷰어, 실제 스크린샷 라이브 데모. 예정: Figma 동기화, 스크린샷 캡처, 에이전트용 MCP 서버, 이후 `schemaVersion` 마이그레이션 도구.
+완료: 스키마와 로더, 버전 diff, CLI(`dev`, `build`, `capture`, `migrate`), React 뷰어, 실제 스크린샷 라이브 데모. 예정: Figma 동기화, 에이전트용 MCP 서버, 이후 `schemaVersion` 마이그레이션 도구.
 
 ## 라이선스
 
