@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { FeatureMapValidationError, formatIssue, resolveTarget, type ValidationIssue } from '@featuremap/schema'
 import { loadBundle, resolveAssetPath, toPayload, type BundlePayload } from './bundle.js'
+import { createSettledReload } from './settled-reload.js'
 import { resolveViewerDir } from './viewer-dir.js'
 
 export const DEV_PREFIX = '/__featuremap'
@@ -125,9 +126,17 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const indexTemplate = await readFile(path.join(viewerDir, 'index.html'), 'utf8')
   const indexHtml = indexTemplate.replace('<head>', '<head>\n    <script>window.__FEATUREMAP_DEV__ = true</script>')
 
-  let payload = await loadPayload(options.target)
-  if (!payload.ok) options.onReload?.(payload)
   const clients = new Set<http.ServerResponse>()
+  const reload = await createSettledReload<BundlePayload>({
+    readSignature: () => signature(options.target),
+    load: () => loadPayload(options.target),
+    onReload: (payload) => {
+      options.onReload?.(payload)
+      for (const client of clients) client.write(`event: update\ndata: ${payload.ok ? 'ok' : 'error'}\n\n`)
+    },
+  })
+  const initialPayload = reload.current()
+  if (!initialPayload.ok) options.onReload?.(initialPayload)
 
   const server = http.createServer((req, res) => {
     void handle(req, res).catch(() => {
@@ -146,7 +155,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
 
     if (pathname === `${DEV_PREFIX}/data.json`) {
       res.writeHead(200, { 'content-type': MIME['.json']!, 'cache-control': 'no-store' })
-      res.end(method === 'HEAD' ? undefined : JSON.stringify(payload))
+      res.end(method === 'HEAD' ? undefined : JSON.stringify(reload.current()))
       return
     }
     if (pathname === `${DEV_PREFIX}/events`) {
@@ -176,20 +185,12 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     else await sendFile(res, file, method === 'HEAD')
   }
 
-  let lastSignature = await signature(options.target)
-  let reloading = false
+  let polling = false
   const timer = setInterval(() => {
-    if (reloading) return
-    reloading = true
-    void (async () => {
-      const next = await signature(options.target)
-      if (next === lastSignature) return
-      lastSignature = next
-      payload = await loadPayload(options.target)
-      options.onReload?.(payload)
-      for (const client of clients) client.write(`event: update\ndata: ${payload.ok ? 'ok' : 'error'}\n\n`)
-    })().finally(() => {
-      reloading = false
+    if (polling) return
+    polling = true
+    void reload.poll().finally(() => {
+      polling = false
     })
   }, options.pollIntervalMs ?? 200)
   const heartbeat = setInterval(() => {

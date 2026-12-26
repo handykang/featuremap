@@ -168,6 +168,7 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 ```
 
@@ -178,6 +179,7 @@ featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force
 
 - **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json` and `versions/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
 - **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
+- **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
 - **migrate** converts a [`flow-docs`](https://github.com/handykang/handy-skills) `flows.json` into a strict `featuremap` document. `meta.title` becomes `meta.name`, `cards[].access` becomes `cards[].conditions` (`state`→`when`, `from`→`where`, `task`→`what`, `blocked`→`ifBlocked`, `who` stays), column objects (`figma`, `web`, `app`, …) move into `cards[].views`, and `edges[]` are kept. The default output is one `featuremap.json`; `--split` writes a directory (`featuremap.config.json`, `flows/*.json`, `versions/<v>.json`). `--version` sets `meta.currentVersion` (default `1.0.0`). The result is re-validated before the command succeeds, and it prints a report with the converted counts and what to review by hand (dropped fields such as `meta.figma` or `cards[].same`, renamed duplicate card ids, dropped edges). It refuses to overwrite existing output without `--force`.
 
 ```sh
@@ -223,6 +225,62 @@ versions/<version>.json         snapshots of released versions
 JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json` and `v1-snapshot.json`. Regenerate with `pnpm schema:generate`.
 
 Beyond field shapes, the loader cross-validates duplicate ids, edges that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys missing from `meta.columns`, and snapshot files that do not match their `versions[]` entry or escape the directory.
+
+## Retake screenshots
+
+`featuremap capture` opens each card's `views.<column>.path`, takes a new screenshot and saves only the ones that changed.
+
+```sh
+npm i -D playwright && npx playwright install chromium
+featuremap capture featuremap --base-url http://localhost:3000
+featuremap capture featuremap --card login --card cart --column mobile
+```
+
+Playwright is optional, so nothing is downloaded unless you use this command. Start your app first. Columns of kind `web` are captured; the size follows `frame` (desktop 1280×800, tablet 820×1180, mobile 390×844 at 2x).
+
+- **Changed:** the image is replaced and `checkedAt` becomes today. An image that a released version or another card also uses is never overwritten; the card gets a new file instead.
+- **Unchanged:** nothing is written, so a second run leaves no Git changes.
+- **Failed:** the reason is printed, the old image stays, the other cards go on, and the command exits with 1. An HTTP error, a redirect to another page (such as a login page) or a screen that never stops changing counts as a failure.
+
+Settings and steps go in `featuremap.capture.mjs` next to the map:
+
+```js
+// featuremap/featuremap.capture.mjs
+/** @type {import('@featuremap/cli').CaptureConfig} */
+export default {
+  baseUrl: 'http://localhost:3000',
+  locale: 'ko-KR',
+  theme: 'light',
+  hide: ['.toast'],
+  columns: {
+    'web-dark': { theme: 'dark' },
+  },
+  cards: {
+    'photo-result': {
+      path: '/',
+      afterOpen: async ({ page }) => {
+        await page.locator('input[type=file]').setInputFiles('featuremap/sample.jpg')
+        await page.getByText('Done').waitFor()
+      },
+    },
+    payment: { skip: 'needs a real card' },
+  },
+}
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `baseUrl`, `viewport`, `deviceScaleFactor`, `isMobile`, `locale`, `timezone`, `theme` | How the page is opened. `locale` and `timezone` default to `meta.lang`. |
+| `now` | The time the page sees. Default `2026-01-01T03:00:00Z`. |
+| `beforeOpen`, `afterOpen` | Steps before and after the address opens, with Playwright's `page` and `context`: mock an API, sign in, pick a file. |
+| `waitFor` | A selector that must be visible first. |
+| `mask`, `hide` | Selectors to cover with gray, or to leave out. Use them for maps, ads, toasts and carousels. |
+| `allowRedirect` | Accept a redirect to another page. A language prefix such as `/` → `/ko/` is always fine. |
+| `launchOptions` | Passed to Playwright, for example `{ channel: 'chrome' }`. |
+
+Set them for everything, per `columns.<key>` or per `cards.<id>`; the most specific wins, while steps, `mask` and `hide` add up. `cards.<id>` also takes `path` and `skip`. An address on another site opens only when it is written here, not in the map.
+
+CSS animations, `Math.random` and the text cursor are held still, and the clock starts at `now`. If a page prints seconds, `mask` them. Fonts differ between operating systems, so retake on the same kind of machine. New images are PNG; an existing `.webp` stays WebP (lossless), but the GitHub mobile app may not show WebP. The config file runs as code, so do not run this command on a branch you do not trust.
 
 ## Storylines for pull requests
 
@@ -383,13 +441,14 @@ pnpm install
 pnpm build       # schema -> react -> viewer -> cli (the CLI embeds apps/viewer/dist)
 pnpm typecheck
 pnpm test
+pnpm test:e2e    # capture in a real browser: npx playwright install chromium
 ```
 
 To serve the demo from a sub path, build with `VITE_BASE_PATH=/featuremap/ pnpm build` (default `/`).
 
 ## Roadmap
 
-Done: schema and loaders, version diff, CLI (`dev`, `build`, `migrate`), React viewer, live demo with real screenshots. Later: Figma sync, screenshot capture, an MCP server for agents, migration tooling for future `schemaVersion`s.
+Done: schema and loaders, version diff, CLI (`dev`, `build`, `capture`, `migrate`), React viewer, live demo with real screenshots. Later: Figma sync, an MCP server for agents, migration tooling for future `schemaVersion`s.
 
 ## License
 
