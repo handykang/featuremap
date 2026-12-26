@@ -1,0 +1,15 @@
+name: pr-screens
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: pr-screens-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: handykang/featuremap/actions/pr-comment@795f99e9e329aff8a85fa001146ccf31cf5fe392
+        with:
+          path: examples/photosorter

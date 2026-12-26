@@ -291,6 +291,43 @@ CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now
 - 마크다운은 이미지 사본이 아니라 주소를 가리킵니다. 나중에 배포하면서 같은 주소의 파일이 바뀌면 예전 PR 의 그림도 바뀝니다. 표에 버전이 적히지만 그림이 그대로 남는 것은 PNG 뿐입니다. 마크다운 그림을 고정하려면 파일 이름에 버전을 넣으세요(`login-v1.1.webp`).
 - 다른 사이트의 이미지는 그 사이트가 허용할 때만(CORS) PNG 에 들어갑니다. 아니면 "Image unavailable" 로 표시됩니다.
 
+## PR 에 바뀐 화면 댓글 달기
+
+파일 하나만 넣으면 됩니다. PR 이 카드를 추가·변경·삭제하면 전후 화면을 표로 댓글에 달아 줍니다.
+
+```yaml
+# .github/workflows/featuremap.yml
+name: featuremap
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: featuremap-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: handykang/featuremap/actions/pr-comment@<커밋 SHA>
+        with:
+          path: featuremap
+```
+
+액션은 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/main --jq .sha`. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
+
+- **댓글은 하나입니다.** 다시 푸시하면 같은 댓글을 고칩니다. 변경을 되돌리면 "바뀐 화면 없음"으로 바뀌고, 카드를 건드리지 않은 PR 에는 달지 않습니다. `paths` 조건은 넣지 마세요. 되돌린 것을 알아채지 못합니다.
+- **비교 기준:** 브랜치가 갈라진 지점과 비교합니다. 파일 이름이 같아도 그림이 바뀌면 변경입니다. `checkedAt` 과 캔버스 위치는 보지 않습니다. 설명만 바뀐 카드는 그림 없이 이름만 적습니다.
+- **그림은 나중에 바뀌지 않습니다.** 주소에 커밋 SHA 가 들어갑니다.
+- **포크와 Dependabot PR:** GitHub 이 읽기 전용 토큰을 주기 때문에 댓글 대신 실행 결과 요약(job summary)에 같은 표를 남깁니다. `pull_request_target` 에서는 실행을 거부합니다.
+- **안전:** GitHub API 로 JSON 과 파일 목록만 읽습니다. PR 의 코드를 받거나 실행하지 않고, 카드 글로 사람을 부르거나 이슈를 연결할 수 없습니다.
+
+한계:
+
+- 비공개 저장소의 그림은 그 저장소를 볼 수 있는 계정으로 로그인한 브라우저에서만 보입니다. 알림 메일에서는 보이지 않고, 모바일 앱에서도 안 보일 수 있습니다.
+- 다른 사이트의 그림은 표시하지 않습니다. GitHub 모바일 앱에서는 WebP 가 안 보일 수 있으니 PNG 를 권합니다.
+- 강제 푸시로 사라진 커밋의 그림은 언젠가 안 보일 수 있지만, 댓글은 항상 마지막 푸시를 가리킵니다.
+
 ## AI 에이전트용
 
 에이전트에게 [`llms.txt`](llms.txt)(<https://handykang.github.io/featuremap/llms.txt> 에서도 제공)를 알려 주세요. 스키마, CLI, 5W1H 카드 작성법이 들어 있습니다. 에이전트는 문서 전체 대신 `featuremap query` 로 필요한 조각만 가져가야 합니다.
@@ -368,6 +405,7 @@ CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now
 | [`packages/schema`](packages/schema) | `@featuremap/schema`: Zod 스키마, 생성된 JSON Schema, `loadFeatureMap`, `diffFeatureMaps`, `queryFeatureMap` |
 | [`packages/cli`](packages/cli) | `@featuremap/cli`: `featuremap` 바이너리. `dev`/`build` 를 위해 빌드된 뷰어를 내장 |
 | [`packages/react`](packages/react) | `@featuremap/react`: 임베드용 `<FeatureMapViewer />` (React 19, Tailwind CSS v4, Motion, beUI) |
+| [`packages/pr-comment`](packages/pr-comment) | [`actions/pr-comment`](actions/pr-comment) GitHub Action 의 소스. `pnpm build` 가 커밋된 `index.mjs` 를 다시 만듭니다 |
 | [`apps/web`](apps/web) | <https://handykang.github.io/featuremap/> 라이브 데모. [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) 로 배포 |
 | [`apps/viewer`](apps/viewer) | CLI 가 내장해 서빙하는 독립 실행형 뷰어 번들 |
 

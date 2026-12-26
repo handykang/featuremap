@@ -299,6 +299,43 @@ Limits:
 - Markdown points at the image address, not at a copy. If a later deployment replaces the file at the same address, the picture in the old pull request changes with it. The table names the version, but only the PNG is frozen. To keep Markdown stable, put the version in the file name (`login-v1.1.webp`).
 - Images on another site appear in the PNG only if that site allows it (CORS). Otherwise the card says "Image unavailable".
 
+## Comment changed screens on a pull request
+
+Add one file. When a pull request adds, changes or removes cards, the action comments a before and after table.
+
+```yaml
+# .github/workflows/featuremap.yml
+name: featuremap
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: featuremap-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: handykang/featuremap/actions/pr-comment@<commit SHA>
+        with:
+          path: featuremap
+```
+
+Pin the action to a full commit SHA: `gh api repos/handykang/featuremap/commits/main --jq .sha`. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
+
+- **One comment.** Later pushes edit it. If the change is undone it says "No screen changes", and a pull request that touches no card gets no comment. Do not add a `paths` filter, or an undone change is never noticed.
+- **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt` and canvas positions do not. Cards whose text alone changed are listed without pictures.
+- **Pictures stay as they were.** Each address contains a commit SHA, so an old comment never shows newer screens.
+- **Forks and Dependabot:** GitHub gives these runs a read-only token, so there is no comment. The same table is in the job summary. The action refuses `pull_request_target`.
+- **Safety:** it reads JSON and file lists through the GitHub API. It does not check out or run the pull request's code, and card text cannot mention people or link issues.
+
+Limits:
+
+- In a private repository, pictures show only in a browser signed in to an account that can read the repository. They do not show in notification emails and may not show in the mobile app.
+- Images on another site are not shown. The GitHub mobile app may not show WebP, so prefer PNG.
+- Force-pushing over a commit can eventually make its pictures disappear, but the comment always points at the latest push.
+
 ## For AI agents
 
 Point an agent at [`llms.txt`](llms.txt) (also served at <https://handykang.github.io/featuremap/llms.txt>). It covers the schema, the CLI and how to write 5W1H cards. Agents should call `featuremap query` for a slice instead of reading the whole document.
@@ -376,6 +413,7 @@ So the four sample buttons and the upload button are demo furniture. In your own
 | [`packages/schema`](packages/schema) | `@featuremap/schema`: Zod schemas, generated JSON Schema, `loadFeatureMap`, `diffFeatureMaps`, `queryFeatureMap` |
 | [`packages/cli`](packages/cli) | `@featuremap/cli`: the `featuremap` binary; embeds the built viewer for `dev` and `build` |
 | [`packages/react`](packages/react) | `@featuremap/react`: the embeddable `<FeatureMapViewer />` (React 19, Tailwind CSS v4, Motion, beUI) |
+| [`packages/pr-comment`](packages/pr-comment) | Source of the [`actions/pr-comment`](actions/pr-comment) GitHub Action. `pnpm build` regenerates the committed `index.mjs` |
 | [`apps/web`](apps/web) | The live demo at <https://handykang.github.io/featuremap/>, deployed by [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) |
 | [`apps/viewer`](apps/viewer) | The standalone viewer bundle that the CLI embeds and serves |
 

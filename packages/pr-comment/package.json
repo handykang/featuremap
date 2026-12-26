@@ -1,0 +1,18 @@
+{
+  "name": "@featuremap/pr-comment",
+  "private": true,
+  "version": "0.1.0",
+  "description": "GitHub Action that comments the screens a pull request changes",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node24 --format=esm --outfile=../../actions/pr-comment/index.mjs --log-level=warning",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@featuremap/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
