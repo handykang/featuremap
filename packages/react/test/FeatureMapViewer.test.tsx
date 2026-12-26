@@ -6,58 +6,9 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { FeatureMapViewer } from '../src/components/FeatureMapViewer'
+import { installBrowserShims } from './browser-shims'
 
 const multiFileDir = path.resolve(process.cwd(), 'examples/multi-file')
-
-function installBrowserShims() {
-  if (!window.matchMedia) {
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: (query: string) => ({
-        matches: false,
-        media: query,
-        onchange: null,
-        addListener: () => {},
-        removeListener: () => {},
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        dispatchEvent: () => false,
-      }),
-    })
-  }
-  if (!globalThis.ResizeObserver) {
-    globalThis.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  }
-  if (!globalThis.IntersectionObserver) {
-    globalThis.IntersectionObserver = class {
-      root = null
-      rootMargin = ''
-      thresholds = []
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-      takeRecords() {
-        return []
-      }
-    } as unknown as typeof IntersectionObserver
-  }
-  if (!globalThis.DOMMatrixReadOnly) {
-    globalThis.DOMMatrixReadOnly = class {
-      m41 = 0
-      constructor() {}
-    } as unknown as typeof DOMMatrixReadOnly
-  }
-  if (!Element.prototype.scrollBy) {
-    Element.prototype.scrollBy = () => {}
-  }
-  if (!Element.prototype.scrollTo) {
-    Element.prototype.scrollTo = () => {}
-  }
-}
 
 describe('FeatureMapViewer', () => {
   let doc: Awaited<ReturnType<typeof loadFeatureMap>>

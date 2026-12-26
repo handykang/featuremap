@@ -1,5 +1,6 @@
 import { LayoutGrid, List } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
+import { cn } from '../lib/utils'
 import type { ViewerMode } from './TopControlBar'
 
 export function ViewModeToggle({
@@ -10,7 +11,12 @@ export function ViewModeToggle({
   onViewModeChange: (mode: ViewerMode) => void
 }) {
   return (
-    <div className="glass absolute bottom-4 left-4 z-20 rounded-xl p-1">
+    <div
+      className={cn(
+        'glass absolute left-4 z-20 rounded-xl p-1',
+        viewMode === 'canvas' ? 'bottom-[68px] @min-[900px]:bottom-4' : 'bottom-4',
+      )}
+    >
       <Tabs value={viewMode} onValueChange={(next) => onViewModeChange(next)} variant="segment">
         <TabsList className="h-8 rounded-lg bg-muted/70 p-0.5">
           <TabsTrigger value="list" className="h-7 gap-1 rounded-md px-2.5 text-xs font-medium">

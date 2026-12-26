@@ -20,6 +20,7 @@ export interface SidebarNavProps {
   onSelectAudience: (audienceKey: string | null) => void
   onToggleOnlyChanged: () => void
   onSelectVersion: (version: string) => void
+  className?: string
 }
 
 function flowDotClass(change: FlowChange | undefined): string {
@@ -48,13 +49,19 @@ export function SidebarNav({
   onSelectAudience,
   onToggleOnlyChanged,
   onSelectVersion,
+  className,
 }: SidebarNavProps) {
   const groups = groupFlows(flows)
   const audienceEntries = Object.entries(meta.audiences)
   const totalCards = flows.reduce((sum, flow) => sum + flow.cards.length, 0)
 
   return (
-    <aside className="flex w-[240px] shrink-0 flex-col gap-5 overflow-y-auto border-r border-border bg-card px-3 py-4">
+    <aside
+      className={cn(
+        'flex w-[240px] shrink-0 flex-col gap-5 overflow-y-auto border-r border-border bg-card px-3 py-4',
+        className,
+      )}
+    >
       <div>
         <div className="mb-2 px-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           Flows

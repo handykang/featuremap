@@ -1,6 +1,6 @@
 import type { FeatureMapDocument } from '@featuremap/schema/browser'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { buildSearchEntries, filterFlowsForView } from '../model/filter'
+import { useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
+import { buildSearchEntries, filterFlowsForView, withRemovedCards } from '../model/filter'
 import {
   buildVersionViewModel,
   cardKey,
@@ -13,6 +13,7 @@ import { ThemeProvider, type ThemeMode } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { Tooltip, TooltipProvider } from '../ui/tooltip'
 import { CopyButton } from '../ui/copy-button'
+import { Drawer } from '../ui/drawer'
 import { CanvasView } from './CanvasView'
 import { DetailDrawer } from './DetailDrawer'
 import { ListView } from './ListView'
@@ -37,6 +38,7 @@ export interface FeatureMapViewerProps {
   className?: string
   onLinkStateChange?: (state: ViewerLinkState) => void
   buildShareUrl?: (state: ViewerLinkState) => string
+  keyboardShortcuts?: boolean
 }
 
 interface SelectedCardRef {
@@ -72,6 +74,7 @@ function ViewerShell({
   className,
   onLinkStateChange,
   buildShareUrl,
+  keyboardShortcuts = true,
 }: Omit<FeatureMapViewerProps, 'defaultTheme'>) {
   const effectiveNow = useMemo(() => now ?? new Date(), [now])
   const versionOptions = useMemo(() => listVersionOptions(document), [document])
@@ -92,6 +95,7 @@ function ViewerShell({
     findCardSelection(document, defaultSelectedCardId),
   )
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(defaultCommandPaletteOpen)
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
   useEffect(() => {
     const nextTarget = defaultTargetVersion ?? document.meta.currentVersion
@@ -113,15 +117,22 @@ function ViewerShell({
     [document, targetVersion, baseVersion, isDiffEnabled],
   )
 
-  const visibleFlows = useMemo(
-    () =>
-      filterFlowsForView(viewModel.targetFlows, {
-        selectedFlowId,
-        selectedAudience,
-        onlyChanged: viewModel.isDiffEnabled && onlyChanged,
-        cardChangesByKey: viewModel.cardChangesByKey,
-      }),
+  const flowFilter = useMemo(
+    () => ({
+      selectedFlowId,
+      selectedAudience,
+      onlyChanged: viewModel.isDiffEnabled && onlyChanged,
+      cardChangesByKey: viewModel.cardChangesByKey,
+    }),
     [viewModel, selectedFlowId, selectedAudience, onlyChanged],
+  )
+  const visibleFlows = useMemo(
+    () => filterFlowsForView(viewModel.targetFlows, flowFilter),
+    [viewModel.targetFlows, flowFilter],
+  )
+  const canvasFlows = useMemo(
+    () => filterFlowsForView(withRemovedCards(viewModel.targetFlows, viewModel.removedCardsByFlow), flowFilter),
+    [viewModel, flowFilter],
   )
 
   const searchEntries = useMemo(
@@ -201,8 +212,27 @@ function ViewerShell({
   const drawerBaseCard = drawerKey ? viewModel.baseCardsByKey.get(drawerKey) : undefined
   const drawerChange = drawerKey ? viewModel.cardChangesByKey.get(drawerKey) : undefined
 
+  const isDrawerOpen = Boolean(selection && drawerFlow && (drawerCard || drawerBaseCard))
+  const sidebarProps: ComponentProps<typeof SidebarNav> = {
+    meta: document.meta,
+    flows: viewModel.targetFlows,
+    selectedFlowId,
+    selectedAudience,
+    onlyChanged,
+    isDiffEnabled: viewModel.isDiffEnabled,
+    flowChangesById: viewModel.flowChangesById,
+    versions: versionOptions,
+    targetVersion: viewModel.targetVersion,
+    baseVersion: viewModel.baseVersion,
+    onSelectFlow: setSelectedFlowId,
+    onSelectAudience: setSelectedAudience,
+    onToggleOnlyChanged: () => setOnlyChanged((prev) => !prev),
+    onSelectVersion: handleTargetVersionChange,
+  }
+
   return (
     <div
+      data-featuremap-viewer=""
       className={cn(
         'flex h-full w-full flex-col overflow-hidden bg-background text-foreground',
         className,
@@ -222,29 +252,15 @@ function ViewerShell({
         onBaseVersionChange={setBaseVersion}
         onDiffToggle={setIsDiffEnabled}
         onOpenSearch={() => setIsSearchOpen(true)}
+        onOpenSidebar={() => setIsSidebarOpen(true)}
         headerExtra={headerExtra}
         shareAction={shareAction}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <SidebarNav
-          meta={document.meta}
-          flows={viewModel.targetFlows}
-          selectedFlowId={selectedFlowId}
-          selectedAudience={selectedAudience}
-          onlyChanged={onlyChanged}
-          isDiffEnabled={viewModel.isDiffEnabled}
-          flowChangesById={viewModel.flowChangesById}
-          versions={versionOptions}
-          targetVersion={viewModel.targetVersion}
-          baseVersion={viewModel.baseVersion}
-          onSelectFlow={setSelectedFlowId}
-          onSelectAudience={setSelectedAudience}
-          onToggleOnlyChanged={() => setOnlyChanged((prev) => !prev)}
-          onSelectVersion={handleTargetVersionChange}
-        />
+        <SidebarNav {...sidebarProps} className="max-md:hidden" />
 
-        <div className="relative flex min-w-0 flex-1">
+        <div className="@container relative flex min-w-0 flex-1">
           {viewMode === 'list' ? (
             <ListView
               meta={document.meta}
@@ -263,13 +279,18 @@ function ViewerShell({
           ) : (
             <CanvasView
               meta={document.meta}
-              flows={visibleFlows}
+              flows={canvasFlows}
+              allFlows={viewModel.targetFlows}
+              selectedFlowId={selectedFlowId}
               selectedCardId={selection?.cardId ?? null}
               isDiffEnabled={viewModel.isDiffEnabled}
               diffSummary={viewModel.diffSummary}
+              flowChangesById={viewModel.flowChangesById}
               cardChangesByKey={viewModel.cardChangesByKey}
               edgeChangesByKey={viewModel.edgeChangesByKey}
+              areShortcutsEnabled={keyboardShortcuts && !isDrawerOpen && !isSearchOpen && !isSidebarOpen}
               resolveImageUrl={resolveImageUrl}
+              onSelectFlow={setSelectedFlowId}
               onSelectCard={handleSelectCard}
             />
           )}
@@ -277,8 +298,18 @@ function ViewerShell({
         </div>
       </div>
 
+      <Drawer
+        open={isSidebarOpen}
+        onOpenChange={setIsSidebarOpen}
+        side="left"
+        ariaLabel="Sidebar"
+        className="w-[240px] p-0"
+      >
+        <SidebarNav {...sidebarProps} className="h-full" />
+      </Drawer>
+
       <DetailDrawer
-        open={Boolean(selection && drawerFlow && (drawerCard || drawerBaseCard))}
+        open={isDrawerOpen}
         meta={document.meta}
         flow={drawerFlow}
         card={drawerCard}

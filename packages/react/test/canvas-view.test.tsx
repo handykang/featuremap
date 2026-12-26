@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CanvasView } from '../src/components/CanvasView'
 import { cardKey } from '../src/model/versions'
+import { installBrowserShims } from './browser-shims'
 
 const STAGE = { width: 1200, height: 800 }
 
@@ -29,6 +30,7 @@ describe('CanvasView', () => {
   let doc: Awaited<ReturnType<typeof loadFeatureMap>>
 
   beforeAll(async () => {
+    installBrowserShims()
     doc = await loadFeatureMap(path.resolve(process.cwd(), 'examples/multi-file'))
   })
 
@@ -39,27 +41,6 @@ describe('CanvasView', () => {
       const t = stageTransform(this)
       return t ? new DOMRect(t.x, t.y, 60 * t.zoom, 24 * t.zoom) : new DOMRect(0, 0, 154, 72)
     })
-    Element.prototype.setPointerCapture = () => {}
-    // jsdom has no PointerEvent, and without it testing-library drops clientX and button.
-    window.PointerEvent ??= class extends MouseEvent {
-      pointerType: string
-      constructor(type: string, init: PointerEventInit = {}) {
-        super(type, init)
-        this.pointerType = init.pointerType ?? 'mouse'
-      }
-    } as unknown as typeof PointerEvent
-    globalThis.DOMRect ??= class {
-      constructor(
-        public x = 0,
-        public y = 0,
-        public width = 0,
-        public height = 0,
-      ) {}
-      get left() { return this.x }
-      get top() { return this.y }
-      get right() { return this.x + this.width }
-      get bottom() { return this.y + this.height }
-    } as unknown as typeof DOMRect
   })
 
   afterEach(() => {
@@ -74,11 +55,16 @@ describe('CanvasView', () => {
       <CanvasView
         meta={doc.meta}
         flows={[flow]}
+        allFlows={[flow]}
+        selectedFlowId="all"
         selectedCardId={null}
         isDiffEnabled
         diffSummary={{ cards: { added: 1, changed: 0, removed: 0 } } as never}
         cardChangesByKey={new Map([[cardKey(flow.id, card.id), { type: 'added' }]]) as never}
+        flowChangesById={new Map()}
         edgeChangesByKey={new Map()}
+        areShortcutsEnabled
+        onSelectFlow={() => {}}
         onSelectCard={() => {}}
       />,
     )

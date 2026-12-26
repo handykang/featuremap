@@ -1,5 +1,7 @@
-import type { CardChange, DiffSummary, EdgeChange, Flow, Meta } from '@featuremap/schema/browser'
+import type { CardChange, DiffSummary, EdgeChange, Flow, FlowChange, Meta } from '@featuremap/schema/browser'
+import { useReducedMotion } from 'motion/react'
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -8,95 +10,97 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent,
+  type ReactNode,
 } from 'react'
-import { Maximize2, Minus, Plus } from 'lucide-react'
-import { MISSING_FIELD_LABEL } from '../model/agent-context'
-import { clampZoom, zoomAt, type CanvasCamera } from '../model/canvas-camera'
-import { computeCanvasLayout } from '../model/canvas-layout'
+import { dotGapOnScreen, frameRect, zoomAt, type CanvasCamera, type Insets } from '../model/canvas-camera'
+import { computeCanvasLayout, type CanvasLayout, type PositionedCard } from '../model/canvas-layout'
+import { acceptsCanvasShortcut, resolveCanvasShortcut, type CanvasShortcut } from '../model/canvas-shortcuts'
 import {
-  clampToSize,
-  computeContentBounds,
-  computeMinimapTransform,
-  computeViewportRect,
-  computeVisibleWorldRect,
-  minimapToWorld,
-  panForMinimapPoint,
-  unionRects,
-  worldToMinimap,
-  type MinimapTransform,
-  type Size,
-} from '../model/minimap'
+  hasVisibleCard,
+  listNavigatorCards,
+  nearestCardIndex,
+  stepIndex,
+  summarizeFlows,
+  type CanvasPlace,
+} from '../model/card-navigator'
+import { ALL_FLOWS } from '../model/deep-link'
+import { computeContentBounds, computeVisibleWorldRect, type Rect, type Size } from '../model/minimap'
 import { cardKey } from '../model/versions'
-import { Card as BeuiCard } from '../ui/card'
+import { useCameraValue, useCanvasCamera, type CameraController } from '../lib/hooks/use-canvas-camera'
 import { cn } from '../lib/utils'
-import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
+import { CanvasBoard } from './CanvasBoard'
+import { CanvasLocation } from './CanvasLocation'
+import { CanvasMinimap } from './CanvasMinimap'
+import { CanvasNavigator } from './CanvasNavigator'
 import { CardConditionsPopover } from './CardConditionsPopover'
-import { WireframeMock } from './WireframeMock'
 
 export interface CanvasViewProps {
   meta: Meta
   flows: Flow[]
+  allFlows: Flow[]
+  selectedFlowId: string
   selectedCardId: string | null
   isDiffEnabled: boolean
   diffSummary: DiffSummary
+  flowChangesById: ReadonlyMap<string, FlowChange>
   cardChangesByKey: ReadonlyMap<string, CardChange>
   edgeChangesByKey: ReadonlyMap<string, EdgeChange>
+  areShortcutsEnabled: boolean
   resolveImageUrl?: (path: string) => string
+  onSelectFlow: (flowId: string) => void
   onSelectCard: (flowId: string, cardId: string) => void
 }
 
-const MINIMAP_SIZE: Size = { width: 154, height: 72 }
-
-function nodeRingClass(type: CardChange['type'] | undefined, isSelected: boolean): string {
-  if (isSelected) {
-    return 'border-primary ring-2 ring-primary/35 shadow-[0_0_28px_rgba(99,102,241,0.22)] dark:border-indigo-400 dark:ring-indigo-400/45 dark:shadow-[0_0_34px_rgba(99,102,241,0.3)]'
-  }
-  if (type === 'added') {
-    return 'border-emerald-400/80 ring-2 ring-emerald-500/18 shadow-[0_0_26px_rgba(16,185,129,0.16)] dark:border-emerald-400/70 dark:ring-emerald-400/25 dark:shadow-[0_0_30px_rgba(16,185,129,0.22)]'
-  }
-  if (type === 'changed') {
-    return 'border-amber-400/85 ring-2 ring-amber-500/18 shadow-[0_0_26px_rgba(245,158,11,0.18)] dark:border-amber-400/75 dark:ring-amber-400/28 dark:shadow-[0_0_32px_rgba(245,158,11,0.24)]'
-  }
-  if (type === 'removed') {
-    return 'border-dashed border-rose-400/80 ring-2 ring-rose-500/15 dark:border-rose-400/70 dark:ring-rose-400/20'
-  }
-  return 'border-border shadow-sm hover:border-border-strong'
+interface FocusSession {
+  returnTo: CanvasCamera
+  layout: CanvasLayout
 }
 
-export function CanvasView({
-  meta,
-  flows,
-  selectedCardId,
-  isDiffEnabled,
-  diffSummary,
-  cardChangesByKey,
-  edgeChangesByKey,
-  resolveImageUrl,
-  onSelectCard,
-}: CanvasViewProps) {
-  const [camera, setCamera] = useState<CanvasCamera>({ x: 16, y: 54, zoom: 0.92 })
-  const { zoom } = camera
-  const setPan = (pan: { x: number; y: number }) => setCamera((current) => ({ ...current, ...pan }))
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null)
-  const popoverId = useId()
-  const [isDragging, setIsDragging] = useState(false)
-  const dragOrigin = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const [minimapDrag, setMinimapDrag] = useState<{
-    transform: MinimapTransform
-    grabX: number
-    grabY: number
-  } | null>(null)
-  const [stageSize, setStageSize] = useState<Size>({ width: 960, height: 600 })
+interface ShownCanvas {
+  layout: CanvasLayout
+  selectedFlowId: string
+  selectedCardId: string | null
+}
 
+const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
+const DEFAULT_CAMERA: CanvasCamera = { x: 16, y: 54, zoom: 0.92 }
+const DEFAULT_STAGE: Size = { width: 960, height: 600 }
+const CARD_ZOOM = 2
+const FIT_ZOOM = 1.05
+const READABLE_ZOOM = 0.6
+const BUTTON_ZOOM_STEP = 0.12
+const WHEEL_ZOOM_STEP = 0.08
+const CLICK_SLOP = 4
+const MINIMAP_MIN_STAGE_WIDTH = 760
+const MINIMAP_COLUMN_WIDTH = 208
+const STACKED_MAX_STAGE_WIDTH = 900
+
+function stageInsets(stage: Size, hasLegend: boolean): Insets {
+  const isLegendStacked = hasLegend && stage.width < STACKED_MAX_STAGE_WIDTH
+  return {
+    top: isLegendStacked ? 100 : 64,
+    bottom: 76,
+    left: stage.width >= MINIMAP_MIN_STAGE_WIDTH ? MINIMAP_COLUMN_WIDTH : 16,
+    right: stage.width >= MINIMAP_MIN_STAGE_WIDTH ? 24 : 16,
+  }
+}
+
+function cardInsets(insets: Insets): Insets {
+  const side = Math.max(insets.left, insets.right)
+  return { ...insets, left: side, right: side }
+}
+
+function useStageSize() {
+  const stageRef = useRef<HTMLElement>(null)
+  const [measured, setMeasured] = useState<Size | null>(null)
   useLayoutEffect(() => {
     const stage = stageRef.current
     if (!stage) return
     const measure = () => {
-      setStageSize((current) =>
-        current.width === stage.clientWidth && current.height === stage.clientHeight
-          ? current
-          : { width: stage.clientWidth, height: stage.clientHeight },
+      const next = { width: stage.clientWidth, height: stage.clientHeight }
+      if (next.width === 0 || next.height === 0) return
+      setMeasured((current) =>
+        current?.width === next.width && current.height === next.height ? current : next,
       )
     }
     measure()
@@ -105,153 +109,291 @@ export function CanvasView({
     observer.observe(stage)
     return () => observer.disconnect()
   }, [])
+  return { stageRef, stageSize: measured ?? DEFAULT_STAGE, isMeasured: measured !== null }
+}
 
-  const layout = useMemo(
-    () => computeCanvasLayout(flows, isDiffEnabled ? edgeChangesByKey : new Map()),
-    [flows, isDiffEnabled, edgeChangesByKey],
+function useLatest<T>(value: T) {
+  const ref = useRef(value)
+  useLayoutEffect(() => {
+    ref.current = value
+  })
+  return ref
+}
+
+export function CanvasView({
+  meta,
+  flows,
+  allFlows,
+  selectedFlowId,
+  selectedCardId,
+  isDiffEnabled,
+  diffSummary,
+  flowChangesById,
+  cardChangesByKey,
+  edgeChangesByKey,
+  areShortcutsEnabled,
+  resolveImageUrl,
+  onSelectFlow,
+  onSelectCard,
+}: CanvasViewProps) {
+  const camera = useCanvasCamera(DEFAULT_CAMERA)
+  const shouldReduceMotion = useReducedMotion() ?? false
+  const { stageRef, stageSize, isMeasured } = useStageSize()
+  const popoverId = useId()
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const [isMinimapDragging, setIsMinimapDragging] = useState(false)
+  const [place, setPlace] = useState<CanvasPlace | null>(null)
+  const [focusSession, setFocusSession] = useState<FocusSession | null>(null)
+  const dragOrigin = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null)
+  const shownCanvas = useRef<ShownCanvas | null>(null)
+  const cardOpenedHere = useRef<string | null>(null)
+
+  const visibleChanges = isDiffEnabled ? cardChangesByKey : NO_CHANGES
+  const visibleEdgeChanges = isDiffEnabled ? edgeChangesByKey : NO_CHANGES
+  const layout = useMemo(() => computeCanvasLayout(flows, visibleEdgeChanges), [flows, visibleEdgeChanges])
+  const cards = useMemo(
+    () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),
+    [layout, visibleChanges, isDiffEnabled],
+  )
+  const flowSummaries = useMemo(
+    () => summarizeFlows(allFlows, isDiffEnabled ? flowChangesById : NO_CHANGES, meta),
+    [allFlows, isDiffEnabled, flowChangesById, meta],
   )
 
-  const primaryColumn = useMemo(
-    () => meta.columns.find((col) => col.kind === 'web') ?? meta.columns[0],
-    [meta.columns],
-  )
+  const currentIndex = place?.cardKey ? cards.findIndex((card) => card.key === place.cardKey) : -1
+  const currentCard = cards[currentIndex]
+  const isFocusMode = focusSession !== null && currentCard !== undefined
+  const currentFlowId = place?.flowId ?? (selectedFlowId === ALL_FLOWS ? null : selectedFlowId)
+  const insets = stageInsets(stageSize, isDiffEnabled)
 
-  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return
-    if ((event.target as Element).closest('[data-canvas-node="true"], [data-canvas-ui="true"]')) {
+  const travelTo = (target: CanvasCamera) => {
+    if (shouldReduceMotion || !isMeasured) camera.moveTo(target)
+    else camera.flyTo(target, stageSize)
+  }
+
+  const visibleWorld = (at: CanvasCamera) =>
+    computeVisibleWorldRect({ container: stageSize, panX: at.x, panY: at.y, zoom: at.zoom })
+
+  const frameCard = (node: PositionedCard) =>
+    frameRect(node, { stage: stageSize, insets: cardInsets(insets), maxZoom: CARD_ZOOM })
+
+  const frameArea = (area: Rect) => frameRect(area, { stage: stageSize, insets, maxZoom: FIT_ZOOM })
+
+  const frameAll = () => frameArea(computeContentBounds(layout.lanes, layout))
+
+  const openingCamera = (): CanvasCamera => {
+    const whole = frameAll()
+    if (whole.zoom >= READABLE_ZOOM) return whole
+    const bounds = computeContentBounds(layout.lanes, layout)
+    return {
+      zoom: READABLE_ZOOM,
+      x: insets.left - bounds.x * READABLE_ZOOM,
+      y: insets.top - bounds.y * READABLE_ZOOM,
+    }
+  }
+
+  const pickCard = (index: number) => {
+    const card = cards[index]
+    if (!card) return
+    setPlace({ flowId: card.node.flowId, cardKey: card.key })
+    travelTo(frameCard(card.node))
+  }
+
+  const fitAll = () => travelTo(frameAll())
+
+  const leaveFocus = () => {
+    if (!focusSession) return
+    setFocusSession(null)
+    if (focusSession.layout === layout) travelTo(focusSession.returnTo)
+  }
+
+  const toggleFocus = () => {
+    if (isFocusMode) {
+      leaveFocus()
       return
     }
-    dragOrigin.current = {
-      x: event.clientX,
-      y: event.clientY,
-      panX: camera.x,
-      panY: camera.y,
+    const index = currentIndex >= 0 ? currentIndex : nearestCardIndex(cards, visibleWorld(camera.get()))
+    if (index < 0) return
+    setFocusSession({ returnTo: camera.destination(), layout })
+    pickCard(index)
+  }
+
+  const zoomBy = (step: number) => {
+    const from = camera.destination()
+    camera.moveTo(zoomAt(from, from.zoom * step, { x: stageSize.width / 2, y: stageSize.height / 2 }))
+  }
+
+  const zoomTo = (zoom: number) => {
+    const from = camera.destination()
+    const anchor = { x: stageSize.width / 2, y: stageSize.height / 2 }
+    travelTo(zoomAt(from, zoom - from.zoom, anchor))
+  }
+
+  const selectFlow = (flowId: string) => {
+    setFocusSession(null)
+    const lane = layout.lanes.find((candidate) => candidate.flowId === flowId)
+    if (flowId === ALL_FLOWS && selectedFlowId === ALL_FLOWS) {
+      setPlace(null)
+      fitAll()
+    } else if (lane) {
+      setPlace({ flowId, cardKey: null })
+      travelTo(frameArea(lane))
+    } else {
+      onSelectFlow(flowId)
     }
-    setIsDragging(true)
-    event.currentTarget.setPointerCapture(event.pointerId)
   }
 
-  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const start = dragOrigin.current
-    if (!start) return
-    setPan({
-      x: start.panX + (event.clientX - start.x),
-      y: start.panY + (event.clientY - start.y),
-    })
-  }
+  const openCard = useCallback(
+    (flowId: string, cardId: string) => {
+      cardOpenedHere.current = cardId
+      setPlace({ flowId, cardKey: cardKey(flowId, cardId) })
+      onSelectCard(flowId, cardId)
+    },
+    [onSelectCard],
+  )
 
-  const handlePointerUp = () => {
-    dragOrigin.current = null
-    setIsDragging(false)
-  }
+  const handleLeaveCard = useCallback(
+    (key: string) => setHoveredKey((current) => (current === key ? null : current)),
+    [],
+  )
 
-  // React registers wheel listeners as passive, so preventDefault() there cannot stop the browser's own pinch zoom.
+  const isOnCanvas = ({ flowId, cardKey: key }: CanvasPlace) =>
+    key ? cards.some((card) => card.key === key) : layout.lanes.some((lane) => lane.flowId === flowId)
+
+  const showChangedCanvas = () => {
+    if (!isMeasured) return
+    const previous = shownCanvas.current
+    shownCanvas.current = { layout, selectedFlowId, selectedCardId }
+    const wasOpenedHere = cardOpenedHere.current === selectedCardId
+    cardOpenedHere.current = null
+    const isNewSelection = selectedCardId !== null && selectedCardId !== previous?.selectedCardId
+    const selectedIndex = cards.findIndex((card) => card.node.card.id === selectedCardId)
+    const selected = isNewSelection && !wasOpenedHere ? cards[selectedIndex] : undefined
+
+    if (!previous) {
+      camera.moveTo(selected ? frameCard(selected.node) : openingCamera())
+      if (selected) setPlace({ flowId: selected.node.flowId, cardKey: selected.key })
+      return
+    }
+    if (selected) {
+      pickCard(selectedIndex)
+      return
+    }
+    if (selectedFlowId !== previous.selectedFlowId) {
+      setFocusSession(null)
+      setPlace(null)
+      fitAll()
+      return
+    }
+    if (layout === previous.layout) return
+    if (place && !isOnCanvas(place)) {
+      setFocusSession(null)
+      setPlace(null)
+    }
+    if (!hasVisibleCard(layout, visibleWorld(camera.destination()))) fitAll()
+  }
+  const showLatestCanvas = useLatest(showChangedCanvas)
+
+  useLayoutEffect(() => {
+    showLatestCanvas.current()
+  }, [showLatestCanvas, isMeasured, layout, selectedFlowId, selectedCardId])
+
+  const runShortcut = (shortcut: CanvasShortcut): boolean => {
+    switch (shortcut) {
+      case 'previous-card':
+      case 'next-card': {
+        const next = stepIndex(currentIndex, shortcut === 'next-card' ? 1 : -1, cards.length)
+        if (next !== currentIndex) pickCard(next)
+        return true
+      }
+      case 'toggle-focus':
+        toggleFocus()
+        return true
+      case 'fit-all':
+        fitAll()
+        return true
+      case 'zoom-in':
+        zoomBy(BUTTON_ZOOM_STEP)
+        return true
+      case 'zoom-out':
+        zoomBy(-BUTTON_ZOOM_STEP)
+        return true
+      case 'escape':
+        if (isFocusMode) leaveFocus()
+        else if (place) setPlace(null)
+        else return false
+        return true
+    }
+  }
+  const runLatestShortcut = useLatest(runShortcut)
+
+  useEffect(() => {
+    if (!areShortcutsEnabled) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const stage = stageRef.current
+      const shortcut = resolveCanvasShortcut(event)
+      if (!stage || !shortcut) return
+      const viewer = stage.closest('[data-featuremap-viewer]') ?? stage
+      if (!acceptsCanvasShortcut(event.target, viewer)) return
+      if (runLatestShortcut.current(shortcut)) event.preventDefault()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [areShortcutsEnabled, runLatestShortcut, stageRef])
+
   useEffect(() => {
     const stage = stageRef.current
     if (!stage) return
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
+      const from = camera.get()
       if (event.ctrlKey || event.metaKey) {
         const box = stage.getBoundingClientRect()
         const anchor = { x: event.clientX - box.left, y: event.clientY - box.top }
-        setCamera((current) => zoomAt(current, event.deltaY < 0 ? 0.08 : -0.08, anchor))
+        const step = event.deltaY < 0 ? WHEEL_ZOOM_STEP : -WHEEL_ZOOM_STEP
+        camera.moveTo(zoomAt(from, from.zoom * step, anchor))
         return
       }
-      setCamera((current) => ({
-        ...current,
-        x: current.x - event.deltaX * 0.65,
-        y: current.y - event.deltaY * 0.65,
-      }))
+      camera.moveTo({ ...from, x: from.x - event.deltaX * 0.65, y: from.y - event.deltaY * 0.65 })
     }
     stage.addEventListener('wheel', handleWheel, { passive: false })
     return () => stage.removeEventListener('wheel', handleWheel)
-  }, [])
+  }, [camera, stageRef])
 
-  const zoomByButton = (delta: number) =>
-    setCamera((current) =>
-      zoomAt(current, delta, { x: stageSize.width / 2, y: stageSize.height / 2 }),
-    )
+  const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
+    const target = event.target as Element
+    if (dragOrigin.current || event.button !== 0 || !event.currentTarget.contains(target)) return
+    if (target.closest('[data-canvas-node="true"], [data-canvas-ui="true"]')) return
+    camera.stop()
+    const { x, y } = camera.get()
+    dragOrigin.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: x, panY: y }
+    setIsDragging(true)
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
 
-  const handleFit = () => {
-    const availW = Math.max(stageSize.width - 36, 400)
-    const availH = Math.max(stageSize.height - 96, 300)
-    const fitted = clampZoom(Math.min(availW / layout.width, availH / layout.height, 1.05))
-    setCamera({
-      zoom: fitted,
-      x: Math.max(12, Math.round((stageSize.width - layout.width * fitted) / 2)),
-      y: 54,
+  const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
+    const start = dragOrigin.current
+    if (!start || start.pointerId !== event.pointerId) return
+    camera.moveTo({
+      ...camera.get(),
+      x: start.panX + (event.clientX - start.x),
+      y: start.panY + (event.clientY - start.y),
     })
   }
 
-  const contentBounds = useMemo(() => computeContentBounds(layout.nodes, layout), [layout])
-  const viewState = { container: stageSize, panX: camera.x, panY: camera.y, zoom }
-  const visibleWorld = computeVisibleWorldRect(viewState)
-  // Frozen while dragging: rescaling under the pointer would make the rectangle run away from it.
-  const minimapTransform =
-    minimapDrag?.transform ??
-    computeMinimapTransform(unionRects(contentBounds, visibleWorld), MINIMAP_SIZE)
-  const viewportRect = computeViewportRect(minimapTransform, viewState, MINIMAP_SIZE)
-
-  const minimapPoint = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect()
-    return clampToSize(
-      {
-        x: event.clientX - box.left - event.currentTarget.clientLeft,
-        y: event.clientY - box.top - event.currentTarget.clientTop,
-      },
-      MINIMAP_SIZE,
-    )
-  }
-
-  const handleMinimapPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return
-    event.stopPropagation()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    const point = minimapPoint(event)
-    const world = minimapToWorld(minimapTransform, point)
-    const isInsideViewport =
-      world.x >= visibleWorld.x &&
-      world.x <= visibleWorld.x + visibleWorld.width &&
-      world.y >= visibleWorld.y &&
-      world.y <= visibleWorld.y + visibleWorld.height
-    if (isInsideViewport) {
-      const center = worldToMinimap(minimapTransform, {
-        x: visibleWorld.x + visibleWorld.width / 2,
-        y: visibleWorld.y + visibleWorld.height / 2,
-      })
-      setMinimapDrag({
-        transform: minimapTransform,
-        grabX: point.x - center.x,
-        grabY: point.y - center.y,
-      })
-      return
-    }
-    setMinimapDrag({ transform: minimapTransform, grabX: 0, grabY: 0 })
-    setPan(panForMinimapPoint(minimapTransform, point, stageSize, zoom))
-  }
-
-  const handleMinimapPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!minimapDrag) return
-    event.stopPropagation()
-    const point = minimapPoint(event)
-    setPan(
-      panForMinimapPoint(
-        minimapDrag.transform,
-        { x: point.x - minimapDrag.grabX, y: point.y - minimapDrag.grabY },
-        stageSize,
-        zoom,
-      ),
-    )
-  }
-
-  const handleMinimapPointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    event.stopPropagation()
-    setMinimapDrag(null)
+  const handlePointerUp = (event: PointerEvent<HTMLElement>) => {
+    const start = dragOrigin.current
+    if (!start || start.pointerId !== event.pointerId) return
+    dragOrigin.current = null
+    setIsDragging(false)
+    if (isFocusMode || event.type === 'pointercancel') return
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < CLICK_SLOP) setPlace(null)
   }
 
   const hoveredNode =
-    hoveredKey && !selectedCardId && !isDragging && !minimapDrag
-      ? layout.nodes.find((node) => cardKey(node.flowId, node.card.id) === hoveredKey)
+    hoveredKey && !selectedCardId && !isDragging && !isMinimapDragging
+      ? cards.find((card) => card.key === hoveredKey)?.node
       : undefined
 
   return (
@@ -262,381 +404,165 @@ export function CanvasView({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       className={cn(
-        'fm-dot-canvas relative flex-1 overflow-hidden select-none',
+        'relative flex-1 touch-pinch-zoom overflow-hidden select-none',
         isDragging ? 'cursor-grabbing' : 'cursor-grab',
       )}
-      style={
-        {
-          '--fm-dot-x': `${camera.x}px`,
-          '--fm-dot-y': `${camera.y}px`,
-          '--fm-dot-size': `${(zoom < 0.6 ? 44 : 22) * zoom}px`,
-        } as CSSProperties
-      }
     >
-      <div
-        data-canvas-ui="true"
-        className="pointer-events-none absolute top-3.5 right-4 left-4 z-20 flex flex-wrap items-center justify-between gap-2"
-      >
-        <div className="glass pointer-events-auto inline-flex items-center gap-3 rounded-xl px-3 py-1.5 text-xs">
-          <span className="font-semibold text-foreground">
-            {flows.length === 1 ? flows[0]?.title : `All Flows (${flows.length})`}
-          </span>
-          {isDiffEnabled && (
-            <>
-              <span className="h-3.5 w-px bg-border" />
-              <span className="inline-flex items-center gap-1.5 font-medium text-secondary-foreground tabular-nums">
-                <span className="size-2 rounded-full bg-emerald-500" />
-                Added ({diffSummary.cards.added})
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-secondary-foreground tabular-nums">
-                <span className="size-2 rounded-full bg-amber-500" />
-                Changed ({diffSummary.cards.changed})
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-secondary-foreground tabular-nums">
-                <span className="size-2 rounded-full bg-rose-500" />
-                Removed ({diffSummary.cards.removed})
-              </span>
-            </>
-          )}
-        </div>
-        <div className="glass pointer-events-auto hidden rounded-xl px-3 py-1.5 text-[11.5px] text-muted-foreground md:block">
-          Drag canvas to pan · Hover a card for who/where · Click for full 5W1H
-        </div>
-      </div>
-
-      <div
-        className="relative origin-top-left"
-        style={{
-          width: layout.width,
-          height: layout.height,
-          transform: `translate(${camera.x}px, ${camera.y}px) scale(${zoom})`,
-        }}
-      >
-        {layout.lanes.map((lane) => (
-          <div
-            key={lane.flowId}
-            className="pointer-events-none absolute rounded-2xl border border-border bg-[#fcfcfd] dark:bg-[#0f1117]"
-            style={{
-              left: lane.x,
-              top: lane.y,
-              width: lane.width,
-              height: lane.height,
-            }}
-          >
-            <div className="inline-flex items-center gap-1.5 rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground dark:bg-[#141720]">
-              {lane.group ? `${lane.group} · ${lane.title}` : lane.title}
-            </div>
-          </div>
-        ))}
-
-        <svg
-          width={layout.width}
-          height={layout.height}
-          viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className="pointer-events-none absolute inset-0 overflow-visible"
-        >
-          <defs>
-            <marker
-              id="fm-arrow-neutral"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" className="fill-zinc-400 dark:fill-zinc-500" />
-            </marker>
-            <marker
-              id="fm-arrow-added"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
-            </marker>
-            <marker
-              id="fm-arrow-changed"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
-            </marker>
-            <marker
-              id="fm-arrow-removed"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e" />
-            </marker>
-          </defs>
-          {layout.edges.map((edge) => {
-            const colorClass =
-              edge.diffType === 'added'
-                ? 'stroke-emerald-500'
-                : edge.diffType === 'changed'
-                  ? 'stroke-amber-500'
-                  : edge.diffType === 'removed'
-                    ? 'stroke-rose-500'
-                    : 'stroke-zinc-400 dark:stroke-zinc-500/80'
-            const markerId =
-              edge.diffType === 'added'
-                ? 'url(#fm-arrow-added)'
-                : edge.diffType === 'changed'
-                  ? 'url(#fm-arrow-changed)'
-                  : edge.diffType === 'removed'
-                    ? 'url(#fm-arrow-removed)'
-                    : 'url(#fm-arrow-neutral)'
-            return (
-              <path
-                key={edge.key}
-                d={edge.path}
-                fill="none"
-                strokeWidth={edge.diffType ? 2.2 : 1.75}
-                strokeDasharray={edge.diffType === 'removed' ? '5 4' : undefined}
-                markerEnd={markerId}
-                className={colorClass}
-              />
-            )
-          })}
-        </svg>
-
-        {layout.edges.map((edge) =>
-          edge.label ? (
-            <div
-              key={`${edge.key}-label`}
-              className={cn(
-                'pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold shadow-xs',
-                edge.diffType === 'added'
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-950/90 dark:text-emerald-300'
-                  : edge.diffType === 'changed'
-                    ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-400/45 dark:bg-amber-950/90 dark:text-amber-300'
-                    : edge.diffType === 'removed'
-                      ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-400/45 dark:bg-rose-950/90 dark:text-rose-300'
-                      : 'border-border-strong bg-card text-secondary-foreground dark:bg-[#141720]',
-              )}
-              style={{ left: edge.labelX, top: edge.labelY }}
-            >
-              {edge.diffType === 'added' ? `+ ${edge.label}` : edge.label}
-            </div>
-          ) : null,
-        )}
-
-        {layout.nodes.map((node) => {
-          const change = isDiffEnabled
-            ? cardChangesByKey.get(cardKey(node.flowId, node.card.id))
-            : undefined
-          const isSelected = selectedCardId === node.card.id
-          const view = primaryColumn ? node.card.views?.[primaryColumn.key] : undefined
-          const imageUrl = view?.image && resolveImageUrl ? resolveImageUrl(view.image) : undefined
-          const primaryRoute = node.card.agent?.routes?.[0] ?? view?.path ?? MISSING_FIELD_LABEL
-
-          const nodeKey = cardKey(node.flowId, node.card.id)
-          const clearHover = () => setHoveredKey((current) => (current === nodeKey ? null : current))
-
-          return (
-            <BeuiCard
-              key={nodeKey}
-              data-canvas-node="true"
-              size="compact"
-              role="button"
-              tabIndex={0}
-              aria-describedby={hoveredNode === node ? popoverId : undefined}
-              onPointerEnter={(event) => {
-                if (event.pointerType !== 'touch') setHoveredKey(nodeKey)
-              }}
-              onPointerLeave={clearHover}
-              onFocus={(event) => {
-                if (event.currentTarget.matches(':focus-visible')) setHoveredKey(nodeKey)
-              }}
-              onBlur={clearHover}
-              onClick={(event) => {
-                event.stopPropagation()
-                onSelectCard(node.flowId, node.card.id)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  onSelectCard(node.flowId, node.card.id)
-                }
-              }}
-              className={cn(
-                'absolute flex cursor-pointer flex-col justify-between gap-2 rounded-xl border bg-card p-2.5 text-left transition-[border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                nodeRingClass(change?.type, isSelected),
-              )}
-              style={{
-                left: node.x,
-                top: node.y,
-                width: node.width,
-                height: node.height,
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  {node.card.code && (
-                    <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-foreground">
-                      {node.card.code}
-                    </span>
-                  )}
-                  <span className="truncate text-[13px] font-semibold tracking-tight text-foreground">
-                    {node.card.title}
-                  </span>
-                </div>
-                {change ? (
-                  <DiffStatusBadge type={change.type} className="px-1.5 py-0 text-[10px]" />
-                ) : (
-                  <LifecycleBadge lifecycle={node.card.lifecycle} />
-                )}
-              </div>
-
-              {imageUrl ? (
-                <img
-                  src={imageUrl}
-                  alt={`${node.card.title} screenshot`}
-                  draggable={false}
-                  className="h-[82px] w-full rounded-lg border border-black/10 object-cover object-top dark:border-white/10"
-                />
-              ) : primaryColumn && (
-                <WireframeMock
-                  card={node.card}
-                  column={primaryColumn}
-                  view={view}
-                  compact
-                />
-              )}
-
-              <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
-                <div className="flex min-w-0 items-center gap-1 overflow-hidden">
-                  {(node.card.conditions?.who ?? []).slice(0, 2).map((key) => (
-                    <AudienceBadge key={key} meta={meta} audienceKey={key} />
-                  ))}
-                </div>
-                <span className="truncate font-mono text-[10px] text-muted-foreground">
-                  {primaryRoute}
-                </span>
-              </div>
-            </BeuiCard>
-          )
-        })}
-      </div>
-
-      <div
-        data-canvas-ui="true"
-        className="glass absolute bottom-[68px] left-4 z-20 hidden w-[176px] flex-col gap-1.5 rounded-xl p-2.5 lg:flex"
-      >
-        <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-          <span>Overview</span>
-          <span className="font-mono tabular-nums">{layout.nodes.length}</span>
-        </div>
-        <div
-          data-testid="canvas-minimap"
-          role="presentation"
-          onPointerDown={handleMinimapPointerDown}
-          onPointerMove={handleMinimapPointerMove}
-          onPointerUp={handleMinimapPointerUp}
-          onPointerCancel={handleMinimapPointerUp}
-          className="relative h-[74px] w-full cursor-pointer touch-none overflow-hidden rounded-md border border-border/70 bg-muted/60 dark:bg-black/35"
-        >
-          {layout.nodes.map((node) => {
-            const change = isDiffEnabled
-              ? cardChangesByKey.get(cardKey(node.flowId, node.card.id))
-              : undefined
-            return (
-              <span
-                key={`mm-${node.card.id}`}
-                className={cn(
-                  'absolute rounded-[2px]',
-                  change?.type === 'added'
-                    ? 'bg-emerald-500'
-                    : change?.type === 'changed'
-                      ? 'bg-amber-500'
-                      : change?.type === 'removed'
-                        ? 'bg-rose-500'
-                        : 'bg-foreground/30',
-                )}
-                style={{
-                  left: minimapTransform.offsetX + (node.x - minimapTransform.bounds.x) * minimapTransform.scale,
-                  top: minimapTransform.offsetY + (node.y - minimapTransform.bounds.y) * minimapTransform.scale,
-                  width: Math.max(3, node.width * minimapTransform.scale),
-                  height: Math.max(2, node.height * minimapTransform.scale),
-                }}
-              />
-            )
-          })}
-          <span
-            data-testid="minimap-viewport"
-            aria-hidden
-            className="pointer-events-none absolute rounded-[3px] border-[1.5px] border-indigo-600 bg-indigo-500/15 shadow-[0_0_0_1px_rgba(255,255,255,0.55)] dark:border-indigo-300 dark:bg-indigo-400/20 dark:shadow-[0_0_0_1px_rgba(0,0,0,0.5)]"
-            style={{
-              left: viewportRect.x,
-              top: viewportRect.y,
-              width: viewportRect.width,
-              height: viewportRect.height,
-            }}
-          />
-        </div>
-      </div>
-
-      <div
-        data-canvas-ui="true"
-        className="glass absolute right-4 bottom-4 z-20 inline-flex items-center gap-0.5 rounded-xl p-1"
-      >
-        <button
-          type="button"
-          aria-label="Zoom out"
-          onClick={() => zoomByButton(-0.12)}
-          className="inline-flex size-7 items-center justify-center rounded-lg text-secondary-foreground transition-colors hover:bg-muted active:scale-[0.96]"
-        >
-          <Minus className="size-3.5" />
-        </button>
-        <span className="min-w-[46px] text-center font-mono text-[11.5px] font-semibold tabular-nums text-foreground">
-          {Math.round(zoom * 100)}%
-        </span>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          onClick={() => zoomByButton(0.12)}
-          className="inline-flex size-7 items-center justify-center rounded-lg text-secondary-foreground transition-colors hover:bg-muted active:scale-[0.96]"
-        >
-          <Plus className="size-3.5" />
-        </button>
-        <span className="mx-0.5 h-4 w-px bg-border" />
-        <button
-          type="button"
-          aria-label="Fit canvas"
-          onClick={handleFit}
-          className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11.5px] font-semibold text-secondary-foreground transition-colors hover:bg-muted active:scale-[0.96]"
-        >
-          <Maximize2 className="size-3" />
-          Fit
-        </button>
-      </div>
-
-      {hoveredNode && (
-        <CardConditionsPopover
-          id={popoverId}
+      <CanvasDots camera={camera} />
+      <CanvasWorld camera={camera} layout={layout}>
+        <CanvasBoard
           meta={meta}
-          card={hoveredNode.card}
-          stage={stageSize}
-          anchor={{
-            x: camera.x + hoveredNode.x * zoom,
-            y: camera.y + hoveredNode.y * zoom,
-            width: hoveredNode.width * zoom,
-            height: hoveredNode.height * zoom,
-          }}
+          layout={layout}
+          cardChangesByKey={visibleChanges}
+          currentKey={currentCard?.key ?? null}
+          isSpotlit={isFocusMode}
+          describedKey={hoveredNode ? hoveredKey : null}
+          popoverId={popoverId}
+          resolveImageUrl={resolveImageUrl}
+          onHoverCard={setHoveredKey}
+          onLeaveCard={handleLeaveCard}
+          onSelectCard={openCard}
+        />
+      </CanvasWorld>
+
+      <div
+        data-canvas-ui="true"
+        className="pointer-events-none absolute inset-x-4 top-3.5 z-20 flex justify-center @min-[900px]:inset-x-[330px]"
+      >
+        <CanvasLocation
+          meta={meta}
+          flows={flowSummaries}
+          totalCards={allFlows.reduce((sum, flow) => sum + flow.cards.length, 0)}
+          currentFlowId={currentFlowId}
+          currentCard={currentCard?.node.card}
+          resolveImageUrl={resolveImageUrl}
+          onSelectFlow={selectFlow}
+        />
+      </div>
+      {isDiffEnabled && <DiffLegend summary={diffSummary} />}
+
+      {stageSize.width >= MINIMAP_MIN_STAGE_WIDTH && (
+        <CanvasMinimap
+          layout={layout}
+          cardChangesByKey={visibleChanges}
+          camera={camera}
+          stageSize={stageSize}
+          onDragChange={setIsMinimapDragging}
         />
       )}
+
+      <CanvasNavigator
+        meta={meta}
+        cards={cards}
+        currentIndex={currentIndex}
+        isFocusMode={isFocusMode}
+        camera={camera}
+        resolveImageUrl={resolveImageUrl}
+        onPick={pickCard}
+        onFit={fitAll}
+        onToggleFocus={toggleFocus}
+        onZoomIn={() => zoomBy(BUTTON_ZOOM_STEP)}
+        onZoomOut={() => zoomBy(-BUTTON_ZOOM_STEP)}
+        onZoomTo={zoomTo}
+      />
+
+      {hoveredNode && (
+        <HoveredCardPopover id={popoverId} meta={meta} node={hoveredNode} camera={camera} stageSize={stageSize} />
+      )}
     </main>
+  )
+}
+
+function CanvasDots({ camera }: { camera: CameraController }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const paint = () => {
+      const { x, y, zoom } = camera.get()
+      const style = ref.current?.style
+      style?.setProperty('--fm-dot-x', `${x}px`)
+      style?.setProperty('--fm-dot-y', `${y}px`)
+      style?.setProperty('--fm-dot-size', `${dotGapOnScreen(zoom)}px`)
+    }
+    paint()
+    return camera.subscribe(paint)
+  }, [camera])
+  return <div ref={ref} aria-hidden className="fm-dot-canvas pointer-events-none absolute inset-0" />
+}
+
+function CanvasWorld({
+  camera,
+  layout,
+  children,
+}: {
+  camera: CameraController
+  layout: CanvasLayout
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const paint = () => {
+      const world = ref.current
+      if (!world) return
+      const { x, y, zoom } = camera.get()
+      world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
+    }
+    paint()
+    return camera.subscribe(paint)
+  }, [camera])
+  const size: CSSProperties = { width: layout.width, height: layout.height }
+  return (
+    <div ref={ref} className="relative origin-top-left" style={size}>
+      {children}
+    </div>
+  )
+}
+
+const LEGEND_ITEMS = [
+  { type: 'added', label: 'Added', dot: 'bg-emerald-500' },
+  { type: 'changed', label: 'Changed', dot: 'bg-amber-500' },
+  { type: 'removed', label: 'Removed', dot: 'bg-rose-500' },
+] as const
+
+function DiffLegend({ summary }: { summary: DiffSummary }) {
+  return (
+    <div
+      data-canvas-ui="true"
+      className="pointer-events-none absolute inset-x-4 top-[58px] z-10 flex justify-center @min-[900px]:top-3.5 @min-[900px]:right-auto"
+    >
+      <div className="glass inline-flex h-9 items-center gap-3 rounded-xl px-3 text-xs font-medium whitespace-nowrap text-secondary-foreground tabular-nums">
+        {LEGEND_ITEMS.map(({ type, label, dot }) => (
+          <span key={type} className="inline-flex items-center gap-1.5">
+            <span className={cn('size-2 rounded-full', dot)} />
+            {label} ({summary.cards[type]})
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function HoveredCardPopover({
+  id,
+  meta,
+  node,
+  camera,
+  stageSize,
+}: {
+  id: string
+  meta: Meta
+  node: PositionedCard
+  camera: CameraController
+  stageSize: Size
+}) {
+  const { x, y, zoom } = useCameraValue(camera, (current) => current)
+  if (camera.isFlying()) return null
+  return (
+    <CardConditionsPopover
+      id={id}
+      meta={meta}
+      card={node.card}
+      stage={stageSize}
+      anchor={{ x: x + node.x * zoom, y: y + node.y * zoom, width: node.width * zoom, height: node.height * zoom }}
+    />
   )
 }
