@@ -64,6 +64,9 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
                     onPointerDown={() => {
                       wasDragged.current = false
                     }}
+                    onKeyDown={() => {
+                      wasDragged.current = false
+                    }}
                     onClick={() => {
                       if (!wasDragged.current) onShowStep(step)
                     }}

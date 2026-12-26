@@ -3,6 +3,7 @@ import path from 'node:path'
 import { loadFeatureMap } from '@featuremap/schema'
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureMapViewer, type FeatureMapViewerProps } from '../src/components/FeatureMapViewer'
@@ -75,6 +76,30 @@ describe('storyline', () => {
     expect(link?.story?.at(0)).toBe(middle.from)
     expect(link?.story?.at(-1)).toBe(end)
     expect(link?.story?.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('disarms the path button when the storyline is cleared', () => {
+    show({ defaultStory: LOGIN_STORY })
+    fireEvent.click(screen.getByRole('button', { name: 'Add path to next card' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear storyline' }))
+
+    expect(screen.getByRole('button', { name: 'Add path to next card' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('stays open and keeps its announcement when the host feeds the link back in', () => {
+    function Host() {
+      const [state, setState] = useState<ViewerLinkState | null>(null)
+      return <FeatureMapViewer document={doc} {...(state && toViewerDefaults(state))} onLinkStateChange={setState} />
+    }
+    render(<Host />)
+    fireEvent.click(toggle())
+
+    fireEvent.click(cards()[0]!)
+    expect(tray()).toHaveTextContent('Added 1, 1 in storyline')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear storyline' }))
+    expect(tray()).toHaveTextContent('Pick cards in order')
   })
 
   it('reorders with the arrow keys and removes with ×', () => {

@@ -1,6 +1,6 @@
 import type { Meta } from '@featuremap/schema/browser'
 import { Copy, Download, FileText, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { copyPngOrSave, copyTextOrSave, isImageOpenToEveryone, savePng, type Delivery } from '../lib/deliver'
 import { useStoryCanvas, type StoryCanvasInput } from '../lib/hooks/use-story-canvas'
 import { canvasToPng } from '../lib/story-image'
@@ -11,7 +11,7 @@ import { formatStoryMarkdown } from '../model/story-markdown'
 import {
   buildStoryPanels,
   listStoryColumns,
-  storyFlows,
+  storyEdges,
   storyVersionLabel,
   type StoryPanel,
   type StoryStep,
@@ -59,13 +59,22 @@ const MARKDOWN_NOTICE: Record<Exclude<MarkdownAccess, 'open'>, string> = {
   private: 'Images need sign-in. Use the PNG.',
 }
 
-function toAbsoluteUrl(url: string): string {
-  const base = typeof document === 'undefined' ? undefined : document.baseURI
+const subscribeToNothing = () => () => {}
+
+function usePageUrl(): string | undefined {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => document.baseURI,
+    () => undefined,
+  )
+}
+
+function toAbsoluteUrl(url: string, base: string | undefined): string {
   return URL.canParse(url, base) ? new URL(url, base).href : url
 }
 
 function useMarkdownAccess(imageUrls: readonly string[]): MarkdownAccess {
-  const isLocal = imageUrls.length > 0 ? !imageUrls.every(isPublicUrl) : !isPublicUrl(toAbsoluteUrl(''))
+  const isLocal = !imageUrls.every(isPublicUrl)
   const [closedUrls, setClosedUrls] = useState<ReadonlySet<string>>(() => new Set())
   const urlList = imageUrls.join('\n')
 
@@ -127,7 +136,7 @@ function StoryPreviewContent({
     () =>
       buildStoryPanels(
         steps,
-        storyFlows(viewModel).flatMap(({ edges }) => edges),
+        storyEdges(viewModel),
         { column, isShowingChanges, isShowingBefore, targetVersion, baseVersion },
       ),
     [steps, viewModel, column, isShowingChanges, isShowingBefore, targetVersion, baseVersion],
@@ -145,7 +154,8 @@ function StoryPreviewContent({
   )
   const { canvasRef, state } = useStoryCanvas(canvasInput)
 
-  const imageUrl = (path: string) => toAbsoluteUrl(resolveImageUrl ? resolveImageUrl(path) : path)
+  const pageUrl = usePageUrl()
+  const imageUrl = (path: string) => toAbsoluteUrl(resolveImageUrl ? resolveImageUrl(path) : path, pageUrl)
   const imageUrls = panels.flatMap(({ frames }) => frames.flatMap(({ image }) => (image ? [imageUrl(image)] : [])))
   const markdownAccess = useMarkdownAccess(imageUrls)
 
@@ -161,7 +171,7 @@ function StoryPreviewContent({
       versionLabel,
       panels,
       imageUrl,
-      storyUrl: storyUrl && isPublicUrl(storyUrl) ? storyUrl : null,
+      storyUrl: storyUrl && isPublicUrl(storyUrl) ? new URL(storyUrl).href : null,
     })
     void report(copyTextOrSave(markdown, `${fileName}.md`))
   }

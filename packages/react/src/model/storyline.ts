@@ -44,8 +44,17 @@ export function extendStory(story: readonly string[], cardId: string, edges: rea
   return [...story, ...additions.filter((id) => !story.includes(id))]
 }
 
-export function storyFlows(viewModel: VersionViewModel): Flow[] {
+function storyFlows(viewModel: VersionViewModel): Flow[] {
   return [...viewModel.targetFlows, ...viewModel.baseFlows]
+}
+
+export function storyEdges({ targetFlows, baseFlows }: VersionViewModel): Edge[] {
+  const targetIds = new Set(targetFlows.flatMap(({ cards }) => cards.map(({ id }) => id)))
+  const targetEdges = targetFlows.flatMap(({ edges }) => edges)
+  const edgesOfRemovedCards = baseFlows
+    .flatMap(({ edges }) => edges)
+    .filter(({ from, to }) => !targetIds.has(from) || !targetIds.has(to))
+  return [...targetEdges, ...edgesOfRemovedCards]
 }
 
 export function resolveStory(story: readonly string[], viewModel: VersionViewModel): StoryStep[] {

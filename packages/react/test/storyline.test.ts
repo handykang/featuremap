@@ -7,11 +7,13 @@ import {
   extendStory,
   findPath,
   listStoryColumns,
+  storyEdges,
   storyVersionLabel,
   togglePick,
   type StoryPanel,
   type StoryStep,
 } from '../src/model/storyline'
+import type { VersionViewModel } from '../src/model/versions'
 
 const EDGES: Edge[] = [
   { from: 'a', to: 'b', label: 'open' },
@@ -57,6 +59,18 @@ describe('picking cards', () => {
     ['starts with the card when nothing is picked', [], 'c', ['c']],
   ])('%s', (_, story, target, expected) => {
     expect(extendStory(story, target, EDGES)).toEqual(expected)
+  })
+})
+
+describe('storyEdges', () => {
+  it('forgets a removed arrow but keeps the ones of removed cards', () => {
+    const flowOf = (ids: string[], edges: Edge[]) => ({ id: 'f', title: 'F', cards: ids.map((id) => cardOf(id)), edges })
+    const edges = storyEdges({
+      targetFlows: [flowOf(['a', 'c'], [])],
+      baseFlows: [flowOf(['a', 'gone', 'c'], [{ from: 'a', to: 'c' }, { from: 'a', to: 'gone' }])],
+    } as unknown as VersionViewModel)
+
+    expect(edges).toEqual([{ from: 'a', to: 'gone' }])
   })
 })
 
@@ -145,6 +159,8 @@ describe('storyline markdown', () => {
 describe('isPublicUrl', () => {
   it.each([
     ['https://handy.github.io/featuremap/a.webp', true],
+    ['https://localhost.run/a.png', true],
+    ['https://10.example.com/a.png', true],
     ['http://93.184.216.34/a.png', true],
     ['http://localhost:4173/a.png', false],
     ['http://127.0.0.1/a.png', false],

@@ -65,6 +65,6 @@ export function formatStoryMarkdown(input: StoryMarkdownInput): string {
     rows.push(rowOf(group.map((panel) => imageCell(panel, input))))
   }
 
-  const heading = `**${escapeMarkdown(name)}** ${versionLabel}`
+  const heading = `**${escapeMarkdown(name)}** ${escapeMarkdown(versionLabel)}`
   return `${storyUrl ? `${heading} · [Open storyline](${storyUrl.replaceAll('(', '%28').replaceAll(')', '%29')})` : heading}\n\n${rows.join('\n')}\n`
 }

@@ -30,8 +30,7 @@ async function loadPanelImages(
   const images = new Map<string, HTMLImageElement>()
   await Promise.all(
     paths.map(async (path) => {
-      if (!resolveImageUrl) return
-      const url = resolveImageUrl(path)
+      const url = resolveImageUrl ? resolveImageUrl(path) : path
       const loading = cache.get(url) ?? loadReadableImage(url)
       cache.set(url, loading)
       const image = await loading

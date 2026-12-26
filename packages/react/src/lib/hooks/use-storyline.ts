@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   extendStory,
   resolveStory,
-  storyFlows,
+  storyEdges,
   togglePick,
   type StoryStep,
 } from '../../model/storyline'
@@ -40,7 +40,7 @@ export function useStoryline(viewModel: VersionViewModel, defaults: StorylineDef
   const [announcement, setAnnouncement] = useState('')
 
   const steps = useMemo(() => resolveStory(story, viewModel), [story, viewModel])
-  const edges = useMemo(() => storyFlows(viewModel).flatMap((flow) => flow.edges), [viewModel])
+  const edges = useMemo(() => storyEdges(viewModel), [viewModel])
   const numberByKey = useMemo(() => new Map(steps.map(({ key }, index) => [key, index + 1])), [steps])
 
   const pick = useCallback(
@@ -55,7 +55,18 @@ export function useStoryline(viewModel: VersionViewModel, defaults: StorylineDef
     [steps, edges, nextPick],
   )
 
+  const storyRef = useRef(story)
+  useLayoutEffect(() => {
+    storyRef.current = story
+  })
+
+  const setOrder = useCallback((cardIds: readonly string[]) => {
+    setStory(cardIds)
+    setNextPick('one')
+  }, [])
+
   const restore = useCallback((cardIds: readonly string[], isOpen: boolean) => {
+    if (cardIds.join('\u0000') === storyRef.current.join('\u0000')) return
     setStory(cardIds)
     setPicking(cardIds.length > 0)
     setPreviewOpen(isOpen)
@@ -71,7 +82,7 @@ export function useStoryline(viewModel: VersionViewModel, defaults: StorylineDef
     announcement,
     numberByKey,
     pick,
-    setOrder: setStory,
+    setOrder,
     setNextPick,
     setPicking,
     setPreviewOpen,
