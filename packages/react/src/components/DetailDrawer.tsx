@@ -5,7 +5,7 @@ import type {
   Meta,
 } from '@featuremap/schema/browser'
 import { useMemo, useState } from 'react'
-import { ChevronDown, Code2, ShieldAlert, X } from 'lucide-react'
+import { ChevronDown, Code2, GalleryHorizontalEnd, ShieldAlert, X } from 'lucide-react'
 import {
   formatCardAgentContextJson,
   formatCardAgentContextMarkdown,
@@ -29,6 +29,7 @@ import {
 import { CopyButton } from '../ui/copy-button'
 import { Drawer } from '../ui/drawer'
 import { FileDiff } from '../ui/file-diff'
+import { Tooltip } from '../ui/tooltip'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import { WireframeMock } from './WireframeMock'
@@ -43,7 +44,9 @@ export interface DetailDrawerProps {
   targetVersion: string
   baseVersion: string | null
   isDiffEnabled: boolean
+  isInStory?: boolean
   resolveImageUrl?: (path: string) => string
+  onToggleStory?: () => void
   onOpenChange: (open: boolean) => void
 }
 
@@ -96,7 +99,9 @@ export function DetailDrawer({
   targetVersion,
   baseVersion,
   isDiffEnabled,
+  isInStory = false,
   resolveImageUrl,
+  onToggleStory,
   onOpenChange,
 }: DetailDrawerProps) {
   const [copyFormat, setCopyFormat] = useState<'markdown' | 'json'>('markdown')
@@ -221,6 +226,24 @@ export function DetailDrawer({
                   {effectiveCard.title}
                 </h2>
               </div>
+              {onToggleStory && (
+                <Tooltip content="Storyline" side="bottom">
+                  <button
+                    type="button"
+                    aria-label="In storyline"
+                    aria-pressed={isInStory}
+                    onClick={onToggleStory}
+                    className={cn(
+                      'ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96]',
+                      isInStory
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    <GalleryHorizontalEnd className="size-4" />
+                  </button>
+                </Tooltip>
+              )}
               <button
                 type="button"
                 aria-label="Close detail drawer"

@@ -1,0 +1,303 @@
+import type { Meta } from '@featuremap/schema/browser'
+import { Copy, Download, FileText, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { copyPngOrSave, copyTextOrSave, isImageOpenToEveryone, savePng, type Delivery } from '../lib/deliver'
+import { useStoryCanvas, type StoryCanvasInput } from '../lib/hooks/use-story-canvas'
+import { canvasToPng } from '../lib/story-image'
+import { useTheme } from '../lib/theme'
+import { cn } from '../lib/utils'
+import { isPublicUrl } from '../model/public-url'
+import { formatStoryMarkdown } from '../model/story-markdown'
+import {
+  buildStoryPanels,
+  listStoryColumns,
+  storyFlows,
+  storyVersionLabel,
+  type StoryPanel,
+  type StoryStep,
+} from '../model/storyline'
+import type { VersionViewModel } from '../model/versions'
+import { Drawer } from '../ui/drawer'
+import { Switch } from '../ui/switch'
+import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
+import { resolveFrame } from './ScreenSurfacePreview'
+
+const FALLBACK_ASPECT = { desktop: 1.6, tablet: 0.75, mobile: 0.46 } as const
+const MARKDOWN_SIZE = {
+  desktop: { panelsPerRow: 3, imageWidth: 260 },
+  tablet: { panelsPerRow: 3, imageWidth: 220 },
+  mobile: { panelsPerRow: 4, imageWidth: 180 },
+} as const
+
+export interface StoryPreviewProps {
+  open: boolean
+  meta: Meta
+  steps: StoryStep[]
+  viewModel: VersionViewModel
+  storyUrl: string | null
+  resolveImageUrl?: (path: string) => string
+  onOpenChange: (open: boolean) => void
+}
+
+export function StoryPreview({ open, onOpenChange, ...content }: StoryPreviewProps) {
+  return (
+    <Drawer
+      open={open}
+      onOpenChange={onOpenChange}
+      ariaLabel="Storyline preview"
+      className="w-full max-w-[1080px] bg-card pb-[env(safe-area-inset-bottom)] text-card-foreground max-sm:rounded-none"
+    >
+      <StoryPreviewContent {...content} onClose={() => onOpenChange(false)} />
+    </Drawer>
+  )
+}
+
+type MarkdownAccess = 'open' | 'local' | 'private'
+
+const MARKDOWN_NOTICE: Record<Exclude<MarkdownAccess, 'open'>, string> = {
+  local: 'Local images. Use the PNG.',
+  private: 'Images need sign-in. Use the PNG.',
+}
+
+function toAbsoluteUrl(url: string): string {
+  const base = typeof document === 'undefined' ? undefined : document.baseURI
+  return URL.canParse(url, base) ? new URL(url, base).href : url
+}
+
+function useMarkdownAccess(imageUrls: readonly string[]): MarkdownAccess {
+  const isLocal = imageUrls.length > 0 ? !imageUrls.every(isPublicUrl) : !isPublicUrl(toAbsoluteUrl(''))
+  const [closedUrls, setClosedUrls] = useState<ReadonlySet<string>>(() => new Set())
+  const urlList = imageUrls.join('\n')
+
+  useEffect(() => {
+    if (isLocal || urlList === '') return
+    let isStale = false
+    for (const url of new Set(urlList.split('\n'))) {
+      void isImageOpenToEveryone(url).then((isOpen) => {
+        if (!isOpen && !isStale) setClosedUrls((known) => new Set(known).add(url))
+      })
+    }
+    return () => {
+      isStale = true
+    }
+  }, [isLocal, urlList])
+
+  if (isLocal) return 'local'
+  return imageUrls.some((url) => closedUrls.has(url)) ? 'private' : 'open'
+}
+
+function describePanels(panels: readonly StoryPanel[]): string {
+  return panels
+    .map(({ number, title, next }) => `${number}. ${title}${next?.label ? ` (${next.label})` : ''}`)
+    .join(' → ')
+}
+
+const DELIVERY_TEXT: Record<Delivery, string> = {
+  copied: 'Copied',
+  saved: 'Saved to downloads',
+  failed: 'Could not export. Try another browser.',
+}
+
+function StoryPreviewContent({
+  meta,
+  steps,
+  viewModel,
+  storyUrl,
+  resolveImageUrl,
+  onClose,
+}: Omit<StoryPreviewProps, 'open' | 'onOpenChange'> & { onClose: () => void }) {
+  const { resolvedTheme } = useTheme()
+  const columns = useMemo(() => listStoryColumns(steps, meta), [steps, meta])
+  const [columnKey, setColumnKey] = useState<string | null>(null)
+  const [isShowingChanges, setIsShowingChanges] = useState(true)
+  const [isShowingBefore, setIsShowingBefore] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const column =
+    columns.find(({ key }) => key === columnKey) ??
+    columns.find(({ kind }) => kind === 'web') ??
+    columns[0] ??
+    meta.columns[0]
+  const frame = column ? resolveFrame(column, meta.frame) : 'desktop'
+  const { targetVersion, baseVersion, isDiffEnabled } = viewModel
+  const hasChanges = isDiffEnabled && steps.some(({ changeType }) => changeType)
+  const versionLabel = storyVersionLabel(targetVersion, hasChanges && isShowingChanges ? baseVersion : null)
+
+  const panels = useMemo(
+    () =>
+      buildStoryPanels(
+        steps,
+        storyFlows(viewModel).flatMap(({ edges }) => edges),
+        { column, isShowingChanges, isShowingBefore, targetVersion, baseVersion },
+      ),
+    [steps, viewModel, column, isShowingChanges, isShowingBefore, targetVersion, baseVersion],
+  )
+  const canvasInput = useMemo<StoryCanvasInput>(
+    () => ({
+      heading: meta.name,
+      versionLabel,
+      panels,
+      fallbackAspect: FALLBACK_ASPECT[frame],
+      mode: resolvedTheme,
+      resolveImageUrl,
+    }),
+    [meta.name, versionLabel, panels, frame, resolvedTheme, resolveImageUrl],
+  )
+  const { canvasRef, state } = useStoryCanvas(canvasInput)
+
+  const imageUrl = (path: string) => toAbsoluteUrl(resolveImageUrl ? resolveImageUrl(path) : path)
+  const imageUrls = panels.flatMap(({ frames }) => frames.flatMap(({ image }) => (image ? [imageUrl(image)] : [])))
+  const markdownAccess = useMarkdownAccess(imageUrls)
+
+  const fileName = `${meta.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-v${targetVersion}-storyline`
+  const readPng = () =>
+    canvasRef.current ? canvasToPng(canvasRef.current) : Promise.reject(new Error('Nothing is drawn yet'))
+  const report = async (delivery: Promise<Delivery>) => setMessage(DELIVERY_TEXT[await delivery])
+
+  const copyMarkdown = () => {
+    const markdown = formatStoryMarkdown({
+      ...MARKDOWN_SIZE[frame],
+      name: meta.name,
+      versionLabel,
+      panels,
+      imageUrl,
+      storyUrl: storyUrl && isPublicUrl(storyUrl) ? storyUrl : null,
+    })
+    void report(copyTextOrSave(markdown, `${fileName}.md`))
+  }
+
+  const isReady = state.status === 'ready'
+  const notice = [
+    state.status === 'failed' ? DELIVERY_TEXT.failed : '',
+    isReady && state.unreadableCount > 0
+      ? `${state.unreadableCount} ${state.unreadableCount === 1 ? 'image' : 'images'} left out: the site blocks copying.`
+      : '',
+    markdownAccess === 'open' ? '' : MARKDOWN_NOTICE[markdownAccess],
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  return (
+    <>
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
+        <h2 className="text-[16px] font-bold tracking-tight">Storyline</h2>
+        {columns.length > 1 && column && (
+          <Tabs value={column.key} onValueChange={setColumnKey} variant="segment">
+            <TabsList aria-label="Screen" className="h-8 rounded-lg bg-muted p-0.5">
+              {columns.map(({ key, label }) => (
+                <TabsTrigger key={key} value={key} className="h-7 rounded-md px-2.5 text-xs font-medium">
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        )}
+        {hasChanges && (
+          <>
+            <Option label="Changes" isOn={isShowingChanges} onChange={setIsShowingChanges} />
+            <Option label="Before / after" isOn={isShowingBefore} onChange={setIsShowingBefore} />
+          </>
+        )}
+        <button
+          type="button"
+          aria-label="Close preview"
+          onClick={onClose}
+          className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-4" />
+        </button>
+      </header>
+
+      <div
+        tabIndex={0}
+        role="group"
+        aria-label="Preview"
+        data-drawer-no-drag
+        className="min-h-0 flex-1 overflow-auto bg-muted/50 p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-sm:p-3"
+      >
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label={describePanels(panels)}
+          data-story-state={state.status}
+          style={isReady ? { width: state.width } : undefined}
+          className={cn(
+            'mx-auto block h-auto max-w-full rounded-xl border border-border bg-card shadow-sm max-sm:max-w-[680px] transition-opacity duration-150 motion-reduce:transition-none',
+            !isReady && 'opacity-0',
+          )}
+        />
+      </div>
+
+      <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-5 py-3">
+        <ExportButton
+          icon={Copy}
+          label="Copy PNG"
+          isPrimary
+          isDisabled={!isReady}
+          onClick={() => void report(copyPngOrSave(readPng(), `${fileName}.png`))}
+        />
+        <ExportButton
+          icon={Download}
+          label="Save PNG"
+          isDisabled={!isReady}
+          onClick={() => void report(savePng(readPng(), `${fileName}.png`))}
+        />
+        <ExportButton
+          icon={FileText}
+          label="Copy Markdown"
+          isDisabled={markdownAccess !== 'open'}
+          onClick={copyMarkdown}
+        />
+        <p className="text-[12px] text-muted-foreground">{notice}</p>
+        <p role="status" aria-live="polite" className="ml-auto text-[12px] font-medium text-foreground">
+          {message}
+        </p>
+      </footer>
+    </>
+  )
+}
+
+function Option({ label, isOn, onChange }: { label: string; isOn: boolean; onChange: (isOn: boolean) => void }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-xs font-medium">
+      <Switch
+        checked={isOn}
+        onCheckedChange={onChange}
+        ariaLabel={label}
+        className="[&_button]:h-4 [&_button]:w-7 [&_button]:px-0.5 [&_button>div]:size-3"
+      />
+      <span aria-hidden>{label}</span>
+    </span>
+  )
+}
+
+function ExportButton({
+  icon: Icon,
+  label,
+  isPrimary = false,
+  isDisabled,
+  onClick,
+}: {
+  icon: LucideIcon
+  label: string
+  isPrimary?: boolean
+  isDisabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      disabled={isDisabled}
+      onClick={onClick}
+      className={cn(
+        'inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-semibold outline-none transition-[background-color,opacity,scale] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.97] disabled:opacity-40',
+        isPrimary
+          ? 'bg-primary text-primary-foreground'
+          : 'border border-border bg-card text-secondary-foreground hover:bg-muted',
+      )}
+    >
+      <Icon className="size-3.5" />
+      {label}
+    </button>
+  )
+}

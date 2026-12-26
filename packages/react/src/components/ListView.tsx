@@ -3,12 +3,17 @@ import { AlertCircle, Clock } from 'lucide-react'
 import { MISSING_FIELD_LABEL } from '../model/agent-context'
 import { cardMatchesAudience } from '../model/filter'
 import { evaluateFreshness, latestCheckedDate } from '../model/freshness'
+import { useReducedMotion } from 'motion/react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import type { StoryPicking } from '../lib/hooks/use-storyline'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { Tooltip } from '../ui/tooltip'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
+import type { CardRequest } from './CanvasView'
 import { ScreenSurfaceGrid } from './ScreenSurfacePreview'
+import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
 
 export interface ListViewProps {
   meta: Meta
@@ -22,6 +27,8 @@ export interface ListViewProps {
   removedCardsByFlow: ReadonlyMap<string, Card[]>
   resolveImageUrl?: (path: string) => string
   now: Date
+  picking?: StoryPicking | null
+  cardRequest?: CardRequest | null
   onSelectCard: (flowId: string, cardId: string) => void
 }
 
@@ -41,8 +48,24 @@ export function ListView({
   removedCardsByFlow,
   resolveImageUrl,
   now,
+  picking = null,
+  cardRequest = null,
   onSelectCard,
 }: ListViewProps) {
+  const listRef = useRef<HTMLElement>(null)
+  const shouldReduceMotion = useReducedMotion() ?? false
+  const activate = (flowId: string, cardId: string, isPath: boolean) => {
+    if (picking) picking.pick(cardId, isPath ? 'path' : undefined)
+    else onSelectCard(flowId, cardId)
+  }
+
+  useEffect(() => {
+    if (!cardRequest) return
+    listRef.current
+      ?.querySelector(`[data-card-id="${CSS.escape(cardRequest.cardId)}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: shouldReduceMotion ? 'auto' : 'smooth' })
+  }, [cardRequest, shouldReduceMotion])
+
   const surfaceSummary = meta.columns.map((column) => column.label).join(' · ')
 
   if (flows.length === 0) {
@@ -58,7 +81,10 @@ export function ListView({
   }
 
   return (
-    <main className="flex-1 overflow-y-auto px-6 pt-5 pb-20">
+    <main
+      ref={listRef}
+      className={cn('flex-1 overflow-y-auto px-6 pt-5 pb-20', picking && 'pb-44')}
+    >
       <div className="mx-auto flex max-w-[1040px] flex-col gap-7">
         {flows.map((flow) => {
           const removedCards = isDiffEnabled
@@ -124,171 +150,191 @@ export function ListView({
                     const isWhoChanged = Boolean(change?.conditions?.who)
 
                     return (
-                      <BeuiCard
+                      <PickableCard
                         key={card.id}
-                        size="compact"
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => onSelectCard(flow.id, card.id)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault()
-                            onSelectCard(flow.id, card.id)
-                          }
-                        }}
-                        className={cn(
-                          'flex w-fit max-w-full min-w-[min(100%,360px)] cursor-pointer flex-col gap-3 rounded-xl border border-border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          change?.type === 'removed' && 'opacity-90',
-                          isSelected &&
-                            'border-primary ring-2 ring-primary/20 dark:border-indigo-400 dark:ring-indigo-400/25',
-                        )}
+                        card={card}
+                        number={picking?.numberByKey.get(cardKey(flow.id, card.id))}
+                        isPicking={picking !== null}
+                        className="w-fit max-w-full min-w-[min(100%,360px)]"
+                        onShowDetails={() => onSelectCard(flow.id, card.id)}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            {card.code && (
-                              <span className="inline-flex shrink-0 items-center rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
-                                {card.code}
-                              </span>
-                            )}
-                            <span className="text-[14px] font-semibold tracking-tight text-foreground">
-                              {card.title}
-                            </span>
-                            {card.subtitle && (
-                              <span className="text-[12px] text-muted-foreground">
-                                {card.subtitle}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {(card.conditions?.who ?? []).map((audienceKey) => (
-                              <AudienceBadge
-                                key={audienceKey}
-                                meta={meta}
-                                audienceKey={audienceKey}
-                              />
-                            ))}
-                            <LifecycleBadge lifecycle={card.lifecycle} />
-                            {checkedAt && freshness && (
-                              <Tooltip
-                                content={
-                                  freshness.isStale
-                                    ? `Last checked ${freshness.daysOld}d ago (threshold ${meta.staleAfterDays}d)`
-                                    : `Checked ${freshness.daysOld}d ago`
-                                }
-                                side="top"
-                              >
-                                <span
-                                  className={cn(
-                                    'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums',
-                                    freshness.isStale
-                                      ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300'
-                                      : 'border-border bg-muted/60 text-muted-foreground',
-                                  )}
-                                >
-                                  <Clock className="size-3" />
-                                  {checkedAt}
+                        <BeuiCard
+                          size="compact"
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={picking ? picking.numberByKey.has(cardKey(flow.id, card.id)) : undefined}
+                          onClick={(event) => activate(flow.id, card.id, event.shiftKey)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              activate(flow.id, card.id, event.shiftKey)
+                            }
+                          }}
+                          className={cn(
+                            'flex w-full cursor-pointer flex-col gap-3 rounded-xl border border-border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            change?.type === 'removed' && 'opacity-90',
+                            isSelected &&
+                              'border-primary ring-2 ring-primary/20 dark:border-indigo-400 dark:ring-indigo-400/25',
+                          )}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              {card.code && (
+                                <span className="inline-flex shrink-0 items-center rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                                  {card.code}
                                 </span>
-                              </Tooltip>
-                            )}
-                            {change && (
-                              <DiffStatusBadge
-                                type={change.type}
-                                suffix={
-                                  change.type === 'added' ? `in v${targetVersion}` : undefined
-                                }
-                              />
-                            )}
-                          </div>
-                        </div>
+                              )}
+                              <span className="text-[14px] font-semibold tracking-tight text-foreground">
+                                {card.title}
+                              </span>
+                              {card.subtitle && (
+                                <span className="text-[12px] text-muted-foreground">
+                                  {card.subtitle}
+                                </span>
+                              )}
+                            </div>
 
-                        <ScreenSurfaceGrid
-                          card={card}
-                          columns={meta.columns}
-                          metaFrame={meta.frame}
-                          resolveImageUrl={resolveImageUrl}
-                        />
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {(card.conditions?.who ?? []).map((audienceKey) => (
+                                <AudienceBadge
+                                  key={audienceKey}
+                                  meta={meta}
+                                  audienceKey={audienceKey}
+                                />
+                              ))}
+                              <LifecycleBadge lifecycle={card.lifecycle} />
+                              {checkedAt && freshness && (
+                                <Tooltip
+                                  content={
+                                    freshness.isStale
+                                      ? `Last checked ${freshness.daysOld}d ago (threshold ${meta.staleAfterDays}d)`
+                                      : `Checked ${freshness.daysOld}d ago`
+                                  }
+                                  side="top"
+                                >
+                                  <span
+                                    className={cn(
+                                      'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums',
+                                      freshness.isStale
+                                        ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300'
+                                        : 'border-border bg-muted/60 text-muted-foreground',
+                                    )}
+                                  >
+                                    <Clock className="size-3" />
+                                    {checkedAt}
+                                  </span>
+                                </Tooltip>
+                              )}
+                              {change && (
+                                <DiffStatusBadge
+                                  type={change.type}
+                                  suffix={
+                                    change.type === 'added' ? `in v${targetVersion}` : undefined
+                                  }
+                                />
+                              )}
+                            </div>
+                          </div>
 
-                        <div className="grid grid-cols-1 gap-2 border-t border-border/70 pt-2.5 sm:grid-cols-3">
-                          <div className="min-w-0">
-                            <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
-                              누가 · Who
+                          <div inert={picking !== null}>
+                            <ScreenSurfaceGrid
+                              card={card}
+                              columns={meta.columns}
+                              metaFrame={meta.frame}
+                              resolveImageUrl={resolveImageUrl}
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-2 border-t border-border/70 pt-2.5 sm:grid-cols-3">
+                            <div className="min-w-0">
+                              <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
+                                누가 · Who
+                              </div>
+                              <div
+                                className={cn(
+                                  'mt-0.5 truncate text-[11.5px] text-secondary-foreground',
+                                  isWhoChanged &&
+                                    'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+                                )}
+                              >
+                                {whoLabel}
+                              </div>
                             </div>
-                            <div
-                              className={cn(
-                                'mt-0.5 truncate text-[11.5px] text-secondary-foreground',
-                                isWhoChanged &&
-                                  'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-                              )}
-                            >
-                              {whoLabel}
+                            <div className="min-w-0">
+                              <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
+                                언제 · When
+                              </div>
+                              <div
+                                className={cn(
+                                  'mt-0.5 truncate text-[11.5px] text-secondary-foreground',
+                                  isWhenChanged &&
+                                    'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+                                )}
+                              >
+                                {summaryText(card.conditions?.when)}
+                              </div>
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
+                                어디서 · Where
+                              </div>
+                              <div
+                                className={cn(
+                                  'mt-0.5 truncate text-[11.5px] text-secondary-foreground',
+                                  isWhereChanged &&
+                                    'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+                                )}
+                              >
+                                {summaryText(card.conditions?.where)}
+                              </div>
                             </div>
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
-                              언제 · When
-                            </div>
-                            <div
-                              className={cn(
-                                'mt-0.5 truncate text-[11.5px] text-secondary-foreground',
-                                isWhenChanged &&
-                                  'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-                              )}
-                            >
-                              {summaryText(card.conditions?.when)}
-                            </div>
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
-                              어디서 · Where
-                            </div>
-                            <div
-                              className={cn(
-                                'mt-0.5 truncate text-[11.5px] text-secondary-foreground',
-                                isWhereChanged &&
-                                  'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-                              )}
-                            >
-                              {summaryText(card.conditions?.where)}
-                            </div>
-                          </div>
-                        </div>
-                      </BeuiCard>
+                        </BeuiCard>
+                      </PickableCard>
                     )
                   })}
 
                   {removedCards.map((card) => (
-                    <BeuiCard
+                    <PickableCard
                       key={`removed-${card.id}`}
-                      size="compact"
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => onSelectCard(flow.id, card.id)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault()
-                          onSelectCard(flow.id, card.id)
-                        }
-                      }}
-                      className="flex cursor-pointer flex-col gap-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/40 p-4 text-left opacity-90 transition-opacity hover:opacity-100 dark:border-rose-400/40 dark:bg-rose-950/20"
+                      card={card}
+                      number={picking?.numberByKey.get(cardKey(flow.id, card.id))}
+                      isPicking={picking !== null}
+                      className="max-w-full"
+                      onShowDetails={() => onSelectCard(flow.id, card.id)}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          {card.code && (
-                            <span className="rounded border border-rose-200 bg-rose-100/70 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-800 line-through dark:border-rose-400/30 dark:bg-rose-500/20 dark:text-rose-200">
-                              {card.code}
+                      <BeuiCard
+                        size="compact"
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={picking ? picking.numberByKey.has(cardKey(flow.id, card.id)) : undefined}
+                        onClick={(event) => activate(flow.id, card.id, event.shiftKey)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            activate(flow.id, card.id, event.shiftKey)
+                          }
+                        }}
+                        className="flex cursor-pointer flex-col gap-2 rounded-xl border border-dashed border-rose-300 bg-rose-50/40 p-4 text-left opacity-90 transition-opacity hover:opacity-100 dark:border-rose-400/40 dark:bg-rose-950/20"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            {card.code && (
+                              <span className="rounded border border-rose-200 bg-rose-100/70 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-800 line-through dark:border-rose-400/30 dark:bg-rose-500/20 dark:text-rose-200">
+                                {card.code}
+                              </span>
+                            )}
+                            <span className="text-[14px] font-semibold text-foreground line-through">
+                              {card.title}
                             </span>
-                          )}
-                          <span className="text-[14px] font-semibold text-foreground line-through">
-                            {card.title}
-                          </span>
+                          </div>
+                          <DiffStatusBadge type="removed" suffix={`in v${targetVersion}`} />
                         </div>
-                        <DiffStatusBadge type="removed" suffix={`in v${targetVersion}`} />
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Present in v{baseVersion} ({summaryText(card.conditions?.what)})
-                      </p>
-                    </BeuiCard>
+                        <p className="text-xs text-muted-foreground">
+                          Present in v{baseVersion} ({summaryText(card.conditions?.what)})
+                        </p>
+                      </BeuiCard>
+                    </PickableCard>
                   ))}
                 </div>
               )}
@@ -297,5 +343,33 @@ export function ListView({
         })}
       </div>
     </main>
+  )
+}
+
+function PickableCard({
+  card,
+  number,
+  isPicking,
+  className,
+  children,
+  onShowDetails,
+}: {
+  card: Card
+  number: number | undefined
+  isPicking: boolean
+  className: string
+  children: ReactNode
+  onShowDetails: () => void
+}) {
+  return (
+    <div data-card-id={card.id} className={cn('relative', className)}>
+      {children}
+      {isPicking && (
+        <>
+          <StoryPickMark number={number} className="absolute -top-2.5 -left-2.5" />
+          <StoryDetailsButton title={card.title} className="absolute -top-2.5 -right-2.5" onClick={onShowDetails} />
+        </>
+      )}
+    </div>
   )
 }

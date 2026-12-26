@@ -32,6 +32,11 @@ export function resolveCanvasShortcut(event: ShortcutKeyEvent): CanvasShortcut |
   return SHORTCUT_BY_KEY[event.key] ?? null
 }
 
+export function isStorylineShortcut(event: ShortcutKeyEvent): boolean {
+  if (event.defaultPrevented || event.isComposing) return false
+  return event.code === 'KeyS' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey
+}
+
 const KEYBOARD_OWNER_SELECTOR = [
   'input',
   'textarea',

@@ -1,0 +1,54 @@
+import { Info } from 'lucide-react'
+import { cn } from '../lib/utils'
+
+export function StoryPickMark({ number, className }: { number: number | undefined; className?: string }) {
+  return (
+    <span
+      data-story-number={number}
+      className={cn(
+        'pointer-events-none grid size-6 shrink-0 place-items-center rounded-full border-2 text-[11px] font-bold tabular-nums shadow-sm',
+        number === undefined ? 'border-border-strong bg-card' : 'border-card bg-primary text-primary-foreground',
+        className,
+      )}
+    >
+      {number !== undefined && (
+        <>
+          <span className="sr-only">Step </span>
+          {number}
+        </>
+      )}
+    </span>
+  )
+}
+
+export function StoryDetailsButton({
+  title,
+  className,
+  style,
+  onClick,
+}: {
+  title: string
+  className?: string
+  style?: React.CSSProperties
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      data-canvas-ui="true"
+      aria-label={`Details of ${title}`}
+      style={style}
+      onClick={(event) => {
+        event.stopPropagation()
+        onClick()
+      }}
+      onKeyDown={(event) => event.stopPropagation()}
+      className={cn(
+        'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full border border-border bg-card text-secondary-foreground shadow-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+        className,
+      )}
+    >
+      <Info className="size-4" />
+    </button>
+  )
+}

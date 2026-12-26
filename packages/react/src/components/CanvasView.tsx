@@ -26,6 +26,7 @@ import {
 import { ALL_FLOWS } from '../model/deep-link'
 import { computeContentBounds, computeVisibleWorldRect, type Rect, type Size } from '../model/minimap'
 import { cardKey } from '../model/versions'
+import type { StoryPicking } from '../lib/hooks/use-storyline'
 import { useCameraValue, useCanvasCamera, type CameraController } from '../lib/hooks/use-canvas-camera'
 import { cn } from '../lib/utils'
 import { CanvasBoard } from './CanvasBoard'
@@ -34,12 +35,18 @@ import { CanvasMinimap } from './CanvasMinimap'
 import { CanvasNavigator } from './CanvasNavigator'
 import { CardConditionsPopover } from './CardConditionsPopover'
 
+export interface CardRequest {
+  cardId: string
+}
+
 export interface CanvasViewProps {
   meta: Meta
   flows: Flow[]
   allFlows: Flow[]
   selectedFlowId: string
   selectedCardId: string | null
+  picking?: StoryPicking | null
+  cardRequest?: CardRequest | null
   isDiffEnabled: boolean
   diffSummary: DiffSummary
   flowChangesById: ReadonlyMap<string, FlowChange>
@@ -60,6 +67,7 @@ interface ShownCanvas {
   layout: CanvasLayout
   selectedFlowId: string
   selectedCardId: string | null
+  cardRequest: CardRequest | null
 }
 
 const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
@@ -74,13 +82,21 @@ const CLICK_SLOP = 4
 const MINIMAP_MIN_STAGE_WIDTH = 760
 const MINIMAP_COLUMN_WIDTH = 208
 const STACKED_MAX_STAGE_WIDTH = 900
+const STORY_TRAY_HEIGHT = 84
+const STACKED_TOGGLE_HEIGHT = 48
 
-function stageInsets(stage: Size, hasLegend: boolean): Insets {
-  const isLegendStacked = hasLegend && stage.width < STACKED_MAX_STAGE_WIDTH
+function hasMinimap({ width }: Size, isPicking: boolean): boolean {
+  return width >= (isPicking ? STACKED_MAX_STAGE_WIDTH : MINIMAP_MIN_STAGE_WIDTH)
+}
+
+function stageInsets(stage: Size, hasLegend: boolean, isPicking: boolean): Insets {
+  const isStacked = stage.width < STACKED_MAX_STAGE_WIDTH
+  const isLegendStacked = hasLegend && isStacked
+  const trayRoom = isPicking ? STORY_TRAY_HEIGHT + (isStacked ? STACKED_TOGGLE_HEIGHT : 0) : 0
   return {
     top: isLegendStacked ? 100 : 64,
-    bottom: 76,
-    left: stage.width >= MINIMAP_MIN_STAGE_WIDTH ? MINIMAP_COLUMN_WIDTH : 16,
+    bottom: 76 + trayRoom,
+    left: hasMinimap(stage, isPicking) ? MINIMAP_COLUMN_WIDTH : 16,
     right: stage.width >= MINIMAP_MIN_STAGE_WIDTH ? 24 : 16,
   }
 }
@@ -88,6 +104,10 @@ function stageInsets(stage: Size, hasLegend: boolean): Insets {
 function cardInsets(insets: Insets): Insets {
   const side = Math.max(insets.left, insets.right)
   return { ...insets, left: side, right: side }
+}
+
+function isSameCamera(a: CanvasCamera, b: CanvasCamera): boolean {
+  return a.x === b.x && a.y === b.y && a.zoom === b.zoom
 }
 
 function useStageSize() {
@@ -126,6 +146,8 @@ export function CanvasView({
   allFlows,
   selectedFlowId,
   selectedCardId,
+  picking = null,
+  cardRequest = null,
   isDiffEnabled,
   diffSummary,
   flowChangesById,
@@ -148,6 +170,7 @@ export function CanvasView({
   const dragOrigin = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null)
   const shownCanvas = useRef<ShownCanvas | null>(null)
   const cardOpenedHere = useRef<string | null>(null)
+  const fittedCamera = useRef<CanvasCamera | null>(null)
 
   const visibleChanges = isDiffEnabled ? cardChangesByKey : NO_CHANGES
   const visibleEdgeChanges = isDiffEnabled ? edgeChangesByKey : NO_CHANGES
@@ -165,7 +188,7 @@ export function CanvasView({
   const currentCard = cards[currentIndex]
   const isFocusMode = focusSession !== null && currentCard !== undefined
   const currentFlowId = place?.flowId ?? (selectedFlowId === ALL_FLOWS ? null : selectedFlowId)
-  const insets = stageInsets(stageSize, isDiffEnabled)
+  const insets = stageInsets(stageSize, isDiffEnabled, picking !== null)
 
   const travelTo = (target: CanvasCamera) => {
     if (shouldReduceMotion || !isMeasured) camera.moveTo(target)
@@ -200,7 +223,15 @@ export function CanvasView({
     travelTo(frameCard(card.node))
   }
 
-  const fitAll = () => travelTo(frameAll())
+  const fitAll = () => {
+    const whole = frameAll()
+    fittedCamera.current = whole
+    travelTo(whole)
+  }
+
+  const refitUntouched = () => {
+    if (fittedCamera.current && isSameCamera(camera.destination(), fittedCamera.current)) fitAll()
+  }
 
   const leaveFocus = () => {
     if (!focusSession) return
@@ -264,7 +295,7 @@ export function CanvasView({
   const showChangedCanvas = () => {
     if (!isMeasured) return
     const previous = shownCanvas.current
-    shownCanvas.current = { layout, selectedFlowId, selectedCardId }
+    shownCanvas.current = { layout, selectedFlowId, selectedCardId, cardRequest }
     const wasOpenedHere = cardOpenedHere.current === selectedCardId
     cardOpenedHere.current = null
     const isNewSelection = selectedCardId !== null && selectedCardId !== previous?.selectedCardId
@@ -272,12 +303,18 @@ export function CanvasView({
     const selected = isNewSelection && !wasOpenedHere ? cards[selectedIndex] : undefined
 
     if (!previous) {
-      camera.moveTo(selected ? frameCard(selected.node) : openingCamera())
+      const opening = selected ? frameCard(selected.node) : openingCamera()
+      if (isSameCamera(opening, frameAll())) fittedCamera.current = opening
+      camera.moveTo(opening)
       if (selected) setPlace({ flowId: selected.node.flowId, cardKey: selected.key })
       return
     }
     if (selected) {
       pickCard(selectedIndex)
+      return
+    }
+    if (cardRequest && cardRequest !== previous.cardRequest) {
+      pickCard(cards.findIndex((card) => card.node.card.id === cardRequest.cardId))
       return
     }
     if (selectedFlowId !== previous.selectedFlowId) {
@@ -297,7 +334,11 @@ export function CanvasView({
 
   useLayoutEffect(() => {
     showLatestCanvas.current()
-  }, [showLatestCanvas, isMeasured, layout, selectedFlowId, selectedCardId])
+  }, [showLatestCanvas, isMeasured, layout, selectedFlowId, selectedCardId, cardRequest])
+
+  const isPicking = picking !== null
+  const refitLatest = useLatest(refitUntouched)
+  useLayoutEffect(() => refitLatest.current(), [refitLatest, isPicking])
 
   const runShortcut = (shortcut: CanvasShortcut): boolean => {
     switch (shortcut) {
@@ -418,6 +459,7 @@ export function CanvasView({
           isSpotlit={isFocusMode}
           describedKey={hoveredNode ? hoveredKey : null}
           popoverId={popoverId}
+          picking={picking}
           resolveImageUrl={resolveImageUrl}
           onHoverCard={setHoveredKey}
           onLeaveCard={handleLeaveCard}
@@ -441,7 +483,7 @@ export function CanvasView({
       </div>
       {isDiffEnabled && <DiffLegend summary={diffSummary} />}
 
-      {stageSize.width >= MINIMAP_MIN_STAGE_WIDTH && (
+      {hasMinimap(stageSize, picking !== null) && (
         <CanvasMinimap
           layout={layout}
           cardChangesByKey={visibleChanges}
@@ -455,6 +497,7 @@ export function CanvasView({
         meta={meta}
         cards={cards}
         currentIndex={currentIndex}
+        pickedKeys={picking?.numberByKey}
         isFocusMode={isFocusMode}
         camera={camera}
         resolveImageUrl={resolveImageUrl}

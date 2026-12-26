@@ -22,6 +22,7 @@ export interface CanvasNavigatorProps {
   meta: Meta
   cards: NavigatorCard[]
   currentIndex: number
+  pickedKeys?: ReadonlyMap<string, number>
   isFocusMode: boolean
   camera: CameraController
   resolveImageUrl?: (path: string) => string
@@ -37,6 +38,7 @@ export function CanvasNavigator({
   meta,
   cards,
   currentIndex,
+  pickedKeys,
   isFocusMode,
   camera,
   resolveImageUrl,
@@ -57,7 +59,7 @@ export function CanvasNavigator({
   return (
     <div
       data-canvas-ui="true"
-      className="pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center @min-[900px]:inset-x-[192px]"
+      className="pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center @min-[900px]:inset-x-[232px]"
     >
       <div
         role="toolbar"
@@ -75,6 +77,7 @@ export function CanvasNavigator({
           meta={meta}
           cards={cards}
           currentIndex={currentIndex}
+          pickedKeys={pickedKeys}
           resolveImageUrl={resolveImageUrl}
           onPick={onPick}
         />
