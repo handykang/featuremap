@@ -12,3 +12,13 @@ it('renders the canvas on the server', async () => {
 
   expect(html).toContain('Canvas navigation')
 })
+
+it('renders on a server with a shared storyline open', async () => {
+  const doc = await loadFeatureMap(path.resolve(process.cwd(), 'examples/multi-file'))
+
+  const html = renderToString(
+    <FeatureMapViewer document={doc} defaultStory={['login-form', 'login-error']} defaultStoryOpen />,
+  )
+
+  expect(html).toContain('Storyline')
+})
