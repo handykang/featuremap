@@ -12,6 +12,7 @@ describe('escapeMarkdown', () => {
     ['@someone', /@\w/],
     ['#13', /#\d/],
     ['GH-13', /GH-\d/],
+    ['GHSA-cfgh-jmpq-rvwx', /GHSA-c/],
     ['https://github.com/o/r/pull/13', /:\/\/|pull\/\d/],
     ['www.example.com', /www\./],
     ['43a949ebee31da5612c391b2cf8704dbea3c703d', /[0-9a-f]{7}/],

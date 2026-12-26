@@ -9,7 +9,7 @@ export interface TreeEntry {
 export interface IssueComment {
   id: number
   body?: string | null
-  user: { login: string } | null
+  user: { type: string } | null
 }
 
 export class GithubError extends Error {

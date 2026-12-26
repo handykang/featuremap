@@ -215,10 +215,16 @@ describe('untrusted pull requests', () => {
     expect(await bodyOf(mapFiles([]), mapFiles([card('home')], files))).toContain('바뀐 화면 1개')
   })
 
+  it('never writes a file whose name would leave the folder on Windows', async () => {
+    const files = { 'featuremap/flows/..\\..\\escape.json': '{ broken' }
+
+    expect(await bodyOf(mapFiles([]), mapFiles([card('home')], files))).toContain('바뀐 화면 1개')
+  })
+
   it('ignores a look-alike comment written by a person', async () => {
     const { comment, comments } = setUp(mapFiles([]), mapFiles([card('home')]))
     await comment()
-    comments[0]!.user = { login: 'stranger' }
+    comments[0]!.user = { type: 'User' }
 
     expect((await comment()).status).toBe('created')
     expect(comments).toHaveLength(2)

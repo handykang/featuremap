@@ -7,6 +7,7 @@ function breakGithubReferences(text: string): string {
     .replace(/\bwww\./gi, `www${INVISIBLE_BREAK}.`)
     .replace(/\/(?=\d)/g, `/${INVISIBLE_BREAK}`)
     .replace(/-(?=\d)/g, `-${INVISIBLE_BREAK}`)
+    .replace(/\bGHSA-/gi, `$&${INVISIBLE_BREAK}`)
     .replace(/[0-9a-f]{7,}/gi, (hash) => hash.replace(/.{6}(?=.)/g, `$&${INVISIBLE_BREAK}`))
 }
 

@@ -40,10 +40,11 @@ async function findEntry(github: Github, commitSha: string, mapPath: string): Pr
   return null
 }
 
-function isMapJson(file: string, entryFile: string): boolean {
+function isMapJson(file: string, entryFile: string, jsonFolders: readonly string[]): boolean {
+  if (file.includes('\\')) return false
   if (file === entryFile) return true
-  const [folder, name, ...rest] = file.split('/')
-  return rest.length === 0 && (folder === FLOWS_DIR_NAME || folder === VERSIONS_DIR_NAME) && name?.endsWith('.json') === true
+  const [folder = '', name, ...rest] = file.split('/')
+  return rest.length === 0 && jsonFolders.includes(folder) && name?.endsWith('.json') === true
 }
 
 async function loadFromBlobs(github: Github, files: TreeEntry[], target: string): Promise<FeatureMapDocument> {
@@ -72,7 +73,8 @@ export async function readMapAtCommit(github: Github, sha: string, mapPath: stri
     ({ type, mode }) => type === 'blob' && REGULAR_FILE_MODES.includes(mode),
   )
   if (!entries.some((entry) => entry.path === entryFile)) return null
-  const jsonFiles = entries.filter((entry) => isMapJson(entry.path, entryFile))
+  const jsonFolders = isFolder ? [FLOWS_DIR_NAME, VERSIONS_DIR_NAME] : [VERSIONS_DIR_NAME]
+  const jsonFiles = entries.filter((entry) => isMapJson(entry.path, entryFile, jsonFolders))
   return {
     sha,
     folder,

@@ -28,7 +28,6 @@ export type RunResult =
   | { status: 'read-only'; body: string }
   | { status: 'nothing-to-say'; reason: string }
 
-const COMMENT_AUTHOR = 'github-actions[bot]'
 const READ_ONLY_AUTHOR = 'dependabot[bot]'
 
 export class ActionError extends Error {}
@@ -59,7 +58,7 @@ async function readHead(github: Github, sha: string, mapPath: string): Promise<M
 
 async function saveComment(github: Github, pullRequest: number, marker: string, body: string, isWorthStarting: boolean): Promise<RunResult> {
   const previous = (await github.comments(pullRequest)).find(
-    (comment) => comment.user?.login === COMMENT_AUTHOR && comment.body?.startsWith(marker),
+    (comment) => comment.user?.type === 'Bot' && comment.body?.startsWith(marker),
   )
   if (!previous && !isWorthStarting) return { status: 'nothing-to-say', reason: 'no card changed' }
   if (previous?.body === body) return { status: 'already-up-to-date', body }

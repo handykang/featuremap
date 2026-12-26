@@ -20328,7 +20328,7 @@ function diffFeatureMaps(from, to) {
 // ../schema/dist/markdown.js
 var INVISIBLE_BREAK = "\u200B";
 function breakGithubReferences(text) {
-  return text.replace(/[@#]/g, `$&${INVISIBLE_BREAK}`).replace(/:\/\//g, `:${INVISIBLE_BREAK}//`).replace(/\bwww\./gi, `www${INVISIBLE_BREAK}.`).replace(/\/(?=\d)/g, `/${INVISIBLE_BREAK}`).replace(/-(?=\d)/g, `-${INVISIBLE_BREAK}`).replace(/[0-9a-f]{7,}/gi, (hash2) => hash2.replace(/.{6}(?=.)/g, `$&${INVISIBLE_BREAK}`));
+  return text.replace(/[@#]/g, `$&${INVISIBLE_BREAK}`).replace(/:\/\//g, `:${INVISIBLE_BREAK}//`).replace(/\bwww\./gi, `www${INVISIBLE_BREAK}.`).replace(/\/(?=\d)/g, `/${INVISIBLE_BREAK}`).replace(/-(?=\d)/g, `-${INVISIBLE_BREAK}`).replace(/\bGHSA-/gi, `$&${INVISIBLE_BREAK}`).replace(/[0-9a-f]{7,}/gi, (hash2) => hash2.replace(/.{6}(?=.)/g, `$&${INVISIBLE_BREAK}`));
 }
 function escapeMarkdown(text) {
   return breakGithubReferences(text.replace(/\s+/g, " ").trim()).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/[\\`*_[\]|~#]/g, "\\$&").replace(/\$/g, "<span>$</span>");
@@ -20525,10 +20525,11 @@ async function findEntry(github, commitSha, mapPath) {
   }
   return null;
 }
-function isMapJson(file2, entryFile) {
+function isMapJson(file2, entryFile, jsonFolders) {
+  if (file2.includes("\\")) return false;
   if (file2 === entryFile) return true;
-  const [folder, name, ...rest] = file2.split("/");
-  return rest.length === 0 && (folder === FLOWS_DIR_NAME || folder === VERSIONS_DIR_NAME) && name?.endsWith(".json") === true;
+  const [folder = "", name, ...rest] = file2.split("/");
+  return rest.length === 0 && jsonFolders.includes(folder) && name?.endsWith(".json") === true;
 }
 async function loadFromBlobs(github, files, target) {
   if (files.length > MAX_JSON_FILES) throw new Error(`the map has more than ${MAX_JSON_FILES} JSON files`);
@@ -20555,7 +20556,8 @@ async function readMapAtCommit(github, sha, mapPath) {
     ({ type, mode }) => type === "blob" && REGULAR_FILE_MODES.includes(mode)
   );
   if (!entries.some((entry) => entry.path === entryFile)) return null;
-  const jsonFiles = entries.filter((entry) => isMapJson(entry.path, entryFile));
+  const jsonFolders = isFolder ? [FLOWS_DIR_NAME, VERSIONS_DIR_NAME] : [VERSIONS_DIR_NAME];
+  const jsonFiles = entries.filter((entry) => isMapJson(entry.path, entryFile, jsonFolders));
   return {
     sha,
     folder,
@@ -20642,7 +20644,6 @@ function findMapChanges(base, head) {
 }
 
 // src/run.ts
-var COMMENT_AUTHOR = "github-actions[bot]";
 var READ_ONLY_AUTHOR = "dependabot[bot]";
 var ActionError = class extends Error {
 };
@@ -20669,7 +20670,7 @@ async function readHead(github, sha, mapPath) {
 }
 async function saveComment(github, pullRequest, marker, body, isWorthStarting) {
   const previous = (await github.comments(pullRequest)).find(
-    (comment) => comment.user?.login === COMMENT_AUTHOR && comment.body?.startsWith(marker)
+    (comment) => comment.user?.type === "Bot" && comment.body?.startsWith(marker)
   );
   if (!previous && !isWorthStarting) return { status: "nothing-to-say", reason: "no card changed" };
   if (previous?.body === body) return { status: "already-up-to-date", body };

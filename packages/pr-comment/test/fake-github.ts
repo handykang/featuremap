@@ -7,7 +7,7 @@ interface Request {
   path: string
 }
 
-const BOT = { login: 'github-actions[bot]' }
+const BOT = { type: 'Bot' }
 
 function blobSha(content: string): string {
   return `blob-${Buffer.from(content).toString('hex')}`
