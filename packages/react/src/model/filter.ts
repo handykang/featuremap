@@ -68,21 +68,21 @@ export function filterFlowsForView(flows: Flow[], options: FlowFilterOptions): F
       ? flows
       : flows.filter((flow) => flow.id === options.selectedFlowId)
 
-  return scope
-    .map((flow) => {
-      const cards = flow.cards.filter((card) => {
-        if (!cardMatchesAudience(card, options.selectedAudience)) return false
-        if (options.onlyChanged && !options.cardChangesByKey.has(cardKey(flow.id, card.id))) {
-          return false
-        }
-        return true
-      })
-      const visibleIds = new Set(cards.map((card) => card.id))
-      const edges = flow.edges.filter(
-        (edge) => visibleIds.has(edge.from) && visibleIds.has(edge.to),
-      )
-      return { ...flow, cards, edges }
-    })
+  const visible = scope.map((flow) => ({
+    flow,
+    cards: flow.cards.filter((card) => {
+      if (!cardMatchesAudience(card, options.selectedAudience)) return false
+      return !options.onlyChanged || options.cardChangesByKey.has(cardKey(flow.id, card.id))
+    }),
+  }))
+  const visibleIds = new Set(visible.flatMap(({ cards }) => cards.map((card) => card.id)))
+
+  return visible
+    .map(({ flow, cards }) => ({
+      ...flow,
+      cards,
+      edges: flow.edges.filter((edge) => visibleIds.has(edge.from) && visibleIds.has(edge.to)),
+    }))
     .filter((flow) => flow.cards.length > 0 || options.selectedFlowId !== 'all')
 }
 

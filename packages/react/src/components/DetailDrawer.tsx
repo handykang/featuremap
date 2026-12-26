@@ -210,7 +210,7 @@ export function DetailDrawer({
       side="right"
       ariaLabel={effectiveCard ? `${effectiveCard.title} details` : 'Screen details'}
       backdropClassName="bg-black/8 dark:bg-black/35 backdrop-blur-none"
-      className="flex h-full w-full max-w-[468px] flex-col border-l border-border bg-card text-card-foreground shadow-2xl"
+      className="flex h-full w-full max-w-[468px] flex-col border-l border-border bg-card pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-card-foreground shadow-2xl"
     >
       {effectiveCard && flow && (
         <>

@@ -8,6 +8,7 @@ import {
   listComparableBaseVersions,
   listVersionOptions,
 } from '../model/versions'
+import type { EdgeStyle } from '../model/canvas-layout'
 import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
 import type { StoryStep } from '../model/storyline'
 import { acceptsCanvasShortcut, isStorylineShortcut } from '../model/canvas-shortcuts'
@@ -46,6 +47,7 @@ export interface FeatureMapViewerProps {
   onLinkStateChange?: (state: ViewerLinkState) => void
   buildShareUrl?: (state: ViewerLinkState) => string
   keyboardShortcuts?: boolean
+  edgeStyle?: EdgeStyle
 }
 
 const NO_STORY: readonly string[] = []
@@ -86,6 +88,7 @@ function ViewerShell({
   onLinkStateChange,
   buildShareUrl,
   keyboardShortcuts = true,
+  edgeStyle = 'orthogonal',
 }: Omit<FeatureMapViewerProps, 'defaultTheme'>) {
   const effectiveNow = useMemo(() => now ?? new Date(), [now])
   const versionOptions = useMemo(() => listVersionOptions(document), [document])
@@ -343,6 +346,7 @@ function ViewerShell({
             <CanvasView
               meta={document.meta}
               flows={canvasFlows}
+              edgeStyle={edgeStyle}
               allFlows={viewModel.targetFlows}
               selectedFlowId={selectedFlowId}
               selectedCardId={selection?.cardId ?? null}
@@ -391,7 +395,7 @@ function ViewerShell({
         onOpenChange={setIsSidebarOpen}
         side="left"
         ariaLabel="Sidebar"
-        className="w-[240px] p-0"
+        className="w-[calc(240px+env(safe-area-inset-left))] p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
       >
         <SidebarNav {...sidebarProps} className="h-full" />
       </Drawer>

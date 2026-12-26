@@ -148,6 +148,17 @@
   }
 }
 
+@utility fm-app-shell {
+  position: relative;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  background-color: var(--card);
+}
+
 @utility scrollbar-hide {
   &::-webkit-scrollbar {
     display: none;
