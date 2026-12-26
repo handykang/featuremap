@@ -1,6 +1,11 @@
 import type { FeatureMapDocument } from '@featuremap/schema/browser'
 import type { ViewerMode } from '../components/TopControlBar'
-import { getDefaultCompareBaseVersion, listComparableBaseVersions, listVersionOptions } from './versions'
+import {
+  getDefaultCompareBaseVersion,
+  listComparableBaseVersions,
+  listVersionOptions,
+  resolveVersionDocumentFlows,
+} from './versions'
 
 export const ALL_FLOWS = 'all'
 
@@ -10,6 +15,8 @@ export interface ViewerLinkState {
   view: ViewerMode
   version: string
   diffBase: string | null
+  story?: readonly string[]
+  isStoryOpen?: boolean
 }
 
 export interface ViewerLinkDefaults {
@@ -19,9 +26,11 @@ export interface ViewerLinkDefaults {
   defaultTargetVersion: string
   defaultBaseVersion: string | undefined
   defaultDiffEnabled: boolean
+  defaultStory?: readonly string[]
+  defaultStoryOpen?: boolean
 }
 
-const OWNED_PARAMS = ['flow', 'card', 'view', 'v', 'diff', 'version', 'base'] as const
+const OWNED_PARAMS = ['flow', 'card', 'view', 'v', 'diff', 'version', 'base', 'story', 'storyview'] as const
 const TRUTHY_FLAGS = new Set(['1', 'true'])
 
 function resolveVersion(document: FeatureMapDocument, requested: string | null): string {
@@ -48,18 +57,37 @@ function resolveCardId(document: FeatureMapDocument, requested: string | null): 
   return document.flows.some((flow) => flow.cards.some((card) => card.id === requested)) ? requested : null
 }
 
+function resolveStoryIds(
+  document: FeatureMapDocument,
+  requested: readonly string[],
+  versions: ReadonlyArray<string | null>,
+): string[] {
+  if (requested.length === 0) return []
+  const known = new Set(
+    versions.flatMap((version) =>
+      version === null
+        ? []
+        : resolveVersionDocumentFlows(document, version).flows.flatMap((flow) => flow.cards.map((card) => card.id)),
+    ),
+  )
+  return [...new Set(requested)].filter((id) => known.has(id))
+}
+
 export function parseViewerLink(search: string, document: FeatureMapDocument): ViewerLinkState {
   const params = new URLSearchParams(search)
   const requestedFlow = params.get('flow')
   const flowId =
     requestedFlow && document.flows.some((flow) => flow.id === requestedFlow) ? requestedFlow : ALL_FLOWS
   const version = resolveVersion(document, params.get('v') ?? params.get('version'))
+  const diffBase = resolveDiffBase(document, version, params.get('diff'), params.get('base'))
+  const story = resolveStoryIds(document, params.getAll('story'), [version, diffBase])
   return {
     flowId,
     cardId: resolveCardId(document, params.get('card')),
     view: params.get('view') === 'list' ? 'list' : 'canvas',
     version,
-    diffBase: resolveDiffBase(document, version, params.get('diff'), params.get('base')),
+    diffBase,
+    ...(story.length > 0 ? { story, isStoryOpen: params.get('storyview') === '1' } : {}),
   }
 }
 
@@ -71,6 +99,7 @@ export function toViewerDefaults(state: ViewerLinkState): ViewerLinkDefaults {
     defaultTargetVersion: state.version,
     defaultBaseVersion: state.diffBase ?? undefined,
     defaultDiffEnabled: state.diffBase !== null,
+    ...(state.story ? { defaultStory: state.story, defaultStoryOpen: state.isStoryOpen ?? false } : {}),
   }
 }
 
@@ -89,9 +118,12 @@ export function applyViewerLink(
   if (state.flowId !== ALL_FLOWS) url.searchParams.set('flow', state.flowId)
   if (state.cardId) url.searchParams.set('card', state.cardId)
   if (state.view === 'list') url.searchParams.set('view', 'list')
-  if (state.version !== document.meta.currentVersion) url.searchParams.set('v', state.version)
+  const story = state.story ?? []
+  if (state.version !== document.meta.currentVersion || story.length > 0) url.searchParams.set('v', state.version)
   if (state.diffBase) url.searchParams.set('diff', state.diffBase)
   else if (options.keepExplicitDiffOff) url.searchParams.set('diff', 'off')
+  for (const cardId of story) url.searchParams.append('story', cardId)
+  if (story.length > 0 && state.isStoryOpen) url.searchParams.set('storyview', '1')
   return url.toString()
 }
 
@@ -101,6 +133,8 @@ export function isSameLinkState(a: ViewerLinkState, b: ViewerLinkState): boolean
     a.cardId === b.cardId &&
     a.view === b.view &&
     a.version === b.version &&
-    a.diffBase === b.diffBase
+    a.diffBase === b.diffBase &&
+    (a.story ?? []).join('\u0000') === (b.story ?? []).join('\u0000') &&
+    (a.isStoryOpen ?? false) === (b.isStoryOpen ?? false)
   )
 }

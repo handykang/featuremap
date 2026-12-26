@@ -44,6 +44,7 @@ The same JSON feeds the viewer for humans and the CLI for agents. Nothing is cop
 | 🧠 | **Dual-Readable Schema** | One strict document: a visual card for people, `agent` context for AI. Unknown fields are errors, so typos fail fast. |
 | 📁 | **Single-File or Multi-File JSON** | `featuremap.json`, or `featuremap.config.json` + `flows/*.json` + `versions/*.json`. Both load into the same normalized document. |
 | ⏱️ | **First-Class Versioning & Visual Diff** | `featuremap snapshot` / `featuremap diff`, plus a Before/After slider and per-field 5W1H diff in the viewer. |
+| 🎞️ | **Storylines** | Pick screens in order, see them side by side, and paste them into a pull request as one PNG or a Markdown table. |
 | 🎯 | **5W1H Entry Conditions** | `who`, `when`, `where`, `what`, `why`, `how` and `ifBlocked`. Every field is optional: empty means "not verified". |
 | ⚛️ | **React 19 + Tailwind CSS v4 + Motion + beUI** | An embeddable `<FeatureMapViewer />` built with [beUI](https://beui.dev), also served by `featuremap dev` and exported by `featuremap build`. |
 
@@ -149,6 +150,7 @@ The bar at the bottom has one tick per card, in flow order. Slide over the ticks
 | `F` | Focus on one card; again or `Esc` returns to the earlier view |
 | `0` or `Shift+1` | Fit everything |
 | `+` `-` | Zoom |
+| `S` | Pick cards for a storyline |
 | `⌘K` | Search |
 
 Shortcuts pause while you type or a panel is open. In an embedded viewer, pass `keyboardShortcuts={false}` to turn off the canvas keys (`⌘K` stays).
@@ -222,6 +224,23 @@ JSON Schema files are generated from the Zod schemas and checked by a test, so t
 
 Beyond field shapes, the loader cross-validates duplicate ids, edges that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys missing from `meta.columns`, and snapshot files that do not match their `versions[]` entry or escape the directory.
 
+## Storylines for pull requests
+
+Press `S` (or the storyline button next to **Canvas**) and click cards in the order you want, from any flow, on the canvas or in the list. Drag the thumbnails, or use the arrow keys on them, to reorder.
+
+- **From here to there:** `Shift`+click a card, or press the path button and then the card, to add every card along the arrows from the last pick.
+- **Preview** shows the screens in a row with their number, title and the condition on each arrow. A dashed arrow means the map has no direct edge between the two cards. You can pick the desktop or mobile column and, with Diff on, mark changes and put the old screen next to the new one.
+- **Copy PNG** puts one image on the clipboard, ready for the GitHub comment box. If the browser refuses, it is saved as a file.
+- **Copy Markdown** writes a table that points at the deployed images, plus a link that reopens the storyline.
+
+The picks live in the URL, so **Copy link** shares them too.
+
+Limits:
+
+- Markdown needs images that anyone can open. On `localhost`, private addresses or images behind a sign-in, use the PNG. A public-looking host that only opens on a VPN cannot be detected.
+- Markdown points at the image address, not at a copy. If a later deployment replaces the file at the same address, the picture in the old pull request changes with it. The table names the version, but only the PNG is frozen. To keep Markdown stable, put the version in the file name (`login-v1.1.webp`).
+- Images on another site appear in the PNG only if that site allows it (CORS). Otherwise the card says "Image unavailable".
+
 ## For AI agents
 
 Point an agent at [`llms.txt`](llms.txt) (also served at <https://handykang.github.io/featuremap/llms.txt>). It covers the schema, the CLI and how to write 5W1H cards. Agents should call `featuremap query` for a slice instead of reading the whole document.
@@ -230,7 +249,9 @@ Point an agent at [`llms.txt`](llms.txt) (also served at <https://handykang.gith
 
 The demo keeps its state in the URL. Use the **Copy link** button in the top bar, or build the link yourself:
 
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1`
+
+`story` repeats once per picked card, in order; `storyview=1` opens the preview. An embedded viewer takes the same as `defaultStory` and `defaultStoryOpen`.
 
 Without parameters the viewer opens the current version on the canvas with diff off.
 

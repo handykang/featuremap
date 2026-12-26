@@ -40,11 +40,19 @@ export interface CardTickRailProps {
   meta: Meta
   cards: NavigatorCard[]
   currentIndex: number
+  pickedKeys?: ReadonlyMap<string, number>
   resolveImageUrl?: (path: string) => string
   onPick: (index: number) => void
 }
 
-export function CardTickRail({ meta, cards, currentIndex, resolveImageUrl, onPick }: CardTickRailProps) {
+export function CardTickRail({
+  meta,
+  cards,
+  currentIndex,
+  pickedKeys,
+  resolveImageUrl,
+  onPick,
+}: CardTickRailProps) {
   const shouldReduceMotion = useReducedMotion() ?? false
   const railRef = useRef<HTMLDivElement>(null)
   const pointerX = useRef<number | null>(null)
@@ -165,8 +173,9 @@ export function CardTickRail({ meta, cards, currentIndex, resolveImageUrl, onPic
               data-tick={status ?? 'plain'}
               className={cn(
                 'block h-full w-[min(2px,60%)] rounded-full transition-[transform,opacity] duration-150 ease-out motion-reduce:transition-none',
-                status ? STATUS_COLOR[status] : 'bg-foreground',
-                tickOpacity(status, index === currentIndex),
+                pickedKeys?.has(key)
+                  ? 'bg-primary'
+                  : cn(status ? STATUS_COLOR[status] : 'bg-foreground', tickOpacity(status, index === currentIndex)),
               )}
             />
           </span>

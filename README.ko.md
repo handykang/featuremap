@@ -44,6 +44,7 @@
 | 🧠 | **Dual-Readable Schema** | 사람에게는 시각 카드, AI 에게는 `agent` 컨텍스트를 주는 하나의 엄격한 문서. 미정의 필드는 에러라 오타가 바로 잡힙니다. |
 | 📁 | **단일/복수 파일 JSON** | `featuremap.json` 하나, 또는 `featuremap.config.json` + `flows/*.json` + `versions/*.json`. 둘 다 같은 문서로 정규화됩니다. |
 | ⏱️ | **버전 관리 & 시각적 Diff** | `featuremap snapshot` / `featuremap diff`, 뷰어의 Before/After 슬라이더와 5W1H 필드별 diff. |
+| 🎞️ | **스토리라인** | 원하는 화면만 순서대로 골라 나란히 보고, PNG 한 장이나 마크다운 표로 PR 에 붙여넣습니다. |
 | 🎯 | **5W1H 진입 조건** | `who`, `when`, `where`, `what`, `why`, `how`, `ifBlocked`. 모든 필드는 선택이며 비어 있으면 "확인 못 함"입니다. |
 | ⚛️ | **React 19 + Tailwind CSS v4 + Motion + beUI** | [beUI](https://beui.dev) 로 만든 임베드용 `<FeatureMapViewer />`. `featuremap dev` 가 서빙하고 `featuremap build` 가 정적 사이트로 내보냅니다. |
 
@@ -149,6 +150,7 @@ export function Flows() {
 | `F` | 카드 하나에 집중. 다시 누르거나 `Esc` 로 원래 보기 |
 | `0` 또는 `Shift+1` | 전체 보기 |
 | `+` `-` | 확대 / 축소 |
+| `S` | 스토리라인에 넣을 카드 고르기 |
 | `⌘K` | 검색 |
 
 글을 입력하거나 패널이 열려 있을 때는 단축키가 멈춥니다. 다른 앱에 넣은 뷰어에서는 `keyboardShortcuts={false}` 로 캔버스 단축키를 끌 수 있습니다(`⌘K` 는 유지).
@@ -214,6 +216,23 @@ JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인�
 
 필드 형태 외에도 중복 id, 없는 카드를 가리키는 엣지, `meta.audiences` 에 없는 `conditions.who`, `meta.columns` 에 없는 `views` 키, `versions[]` 항목과 맞지 않거나 디렉터리를 벗어나는 스냅샷 파일을 교차 검증합니다.
 
+## PR 에 붙이는 스토리라인
+
+`S` 나 **Canvas** 옆 스토리라인 버튼을 누르고 원하는 순서로 카드를 누르세요. 캔버스와 목록 모두에서, 다른 흐름의 카드도 고를 수 있습니다. 순서는 작은 그림을 끌거나 그림 위에서 화살표 키로 바꿉니다.
+
+- **여기부터 여기까지:** `Shift` 를 누른 채 카드를 누르거나, 경로 버튼을 누른 뒤 카드를 누르면 마지막에 고른 카드부터 연결선을 따라 사이 카드가 모두 들어갑니다.
+- **Preview** 는 번호, 제목, 화살표의 이동 조건과 함께 화면을 나란히 보여줍니다. 점선 화살표는 두 카드 사이에 직접 연결선이 없다는 뜻입니다. 데스크톱·모바일 열을 고를 수 있고, Diff 를 켜면 변경 표시와 전후 나란히 보기를 쓸 수 있습니다.
+- **Copy PNG** 는 이미지 한 장을 복사합니다. GitHub 글쓰기 칸에 바로 붙여넣으세요. 브라우저가 막으면 파일로 저장합니다.
+- **Copy Markdown** 은 배포된 이미지 주소로 만든 표와, 그 스토리라인을 다시 여는 링크를 복사합니다.
+
+고른 카드는 URL 에 담기므로 **링크 복사** 로도 공유됩니다.
+
+한계:
+
+- 마크다운에는 누구나 열 수 있는 이미지가 필요합니다. `localhost`, 사설 주소, 로그인이 필요한 이미지라면 PNG 를 쓰세요. 주소는 공개된 것 같지만 VPN 에서만 열리는 곳은 구분하지 못합니다.
+- 마크다운은 이미지 사본이 아니라 주소를 가리킵니다. 나중에 배포하면서 같은 주소의 파일이 바뀌면 예전 PR 의 그림도 바뀝니다. 표에 버전이 적히지만 그림이 그대로 남는 것은 PNG 뿐입니다. 마크다운 그림을 고정하려면 파일 이름에 버전을 넣으세요(`login-v1.1.webp`).
+- 다른 사이트의 이미지는 그 사이트가 허용할 때만(CORS) PNG 에 들어갑니다. 아니면 "Image unavailable" 로 표시됩니다.
+
 ## AI 에이전트용
 
 에이전트에게 [`llms.txt`](llms.txt)(<https://handykang.github.io/featuremap/llms.txt> 에서도 제공)를 알려 주세요. 스키마, CLI, 5W1H 카드 작성법이 들어 있습니다. 에이전트는 문서 전체 대신 `featuremap query` 로 필요한 조각만 가져가야 합니다.
@@ -222,7 +241,9 @@ JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인�
 
 데모는 상태를 URL 에 담습니다. 상단 바의 **링크 복사** 버튼을 쓰거나 직접 만드세요.
 
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>`
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1`
+
+`story` 는 고른 카드마다 순서대로 반복하고, `storyview=1` 은 미리보기를 엽니다. 다른 앱에 넣은 뷰어에서는 `defaultStory` 와 `defaultStoryOpen` 으로 같은 값을 줍니다.
 
 값을 넣지 않으면 현재 버전을 캔버스로, Diff 는 끈 상태로 엽니다.
 

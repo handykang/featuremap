@@ -1,12 +1,14 @@
 import type { CardChange, Meta } from '@featuremap/schema/browser'
 import { memo, useMemo } from 'react'
 import { MISSING_FIELD_LABEL } from '../model/agent-context'
+import type { StoryPicking } from '../lib/hooks/use-storyline'
 import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import { CardThumbnail } from './CardThumbnail'
+import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
 
 type ChangeType = CardChange['type']
 type EdgeTone = ChangeType | 'neutral'
@@ -57,6 +59,7 @@ export interface CanvasBoardProps {
   isSpotlit: boolean
   describedKey: string | null
   popoverId: string
+  picking: StoryPicking | null
   resolveImageUrl?: (path: string) => string
   onHoverCard: (key: string) => void
   onLeaveCard: (key: string) => void
@@ -71,6 +74,7 @@ export const CanvasBoard = memo(function CanvasBoard({
   isSpotlit,
   describedKey,
   popoverId,
+  picking,
   resolveImageUrl,
   onHoverCard,
   onLeaveCard,
@@ -103,6 +107,7 @@ export const CanvasBoard = memo(function CanvasBoard({
             changeType={cardChangesByKey.get(key)?.type}
             isCurrent={currentKey === key}
             isDimmed={isSpotlit && currentKey !== key}
+            picking={picking}
             describedBy={describedKey === key ? popoverId : undefined}
             resolveImageUrl={resolveImageUrl}
             onHoverCard={onHoverCard}
@@ -181,6 +186,7 @@ interface CanvasNodeProps {
   changeType: ChangeType | undefined
   isCurrent: boolean
   isDimmed: boolean
+  picking: StoryPicking | null
   describedBy: string | undefined
   resolveImageUrl: CanvasBoardProps['resolveImageUrl']
   onHoverCard: CanvasBoardProps['onHoverCard']
@@ -195,6 +201,7 @@ const CanvasNode = memo(function CanvasNode({
   changeType,
   isCurrent,
   isDimmed,
+  picking,
   describedBy,
   resolveImageUrl,
   onHoverCard,
@@ -208,65 +215,85 @@ const CanvasNode = memo(function CanvasNode({
   const view = primaryColumn ? node.card.views?.[primaryColumn.key] : undefined
   const primaryRoute = node.card.agent?.routes?.[0] ?? view?.path ?? MISSING_FIELD_LABEL
 
+  const storyNumber = picking?.numberByKey.get(nodeKey)
+  const activate = (isPath: boolean) => {
+    if (picking) picking.pick(node.card.id, isPath ? 'path' : undefined)
+    else onSelectCard(node.flowId, node.card.id)
+  }
+
   return (
-    <BeuiCard
-      data-canvas-node="true"
-      size="compact"
-      role="button"
-      tabIndex={0}
-      aria-current={isCurrent || undefined}
-      aria-describedby={describedBy}
-      onPointerEnter={(event) => {
-        if (event.pointerType !== 'touch') onHoverCard(nodeKey)
-      }}
-      onPointerLeave={() => onLeaveCard(nodeKey)}
-      onFocus={(event) => {
-        if (event.currentTarget.matches(':focus-visible')) onHoverCard(nodeKey)
-      }}
-      onBlur={() => onLeaveCard(nodeKey)}
-      onClick={(event) => {
-        event.stopPropagation()
-        onSelectCard(node.flowId, node.card.id)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onSelectCard(node.flowId, node.card.id)
-        }
-      }}
-      className={cn(
-        'absolute flex cursor-pointer flex-col justify-between gap-2 rounded-xl border bg-card p-2.5 text-left transition-[border-color,box-shadow,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
-        isDimmed && DIMMED,
-        NODE_RING[isCurrent ? 'current' : (changeType ?? 'plain')],
-      )}
-      style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          {node.card.code && (
-            <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-foreground">
-              {node.card.code}
-            </span>
-          )}
-          <span className="truncate text-[13px] font-semibold tracking-tight text-foreground">{node.card.title}</span>
-        </div>
-        {changeType ? (
-          <DiffStatusBadge type={changeType} className="px-1.5 py-0 text-[10px]" />
-        ) : (
-          <LifecycleBadge lifecycle={node.card.lifecycle} />
+    <>
+      <BeuiCard
+        data-canvas-node="true"
+        size="compact"
+        role="button"
+        tabIndex={0}
+        aria-current={isCurrent || undefined}
+        aria-pressed={picking ? storyNumber !== undefined : undefined}
+        aria-describedby={describedBy}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== 'touch') onHoverCard(nodeKey)
+        }}
+        onPointerLeave={() => onLeaveCard(nodeKey)}
+        onFocus={(event) => {
+          if (event.currentTarget.matches(':focus-visible')) onHoverCard(nodeKey)
+        }}
+        onBlur={() => onLeaveCard(nodeKey)}
+        onClick={(event) => {
+          event.stopPropagation()
+          activate(event.shiftKey)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            activate(event.shiftKey)
+          }
+        }}
+        className={cn(
+          'absolute flex cursor-pointer flex-col justify-between gap-2 rounded-xl border bg-card p-2.5 text-left transition-[border-color,box-shadow,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+          isDimmed && DIMMED,
+          NODE_RING[isCurrent ? 'current' : (changeType ?? 'plain')],
         )}
-      </div>
-
-      <CardThumbnail meta={meta} card={node.card} resolveImageUrl={resolveImageUrl} className="h-[82px]" />
-
-      <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
-        <div className="flex min-w-0 items-center gap-1 overflow-hidden">
-          {(node.card.conditions?.who ?? []).slice(0, 2).map((key) => (
-            <AudienceBadge key={key} meta={meta} audienceKey={key} />
-          ))}
+        style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {node.card.code && (
+              <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-foreground">
+                {node.card.code}
+              </span>
+            )}
+            <span className="truncate text-[13px] font-semibold tracking-tight text-foreground">{node.card.title}</span>
+          </div>
+          {changeType ? (
+            <DiffStatusBadge type={changeType} className="px-1.5 py-0 text-[10px]" />
+          ) : (
+            <LifecycleBadge lifecycle={node.card.lifecycle} />
+          )}
         </div>
-        <span className="truncate font-mono text-[10px] text-muted-foreground">{primaryRoute}</span>
-      </div>
-    </BeuiCard>
+
+        <CardThumbnail meta={meta} card={node.card} resolveImageUrl={resolveImageUrl} className="h-[82px]" />
+
+        <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
+          <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+            {(node.card.conditions?.who ?? []).slice(0, 2).map((key) => (
+              <AudienceBadge key={key} meta={meta} audienceKey={key} />
+            ))}
+          </div>
+          <span className="truncate font-mono text-[10px] text-muted-foreground">{primaryRoute}</span>
+        </div>
+        {picking && (
+          <StoryPickMark number={storyNumber} className="absolute -top-5 -left-5 size-9 text-[16px]" />
+        )}
+      </BeuiCard>
+      {picking && (
+        <StoryDetailsButton
+          title={node.card.title}
+          style={{ left: node.x + node.width - 18, top: node.y - 16 }}
+          className={cn('absolute size-9', isDimmed && DIMMED)}
+          onClick={() => onSelectCard(node.flowId, node.card.id)}
+        />
+      )}
+    </>
   )
 })

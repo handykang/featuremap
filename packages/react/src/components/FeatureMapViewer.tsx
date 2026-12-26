@@ -1,5 +1,5 @@
 import type { FeatureMapDocument } from '@featuremap/schema/browser'
-import { useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { buildSearchEntries, filterFlowsForView, withRemovedCards } from '../model/filter'
 import {
   buildVersionViewModel,
@@ -10,16 +10,21 @@ import {
 } from '../model/versions'
 import type { EdgeStyle } from '../model/canvas-layout'
 import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
+import type { StoryStep } from '../model/storyline'
+import { acceptsCanvasShortcut, isStorylineShortcut } from '../model/canvas-shortcuts'
+import { useStoryline, type StoryPicking } from '../lib/hooks/use-storyline'
 import { ThemeProvider, type ThemeMode } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { Tooltip, TooltipProvider } from '../ui/tooltip'
 import { CopyButton } from '../ui/copy-button'
 import { Drawer } from '../ui/drawer'
-import { CanvasView } from './CanvasView'
+import { CanvasView, type CardRequest } from './CanvasView'
 import { DetailDrawer } from './DetailDrawer'
 import { ListView } from './ListView'
 import { SearchPalette } from './SearchPalette'
 import { SidebarNav } from './SidebarNav'
+import { StoryPreview } from './StoryPreview'
+import { StoryTray } from './StoryTray'
 import { TopControlBar, type ViewerMode } from './TopControlBar'
 import { ViewModeToggle } from './ViewModeToggle'
 
@@ -33,6 +38,8 @@ export interface FeatureMapViewerProps {
   defaultFlowId?: string
   defaultSelectedCardId?: string | null
   defaultCommandPaletteOpen?: boolean
+  defaultStory?: readonly string[]
+  defaultStoryOpen?: boolean
   resolveImageUrl?: (path: string) => string
   now?: Date
   headerExtra?: ReactNode
@@ -42,6 +49,8 @@ export interface FeatureMapViewerProps {
   keyboardShortcuts?: boolean
   edgeStyle?: EdgeStyle
 }
+
+const NO_STORY: readonly string[] = []
 
 interface SelectedCardRef {
   flowId: string
@@ -70,6 +79,8 @@ function ViewerShell({
   defaultFlowId = ALL_FLOWS,
   defaultSelectedCardId = null,
   defaultCommandPaletteOpen = false,
+  defaultStory = NO_STORY,
+  defaultStoryOpen = false,
   resolveImageUrl,
   now,
   headerExtra,
@@ -120,6 +131,21 @@ function ViewerShell({
     [document, targetVersion, baseVersion, isDiffEnabled],
   )
 
+  const storyline = useStoryline(viewModel, { story: defaultStory, isPreviewOpen: defaultStoryOpen })
+  const { steps, isPicking, isPreviewOpen, numberByKey, pick, setPicking, restore } = storyline
+  const picking = useMemo<StoryPicking | null>(
+    () => (isPicking ? { numberByKey, pick } : null),
+    [isPicking, numberByKey, pick],
+  )
+  const shellRef = useRef<HTMLDivElement>(null)
+  const [cardRequest, setCardRequest] = useState<CardRequest | null>(null)
+  const defaultStoryKey = JSON.stringify(defaultStory)
+
+  useEffect(() => {
+    restore(JSON.parse(defaultStoryKey) as string[], defaultStoryOpen)
+    setCardRequest(null)
+  }, [document, defaultStoryKey, defaultStoryOpen, restore])
+
   const flowFilter = useMemo(
     () => ({
       selectedFlowId,
@@ -150,8 +176,18 @@ function ViewerShell({
       view: viewMode,
       version: viewModel.targetVersion,
       diffBase: viewModel.isDiffEnabled ? viewModel.baseVersion : null,
+      ...(steps.length > 0 ? { story: steps.map(({ id }) => id), isStoryOpen: isPreviewOpen } : {}),
     }),
-    [selectedFlowId, selection, viewMode, viewModel.targetVersion, viewModel.isDiffEnabled, viewModel.baseVersion],
+    [
+      selectedFlowId,
+      selection,
+      viewMode,
+      viewModel.targetVersion,
+      viewModel.isDiffEnabled,
+      viewModel.baseVersion,
+      steps,
+      isPreviewOpen,
+    ],
   )
 
   useEffect(() => {
@@ -189,6 +225,16 @@ function ViewerShell({
     setSelection({ flowId, cardId })
   }, [])
 
+  const handleShowStep = ({ id, key }: StoryStep) => {
+    const isShown = canvasFlows.some((flow) => flow.cards.some((card) => cardKey(flow.id, card.id) === key))
+    if (!isShown) {
+      setSelectedFlowId(ALL_FLOWS)
+      setSelectedAudience(null)
+      setOnlyChanged(false)
+    }
+    setCardRequest({ cardId: id })
+  }
+
   const activeFlow = useMemo(
     () =>
       selectedFlowId === 'all'
@@ -216,6 +262,20 @@ function ViewerShell({
   const drawerChange = drawerKey ? viewModel.cardChangesByKey.get(drawerKey) : undefined
 
   const isDrawerOpen = Boolean(selection && drawerFlow && (drawerCard || drawerBaseCard))
+  const hasOverlay = isDrawerOpen || isSearchOpen || isSidebarOpen || isPreviewOpen
+
+  useEffect(() => {
+    if (!keyboardShortcuts || hasOverlay) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const shell = shellRef.current
+      if (!shell || !isStorylineShortcut(event) || !acceptsCanvasShortcut(event.target, shell)) return
+      event.preventDefault()
+      setPicking(!isPicking)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [keyboardShortcuts, hasOverlay, isPicking, setPicking])
+
   const sidebarProps: ComponentProps<typeof SidebarNav> = {
     meta: document.meta,
     flows: viewModel.targetFlows,
@@ -235,6 +295,7 @@ function ViewerShell({
 
   return (
     <div
+      ref={shellRef}
       data-featuremap-viewer=""
       className={cn(
         'flex h-full w-full flex-col overflow-hidden bg-background text-foreground',
@@ -277,6 +338,8 @@ function ViewerShell({
               removedCardsByFlow={viewModel.removedCardsByFlow}
               resolveImageUrl={resolveImageUrl}
               now={effectiveNow}
+              picking={picking}
+              cardRequest={cardRequest}
               onSelectCard={handleSelectCard}
             />
           ) : (
@@ -287,18 +350,43 @@ function ViewerShell({
               allFlows={viewModel.targetFlows}
               selectedFlowId={selectedFlowId}
               selectedCardId={selection?.cardId ?? null}
+              picking={picking}
+              cardRequest={cardRequest}
               isDiffEnabled={viewModel.isDiffEnabled}
               diffSummary={viewModel.diffSummary}
               flowChangesById={viewModel.flowChangesById}
               cardChangesByKey={viewModel.cardChangesByKey}
               edgeChangesByKey={viewModel.edgeChangesByKey}
-              areShortcutsEnabled={keyboardShortcuts && !isDrawerOpen && !isSearchOpen && !isSidebarOpen}
+              areShortcutsEnabled={keyboardShortcuts && !hasOverlay}
               resolveImageUrl={resolveImageUrl}
               onSelectFlow={setSelectedFlowId}
               onSelectCard={handleSelectCard}
             />
           )}
-          <ViewModeToggle viewMode={viewMode} onViewModeChange={setViewMode} />
+          {isPicking && (
+            <div
+              className={cn(
+                'pointer-events-none absolute inset-x-4 z-20 flex justify-center @min-[900px]:inset-x-[232px]',
+                viewMode === 'canvas'
+                  ? 'bottom-[120px] @min-[900px]:bottom-[68px]'
+                  : 'bottom-[68px] @min-[900px]:bottom-4',
+              )}
+            >
+              <StoryTray
+                meta={document.meta}
+                storyline={storyline}
+                resolveImageUrl={resolveImageUrl}
+                onShowStep={handleShowStep}
+              />
+            </div>
+          )}
+          <ViewModeToggle
+            viewMode={viewMode}
+            storyCount={steps.length}
+            isPicking={isPicking}
+            onViewModeChange={setViewMode}
+            onTogglePicking={() => setPicking(!isPicking)}
+          />
         </div>
       </div>
 
@@ -322,10 +410,26 @@ function ViewerShell({
         targetVersion={viewModel.targetVersion}
         baseVersion={viewModel.baseVersion}
         isDiffEnabled={viewModel.isDiffEnabled}
+        isInStory={drawerKey !== null && numberByKey.has(drawerKey)}
         resolveImageUrl={resolveImageUrl}
+        onToggleStory={() => {
+          if (!selection) return
+          setPicking(true)
+          pick(selection.cardId, 'one')
+        }}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setSelection(null)
         }}
+      />
+
+      <StoryPreview
+        open={isPreviewOpen}
+        meta={document.meta}
+        steps={steps}
+        viewModel={viewModel}
+        storyUrl={buildShareUrl ? buildShareUrl({ ...linkState, cardId: null, isStoryOpen: true }) : null}
+        resolveImageUrl={resolveImageUrl}
+        onOpenChange={storyline.setPreviewOpen}
       />
 
       <SearchPalette
