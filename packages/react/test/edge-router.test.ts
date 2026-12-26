@@ -94,7 +94,7 @@ function findProblems(layout: CanvasLayout): string[] {
     for (const segment of segments) {
       if (segment.x1 !== segment.x2 && segment.y1 !== segment.y2) problems.push(`${nameOf(edge)} is slanted`)
       for (const card of cards) {
-        if (doOverlap(boxOf(segment), card.box) ) problems.push(`${nameOf(edge)} crosses card ${card.id}`)
+        if (doOverlap(boxOf(segment), card.box)) problems.push(`${nameOf(edge)} crosses card ${card.id}`)
       }
       for (const other of labelled) {
         if (other !== edge && doOverlap(boxOf(segment), labelBox(other))) {
@@ -204,6 +204,31 @@ describe('orthogonal edges', () => {
     )
 
     expect(layout.edges).toHaveLength(4)
+    expect(findProblems(layout)).toEqual([])
+  })
+
+  it('keeps labels apart when many cards share the target of a straight line', () => {
+    const rows = Array.from({ length: 9 }, (_, row) => row)
+    const layout = layoutOf(
+      flowOf(
+        'flow',
+        [...rows.map((row): Cell => [`s${row}`, 0, row]), ['target', 1, 0]],
+        rows.map((row): Link => [`s${row}`, 'target', `open ${row}`]),
+      ),
+    )
+
+    expect(findProblems(layout)).toEqual([])
+  })
+
+  it('keeps every line inside the board when many cards link to another line of flows', () => {
+    const wide = (id: string): Cell[] => Array.from({ length: 6 }, (_, col): Cell => [`${id}${col}`, col, 0])
+    const layout = layoutOf(
+      flowOf('one', wide('a'), wide('a').map(([id], index): Link => [id, `b${index}`])),
+      flowOf('two', wide('b'), []),
+    )
+    const leftmost = Math.min(...layout.edges.flatMap(cornersOf).map(([x]) => x))
+
+    expect(leftmost).toBeGreaterThanOrEqual(0)
     expect(findProblems(layout)).toEqual([])
   })
 

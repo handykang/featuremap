@@ -307,7 +307,7 @@ function ViewerShell({
         onOpenChange={setIsSidebarOpen}
         side="left"
         ariaLabel="Sidebar"
-        className="w-[240px] p-0 pb-[env(safe-area-inset-bottom)]"
+        className="w-[calc(240px+env(safe-area-inset-left))] p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
       >
         <SidebarNav {...sidebarProps} className="h-full" />
       </Drawer>

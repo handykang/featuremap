@@ -2,6 +2,7 @@ import type { Card, Edge, EdgeChange, Flow } from '@featuremap/schema/browser'
 import { curveBetween, type EdgeGeometry } from './edge-curve'
 import {
   bandGapHeight,
+  outerTracksWidth,
   planColumns,
   planRows,
   traceEdges,
@@ -215,7 +216,9 @@ export function computeCanvasLayout(
   }
 
   const columns = planColumns(plan)
-  const places = packLanes(columns, flows.length)
+  const packed = packLanes(columns, flows.length)
+  const outerShift = Math.max(0, outerTracksWidth(columns, packed) - BOARD_PADDING)
+  const places = packed.map((place) => ({ ...place, x: place.x + outerShift }))
   const rows = planRows(plan, columns, places)
   const laneHeight = (lane: number) => LANE_PAD_TOP + rows.rowsHeight(lane)
 

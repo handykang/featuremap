@@ -37,7 +37,7 @@ function slotOffsets(count: number, trunkIndex: number, reach: number): number[]
 
 export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reach: number): SlotPlan {
   const claimsByCorridor = new Map<string, SlotClaim[]>()
-  const exitOffsets = new Map<string, number>()
+  const exitSlots = new Map<string, EntrySlot>()
   const entrySlots = new Map<SideRoute, EntrySlot>()
   const claim = (card: GridCard, leftCol: number, next: SlotClaim) => {
     const corridor = `${card.lane}|${card.row}|${leftCol}`
@@ -49,7 +49,7 @@ export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reac
     claim(from, from.col, {
       origin: from.row,
       isTrunk: true,
-      place: ({ offset }) => exitOffsets.set(from.id, offset),
+      place: (slot) => exitSlots.set(from.id, slot),
     })
   }
   for (const route of routes) {
@@ -72,10 +72,9 @@ export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reac
     )
   }
 
-  const exitOffset = ({ id }: GridCard) => exitOffsets.get(id) ?? 0
+  const exitSlot = ({ id }: GridCard) => exitSlots.get(id) ?? { offset: 0, lane: 0, laneCount: 1 }
   return {
-    exitOffset,
-    entrySlot: (route) =>
-      entrySlots.get(route) ?? { offset: exitOffset(route.request.from), lane: 0, laneCount: 1 },
+    exitOffset: (card) => exitSlot(card).offset,
+    entrySlot: (route) => entrySlots.get(route) ?? exitSlot(route.request.from),
   }
 }

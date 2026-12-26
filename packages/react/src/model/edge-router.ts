@@ -80,7 +80,8 @@ const BELOW_LANE = 1e6
 const ARRIVING_ORDER = 1e4
 const LABEL_HEIGHT = 21
 const BAND_MARGIN = 14
-const OUTER_MARGIN_X = 34
+const OUTER_MARGIN = 14
+const MIN_OUTER_X = 6
 
 const rowLevel = (row: number, offset: number) => row * ROW_LEVELS + offset
 const channelLevel = (row: number) => (row + 0.5) * ROW_LEVELS
@@ -248,6 +249,17 @@ export function bandGapHeight(tracks: TrackPlan, minHeight: number): number {
   return Math.max(minHeight, BAND_MARGIN * 2 + Math.max(0, tracks.count - 1) * TRACK_GAP)
 }
 
+function listOuterNets(columns: ColumnPlan, places: readonly LanePlace[]): string[] {
+  const isCrossingBands = ({ kind, request: { from, to } }: EdgeRoute) =>
+    kind === 'cross-flow' && places[from.lane]?.band !== places[to.lane]?.band
+  return [...new Set(columns.routes.filter(isCrossingBands).map(({ request }) => request.from.id))]
+}
+
+export function outerTracksWidth(columns: ColumnPlan, places: readonly LanePlace[]): number {
+  const { length } = listOuterNets(columns, places)
+  return length === 0 ? 0 : MIN_OUTER_X + OUTER_MARGIN + (length - 1) * TRACK_GAP
+}
+
 export interface CanvasFrame {
   lanes: readonly LaneFrame[]
   bandBottoms: readonly number[]
@@ -259,13 +271,8 @@ export function traceEdges(
   rows: RowPlan,
   { lanes, bandBottoms }: CanvasFrame,
 ): EdgeGeometry[] {
-  const outerNets = [
-    ...new Set(
-      columns.routes
-        .filter(({ kind, request: { from, to } }) => kind === 'cross-flow' && lanes[from.lane]?.band !== lanes[to.lane]?.band)
-        .map(({ request }) => request.from.id),
-    ),
-  ]
+  const outerNets = listOuterNets(columns, lanes)
+  const boardLeft = Math.min(...lanes.map(({ x }) => x))
   const cardX = ({ lane, col }: GridCard) => at(lanes, lane).x + columns.colX(lane, col)
   const cardY = ({ lane, row }: GridCard) => at(lanes, lane).y + rows.rowY(lane, row)
   const centerY = (card: GridCard) => cardY(card) + metrics.nodeHeight / 2
@@ -304,7 +311,7 @@ export function traceEdges(
         const toBand = at(lanes, to.lane).band
         const leavingY = bandY(fromBand, from.id)
         const arrivingY = bandY(toBand, from.id)
-        const outerX = OUTER_MARGIN_X - outerNets.indexOf(from.id) * TRACK_GAP
+        const outerX = boardLeft - OUTER_MARGIN - outerNets.indexOf(from.id) * TRACK_GAP
         const viaMargin =
           fromBand === toBand
             ? []
