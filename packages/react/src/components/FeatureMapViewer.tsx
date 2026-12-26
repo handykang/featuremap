@@ -283,6 +283,7 @@ function ViewerShell({
             <CanvasView
               meta={document.meta}
               flows={canvasFlows}
+              edgeStyle={edgeStyle}
               allFlows={viewModel.targetFlows}
               selectedFlowId={selectedFlowId}
               selectedCardId={selection?.cardId ?? null}
@@ -292,7 +293,6 @@ function ViewerShell({
               cardChangesByKey={viewModel.cardChangesByKey}
               edgeChangesByKey={viewModel.edgeChangesByKey}
               areShortcutsEnabled={keyboardShortcuts && !isDrawerOpen && !isSearchOpen && !isSidebarOpen}
-              edgeStyle={edgeStyle}
               resolveImageUrl={resolveImageUrl}
               onSelectFlow={setSelectedFlowId}
               onSelectCard={handleSelectCard}
