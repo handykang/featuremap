@@ -1,5 +1,20 @@
 import type { Card, Edge, EdgeChange, Flow } from '@featuremap/schema/browser'
+import { curveBetween, type EdgeGeometry } from './edge-curve'
+import {
+  bandGapHeight,
+  outerTracksWidth,
+  planColumns,
+  planRows,
+  traceEdges,
+  type ColumnPlan,
+  type EdgePlanInput,
+  type GridMetrics,
+  type LanePlace,
+} from './edge-router'
+import type { GridCard } from './edge-routes'
 import { edgeDiffKey } from './versions'
+
+export type EdgeStyle = 'orthogonal' | 'curved'
 
 export const CANVAS_NODE_WIDTH = 264
 export const CANVAS_NODE_HEIGHT = 188
@@ -10,6 +25,21 @@ const LANE_PAD_TOP = 48
 const LANE_PAD_BOTTOM = 28
 const LANE_GAP = 40
 const BOARD_PADDING = 48
+const MIN_BAND_WIDTH = 1520
+const LABEL_PADDING = 18
+const LATIN_CHAR_WIDTH = 6.3
+const WIDE_CHAR_WIDTH = 10
+const FIRST_WIDE_CHAR = '\u1100'
+
+const GRID_METRICS: GridMetrics = {
+  nodeWidth: CANVAS_NODE_WIDTH,
+  nodeHeight: CANVAS_NODE_HEIGHT,
+  colGap: COL_GAP,
+  rowGap: ROW_GAP,
+  padLeft: LANE_PAD_X,
+  padRight: LANE_PAD_X,
+  padBottom: LANE_PAD_BOTTOM,
+}
 
 export interface PositionedCard {
   flowId: string
@@ -80,198 +110,189 @@ function assignGridPositions(cards: Card[]): Map<string, GridPoint> {
   return result
 }
 
-function computeEdgeGeometry(from: PositionedCard, to: PositionedCard): {
-  path: string
-  labelX: number
-  labelY: number
-} {
-  const dx = to.x - from.x
-  const dy = to.y - from.y
-
-  if (Math.abs(dx) >= Math.abs(dy) && dx >= 0) {
-    const startX = from.x + from.width
-    const startY = from.y + from.height / 2
-    const endX = to.x
-    const endY = to.y + to.height / 2
-    const bend = Math.max(36, Math.abs(endX - startX) * 0.45)
-    return {
-      path: `M ${startX} ${startY} C ${startX + bend} ${startY}, ${endX - bend} ${endY}, ${endX} ${endY}`,
-      labelX: (startX + endX) / 2,
-      labelY: (startY + endY) / 2 - 14,
-    }
-  }
-
-  if (Math.abs(dx) >= Math.abs(dy) && dx < 0) {
-    const startX = from.x + from.width / 2
-    const startY = from.y + from.height
-    const endX = to.x + to.width / 2
-    const endY = to.y + to.height
-    const drop = 44
-    return {
-      path: `M ${startX} ${startY} C ${startX} ${startY + drop}, ${endX} ${endY + drop}, ${endX} ${endY}`,
-      labelX: (startX + endX) / 2,
-      labelY: Math.max(startY, endY) + drop - 10,
-    }
-  }
-
-  if (dy >= 0) {
-    const startX = from.x + from.width / 2
-    const startY = from.y + from.height
-    const endX = to.x + to.width / 2
-    const endY = to.y
-    const bend = Math.max(28, Math.abs(endY - startY) * 0.45)
-    return {
-      path: `M ${startX} ${startY} C ${startX} ${startY + bend}, ${endX} ${endY - bend}, ${endX} ${endY}`,
-      labelX: (startX + endX) / 2,
-      labelY: (startY + endY) / 2,
-    }
-  }
-
-  const startX = from.x + from.width / 2
-  const startY = from.y
-  const endX = to.x + to.width / 2
-  const endY = to.y + to.height
-  const bend = Math.max(28, Math.abs(startY - endY) * 0.45)
-  return {
-    path: `M ${startX} ${startY} C ${startX} ${startY - bend}, ${endX} ${endY + bend}, ${endX} ${endY}`,
-    labelX: (startX + endX) / 2,
-    labelY: (startY + endY) / 2,
-  }
+interface FlowEdge {
+  flowId: string
+  edge: Edge
+  diffType?: EdgeChange['type']
 }
 
-function layoutFlowEdges(
-  flow: Flow,
-  nodeMap: ReadonlyMap<string, PositionedCard>,
-  edgeChangesByKey: ReadonlyMap<string, EdgeChange>,
-): PositionedEdge[] {
-  const positioned: PositionedEdge[] = []
-  const pushEdge = (edge: Edge, diffType?: EdgeChange['type']) => {
-    const fromNode = nodeMap.get(edge.from)
-    const toNode = nodeMap.get(edge.to)
-    if (!fromNode || !toNode) return
-    const geometry = computeEdgeGeometry(fromNode, toNode)
-    positioned.push({
-      key: edgeDiffKey(flow.id, edge.from, edge.to, edge.label),
-      flowId: flow.id,
-      from: edge.from,
-      to: edge.to,
-      ...(edge.label !== undefined ? { label: edge.label } : {}),
-      ...geometry,
-      ...(diffType ? { diffType } : {}),
-    })
-  }
+function listFlowEdges(flow: Flow, edgeChangesByKey: ReadonlyMap<string, EdgeChange>): FlowEdge[] {
+  const keyOf = (edge: Edge) => edgeDiffKey(flow.id, edge.from, edge.to, edge.label)
+  const present = flow.edges.map((edge): FlowEdge => {
+    const change = edgeChangesByKey.get(keyOf(edge))
+    return { flowId: flow.id, edge, ...(change ? { diffType: change.type } : {}) }
+  })
+  const presentKeys = new Set(flow.edges.map(keyOf))
+  const removed = [...edgeChangesByKey].flatMap(([key, change]): FlowEdge[] =>
+    key.startsWith(`${flow.id}\u0000`) && change.type === 'removed' && change.before && !presentKeys.has(key)
+      ? [{ flowId: flow.id, edge: change.before, diffType: 'removed' }]
+      : [],
+  )
+  return [...present, ...removed]
+}
 
-  for (const edge of flow.edges) {
-    const change = edgeChangesByKey.get(edgeDiffKey(flow.id, edge.from, edge.to, edge.label))
-    pushEdge(edge, change?.type)
-  }
+function estimateLabelWidth({ edge, diffType }: FlowEdge): number {
+  if (!edge.label) return 0
+  const text = diffType === 'added' ? `+ ${edge.label}` : edge.label
+  const textWidth = [...text].reduce(
+    (sum, char) => sum + (char >= FIRST_WIDE_CHAR ? WIDE_CHAR_WIDTH : LATIN_CHAR_WIDTH),
+    0,
+  )
+  return Math.ceil(textWidth) + LABEL_PADDING
+}
 
-  for (const [key, change] of edgeChangesByKey.entries()) {
-    if (key.startsWith(`${flow.id}\u0000`) && change.type === 'removed' && change.before) {
-      const existsInFlow = flow.edges.some(
-        (edge) =>
-          edge.from === change.from &&
-          edge.to === change.to &&
-          (edge.label ?? '') === (change.label ?? ''),
-      )
-      if (!existsInFlow) {
-        pushEdge(change.before, 'removed')
-      }
+interface PlacedCard extends GridCard {
+  flow: Flow
+  card: Card
+}
+
+interface RoutableEdge extends FlowEdge {
+  from: PlacedCard
+  to: PlacedCard
+}
+
+function placeOnGrid(flow: Flow, lane: number): PlacedCard[] {
+  const positions = assignGridPositions(flow.cards)
+  return flow.cards.map((card) => {
+    const { col, row } = positions.get(card.id) ?? { col: 0, row: 0 }
+    return { id: `${flow.id}\u0000${card.id}`, lane, col, row, flow, card }
+  })
+}
+
+function connectCards(flowEdges: readonly FlowEdge[], cards: readonly PlacedCard[]): RoutableEdge[] {
+  const byGridId = new Map(cards.map((card) => [card.id, card]))
+  const byCardId = new Map(cards.map((card) => [card.card.id, card]))
+  return flowEdges.flatMap((flowEdge) => {
+    const find = (cardId: string) => byGridId.get(`${flowEdge.flowId}\u0000${cardId}`) ?? byCardId.get(cardId)
+    const from = find(flowEdge.edge.from)
+    const to = find(flowEdge.edge.to)
+    return from && to ? [{ ...flowEdge, from, to }] : []
+  })
+}
+
+function packLanes(columns: ColumnPlan, laneCount: number): LanePlace[] {
+  const widths = Array.from({ length: laneCount }, (_, lane) => columns.laneWidth(lane))
+  const maxRight = Math.max(MIN_BAND_WIDTH, ...widths) + BOARD_PADDING
+  const places: LanePlace[] = []
+  let x = BOARD_PADDING
+  let band = 0
+  for (const width of widths) {
+    if (x > BOARD_PADDING && x + width > maxRight) {
+      x = BOARD_PADDING
+      band += 1
     }
+    places.push({ x, band })
+    x += width + LANE_GAP
   }
-  return positioned
+  return places
 }
 
 export function computeCanvasLayout(
   flows: Flow[],
   edgeChangesByKey: ReadonlyMap<string, EdgeChange>,
+  edgeStyle: EdgeStyle = 'orthogonal',
 ): CanvasLayout {
   if (flows.length === 0) {
     return { width: 960, height: 540, lanes: [], nodes: [], edges: [] }
   }
 
-  const lanes: PositionedLane[] = []
-  const nodes: PositionedCard[] = []
-  const edges: PositionedEdge[] = []
+  const cards = flows.flatMap(placeOnGrid)
+  const flowEdges = flows.flatMap((flow) => listFlowEdges(flow, edgeChangesByKey))
+  const edges = connectCards(flowEdges, cards)
+  const plan: EdgePlanInput = {
+    metrics: GRID_METRICS,
+    lanes: flows.map((_, lane) => {
+      const own = cards.filter((card) => card.lane === lane)
+      return {
+        cols: Math.max(0, ...own.map(({ col }) => col)) + 1,
+        rows: Math.max(0, ...own.map(({ row }) => row)) + 1,
+      }
+    }),
+    cards,
+    edges:
+      edgeStyle === 'curved'
+        ? []
+        : edges.map((edge) => ({ from: edge.from, to: edge.to, labelWidth: estimateLabelWidth(edge) })),
+  }
 
-  const measured = flows.map((flow) => {
-    const positions = assignGridPositions(flow.cards)
-    const maxCol = Math.max(0, ...[...positions.values()].map((point) => point.col))
-    const maxRow = Math.max(0, ...[...positions.values()].map((point) => point.row))
-    const innerWidth =
-      (maxCol + 1) * CANVAS_NODE_WIDTH + Math.max(0, maxCol) * COL_GAP
-    const innerHeight =
-      (maxRow + 1) * CANVAS_NODE_HEIGHT + Math.max(0, maxRow) * ROW_GAP
+  const columns = planColumns(plan)
+  const packed = packLanes(columns, flows.length)
+  const outerShift = Math.max(0, outerTracksWidth(columns, packed) - BOARD_PADDING)
+  const places = packed.map((place) => ({ ...place, x: place.x + outerShift }))
+  const rows = planRows(plan, columns, places)
+  const laneHeight = (lane: number) => LANE_PAD_TOP + rows.rowsHeight(lane)
+
+  const lastBand = places.at(-1)?.band ?? 0
+  const bandTops: number[] = []
+  const bandBottoms: number[] = []
+  let height = BOARD_PADDING
+  for (let band = 0; band <= lastBand; band += 1) {
+    const tallest = Math.max(...places.map((place, lane) => (place.band === band ? laneHeight(lane) : 0)))
+    bandTops.push(height)
+    bandBottoms.push(height + tallest)
+    height += tallest + bandGapHeight(rows.bandTracks(band), band === lastBand ? BOARD_PADDING : LANE_GAP)
+  }
+
+  const lanes = flows.map((flow, lane): PositionedLane => {
+    const { x, band } = places[lane] ?? { x: BOARD_PADDING, band: 0 }
     return {
-      flow,
-      positions,
-      laneWidth: innerWidth + LANE_PAD_X * 2,
-      laneHeight: innerHeight + LANE_PAD_TOP + LANE_PAD_BOTTOM,
+      flowId: flow.id,
+      title: flow.title,
+      ...(flow.group !== undefined ? { group: flow.group } : {}),
+      x,
+      y: bandTops[band] ?? BOARD_PADDING,
+      width: columns.laneWidth(lane),
+      height: laneHeight(lane),
     }
   })
 
-  const maxRowWidth = Math.max(
-    1520,
-    ...measured.map((item) => item.laneWidth),
-  )
-
-  let cursorX = BOARD_PADDING
-  let cursorY = BOARD_PADDING
-  let rowHeight = 0
-  let maxRight = 0
-
-  for (const item of measured) {
-    const canPackSideBySide =
-      flows.length > 1 &&
-      cursorX > BOARD_PADDING &&
-      cursorX + item.laneWidth <= maxRowWidth + BOARD_PADDING
-
-    if (!canPackSideBySide && cursorX > BOARD_PADDING) {
-      cursorX = BOARD_PADDING
-      cursorY += rowHeight + LANE_GAP
-      rowHeight = 0
-    }
-
-    const laneX = cursorX
-    const laneY = cursorY
-    lanes.push({
-      flowId: item.flow.id,
-      title: item.flow.title,
-      ...(item.flow.group !== undefined ? { group: item.flow.group } : {}),
-      x: laneX,
-      y: laneY,
-      width: item.laneWidth,
-      height: item.laneHeight,
-    })
-
-    const nodeMap = new Map<string, PositionedCard>()
-    for (const card of item.flow.cards) {
-      const point = item.positions.get(card.id) ?? { col: 0, row: 0 }
-      const node: PositionedCard = {
-        flowId: item.flow.id,
-        flowTitle: item.flow.title,
+  const nodeByGridId = new Map(
+    cards.map(({ id, lane, col, row, flow, card }): [string, PositionedCard] => [
+      id,
+      {
+        flowId: flow.id,
+        flowTitle: flow.title,
         card,
-        x: laneX + LANE_PAD_X + point.col * (CANVAS_NODE_WIDTH + COL_GAP),
-        y: laneY + LANE_PAD_TOP + point.row * (CANVAS_NODE_HEIGHT + ROW_GAP),
+        x: (lanes[lane]?.x ?? 0) + columns.colX(lane, col),
+        y: (lanes[lane]?.y ?? 0) + LANE_PAD_TOP + rows.rowY(lane, row),
         width: CANVAS_NODE_WIDTH,
         height: CANVAS_NODE_HEIGHT,
-      }
-      nodes.push(node)
-      nodeMap.set(card.id, node)
-    }
+      },
+    ]),
+  )
 
-    edges.push(...layoutFlowEdges(item.flow, nodeMap, edgeChangesByKey))
-
-    cursorX += item.laneWidth + LANE_GAP
-    rowHeight = Math.max(rowHeight, item.laneHeight)
-    maxRight = Math.max(maxRight, laneX + item.laneWidth)
-  }
+  const geometries: EdgeGeometry[] =
+    edgeStyle === 'curved'
+      ? edges.flatMap(({ from, to }) => {
+          const fromNode = nodeByGridId.get(from.id)
+          const toNode = nodeByGridId.get(to.id)
+          return fromNode && toNode ? [curveBetween(fromNode, toNode)] : []
+        })
+      : traceEdges(plan, columns, rows, {
+          lanes: places.map((place, lane) => ({ ...place, y: (lanes[lane]?.y ?? 0) + LANE_PAD_TOP })),
+          bandBottoms,
+        })
 
   return {
-    width: maxRight + BOARD_PADDING,
-    height: cursorY + rowHeight + BOARD_PADDING,
+    width: Math.max(...lanes.map((lane) => lane.x + lane.width)) + BOARD_PADDING,
+    height,
     lanes,
-    nodes,
-    edges,
+    nodes: [...nodeByGridId.values()],
+    edges: geometries.flatMap((geometry, index): PositionedEdge[] => {
+      const routed = edges[index]
+      if (!routed) return []
+      const { flowId, edge, diffType } = routed
+      return [
+        {
+          key: edgeDiffKey(flowId, edge.from, edge.to, edge.label),
+          flowId,
+          from: edge.from,
+          to: edge.to,
+          ...(edge.label !== undefined ? { label: edge.label } : {}),
+          ...geometry,
+          ...(diffType ? { diffType } : {}),
+        },
+      ]
+    }),
   }
 }

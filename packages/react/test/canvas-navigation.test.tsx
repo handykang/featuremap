@@ -47,6 +47,17 @@ describe('canvas navigation', () => {
     expect(position()).toBe('9 cards')
   })
 
+  it.each([
+    { edgeStyle: undefined, isCurved: false },
+    { edgeStyle: 'curved', isCurved: true },
+  ] as const)('draws connections with edgeStyle $edgeStyle', ({ edgeStyle, isCurved }) => {
+    show({ edgeStyle })
+
+    const lines = [...document.querySelectorAll('.origin-top-left path[marker-end]')]
+    expect(lines).not.toHaveLength(0)
+    expect(lines.every((line) => line.getAttribute('d')?.includes(' C ') === isCurved)).toBe(true)
+  })
+
   it('walks through cards with the arrow keys and moves the camera', () => {
     show()
     const start = world()

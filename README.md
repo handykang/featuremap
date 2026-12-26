@@ -137,6 +137,8 @@ export function Flows() {
 }
 ```
 
+The viewer fills its parent. For a full-screen page, give the parent `height: 100dvh` rather than `100vh`, so the phone address bar does not cover the bottom bar.
+
 ## Move around the canvas
 
 The bar at the bottom has one tick per card, in flow order. Slide over the ticks to preview screens, then click (or lift your finger) to fly there. With Diff on, ticks are colored by status and the preview names it. The location at the top switches flows.
@@ -150,6 +152,8 @@ The bar at the bottom has one tick per card, in flow order. Slide over the ticks
 | `⌘K` | Search |
 
 Shortcuts pause while you type or a panel is open. In an embedded viewer, pass `keyboardShortcuts={false}` to turn off the canvas keys (`⌘K` stays).
+
+Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 
 ## CLI reference
 
