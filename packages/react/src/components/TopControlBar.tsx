@@ -51,7 +51,7 @@ export function TopControlBar({
   const canCompare = comparableBaseVersions.length > 0
 
   return (
-    <header className="relative z-30 flex h-[52px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border bg-card px-3.5 max-md:scrollbar-hide max-md:overflow-x-auto">
+    <header className="relative z-30 flex h-[52px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border bg-card px-3.5 max-md:gap-1.5 max-md:px-2.5 max-md:scrollbar-hide max-md:overflow-x-auto">
       <button
         type="button"
         aria-label="Open sidebar"
@@ -85,9 +85,9 @@ export function TopControlBar({
         </nav>
       </div>
 
-      <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-nowrap items-center gap-1.5 max-md:flex-1">
         <Select value={targetVersion} onValueChange={onTargetVersionChange}>
-          <SelectTrigger className="h-8 min-w-[96px] gap-1 rounded-lg border-border-strong bg-card px-2 font-mono text-[12px] font-semibold shadow-xs">
+          <SelectTrigger className="h-8 min-w-[96px] gap-1 max-md:min-w-[68px] max-md:gap-0.5 max-md:px-1.5 rounded-lg border-border-strong bg-card px-2 font-mono text-[12px] font-semibold shadow-xs">
             <SelectValue placeholder="Version" />
           </SelectTrigger>
           <SelectContent className="z-50 min-w-[172px] border border-border bg-popover text-popover-foreground shadow-lg">
@@ -108,7 +108,7 @@ export function TopControlBar({
 
         <div
           className={cn(
-            'inline-flex h-8 shrink-0 flex-nowrap items-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors',
+            'inline-flex h-8 shrink-0 flex-nowrap items-center gap-1.5 rounded-lg border px-2 text-xs max-md:gap-1 max-md:px-1.5 font-medium transition-colors',
             isDiffEnabled
               ? 'border-indigo-300 bg-card shadow-xs dark:border-indigo-400/40 dark:bg-indigo-500/10'
               : 'border-border bg-muted/70',
@@ -121,7 +121,12 @@ export function TopControlBar({
             ariaLabel="Toggle diff mode"
             className="[&_button]:h-4 [&_button]:w-7 [&_button]:px-0.5 [&_button>div]:size-3"
           />
-          <span className="inline-flex items-center gap-1 whitespace-nowrap text-foreground">
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 whitespace-nowrap text-foreground',
+              isDiffEnabled && canCompare && 'max-md:hidden',
+            )}
+          >
             <GitCompareArrows className="size-3.5 text-muted-foreground" />
             Diff
           </span>
@@ -129,7 +134,7 @@ export function TopControlBar({
           {isDiffEnabled && canCompare && baseVersion && (
             <>
               <Select value={baseVersion} onValueChange={onBaseVersionChange}>
-                <SelectTrigger className="h-6 min-w-[74px] gap-1 rounded-md border-border bg-muted/80 px-1.5 font-mono text-[11px] font-medium">
+                <SelectTrigger className="h-6 min-w-[74px] gap-1 max-md:min-w-[60px] max-md:gap-0.5 max-md:px-1 rounded-md border-border bg-muted/80 px-1.5 font-mono text-[11px] font-medium">
                   <SelectValue placeholder="Base" />
                 </SelectTrigger>
                 <SelectContent className="z-50 min-w-[140px] border border-border bg-popover text-popover-foreground shadow-lg">

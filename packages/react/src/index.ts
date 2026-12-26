@@ -19,7 +19,13 @@ export {
   type SearchCardEntry,
 } from './model/filter'
 export { evaluateFreshness, latestCheckedDate, type FreshnessStatus } from './model/freshness'
-export { computeCanvasLayout, type CanvasLayout, type PositionedCard, type PositionedEdge } from './model/canvas-layout'
+export {
+  computeCanvasLayout,
+  type CanvasLayout,
+  type EdgeStyle,
+  type PositionedCard,
+  type PositionedEdge,
+} from './model/canvas-layout'
 export {
   formatCardAgentContextJson,
   formatCardAgentContextMarkdown,

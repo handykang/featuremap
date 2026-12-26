@@ -64,6 +64,7 @@ describe('CanvasView', () => {
         flowChangesById={new Map()}
         edgeChangesByKey={new Map()}
         areShortcutsEnabled
+        edgeStyle="orthogonal"
         onSelectFlow={() => {}}
         onSelectCard={() => {}}
       />,

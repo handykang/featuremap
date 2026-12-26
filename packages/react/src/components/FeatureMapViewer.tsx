@@ -8,6 +8,7 @@ import {
   listComparableBaseVersions,
   listVersionOptions,
 } from '../model/versions'
+import type { EdgeStyle } from '../model/canvas-layout'
 import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
 import { ThemeProvider, type ThemeMode } from '../lib/theme'
 import { cn } from '../lib/utils'
@@ -39,6 +40,7 @@ export interface FeatureMapViewerProps {
   onLinkStateChange?: (state: ViewerLinkState) => void
   buildShareUrl?: (state: ViewerLinkState) => string
   keyboardShortcuts?: boolean
+  edgeStyle?: EdgeStyle
 }
 
 interface SelectedCardRef {
@@ -75,6 +77,7 @@ function ViewerShell({
   onLinkStateChange,
   buildShareUrl,
   keyboardShortcuts = true,
+  edgeStyle = 'orthogonal',
 }: Omit<FeatureMapViewerProps, 'defaultTheme'>) {
   const effectiveNow = useMemo(() => now ?? new Date(), [now])
   const versionOptions = useMemo(() => listVersionOptions(document), [document])
@@ -289,6 +292,7 @@ function ViewerShell({
               cardChangesByKey={viewModel.cardChangesByKey}
               edgeChangesByKey={viewModel.edgeChangesByKey}
               areShortcutsEnabled={keyboardShortcuts && !isDrawerOpen && !isSearchOpen && !isSidebarOpen}
+              edgeStyle={edgeStyle}
               resolveImageUrl={resolveImageUrl}
               onSelectFlow={setSelectedFlowId}
               onSelectCard={handleSelectCard}
@@ -303,7 +307,7 @@ function ViewerShell({
         onOpenChange={setIsSidebarOpen}
         side="left"
         ariaLabel="Sidebar"
-        className="w-[240px] p-0"
+        className="w-[240px] p-0 pb-[env(safe-area-inset-bottom)]"
       >
         <SidebarNav {...sidebarProps} className="h-full" />
       </Drawer>

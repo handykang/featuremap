@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react'
 import { dotGapOnScreen, frameRect, zoomAt, type CanvasCamera, type Insets } from '../model/canvas-camera'
-import { computeCanvasLayout, type CanvasLayout, type PositionedCard } from '../model/canvas-layout'
+import { computeCanvasLayout, type CanvasLayout, type EdgeStyle, type PositionedCard } from '../model/canvas-layout'
 import { acceptsCanvasShortcut, resolveCanvasShortcut, type CanvasShortcut } from '../model/canvas-shortcuts'
 import {
   hasVisibleCard,
@@ -46,6 +46,7 @@ export interface CanvasViewProps {
   cardChangesByKey: ReadonlyMap<string, CardChange>
   edgeChangesByKey: ReadonlyMap<string, EdgeChange>
   areShortcutsEnabled: boolean
+  edgeStyle: EdgeStyle
   resolveImageUrl?: (path: string) => string
   onSelectFlow: (flowId: string) => void
   onSelectCard: (flowId: string, cardId: string) => void
@@ -132,6 +133,7 @@ export function CanvasView({
   cardChangesByKey,
   edgeChangesByKey,
   areShortcutsEnabled,
+  edgeStyle,
   resolveImageUrl,
   onSelectFlow,
   onSelectCard,
@@ -151,7 +153,10 @@ export function CanvasView({
 
   const visibleChanges = isDiffEnabled ? cardChangesByKey : NO_CHANGES
   const visibleEdgeChanges = isDiffEnabled ? edgeChangesByKey : NO_CHANGES
-  const layout = useMemo(() => computeCanvasLayout(flows, visibleEdgeChanges), [flows, visibleEdgeChanges])
+  const layout = useMemo(
+    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle),
+    [flows, visibleEdgeChanges, edgeStyle],
+  )
   const cards = useMemo(
     () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),
     [layout, visibleChanges, isDiffEnabled],
