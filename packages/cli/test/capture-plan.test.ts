@@ -88,6 +88,20 @@ describe('planCaptures', () => {
     expect(() => planCaptures(makeDocument(), {}, EVERYTHING, undefined)).toThrow(/--base-url/)
   })
 
+  it('opens another site only when the capture config says so', () => {
+    const document = makeDocument()
+    const outside = 'https://attacker.example/'
+    for (const path of [outside, 'http://[broken']) {
+      document.flows[0]!.cards[0]!.views!.web = { path }
+      const [item] = planCaptures(document, {}, { ...EVERYTHING, columns: ['web'] }, BASE)
+      expect(item).toMatchObject({ kind: 'skip', reason: expect.stringContaining(path) })
+    }
+
+    const allowed = plan({ cards: ['home'], columns: ['web'] }, { cards: { home: { path: outside } } })
+
+    expect(allowed).toMatchObject([{ kind: 'shot', url: outside }])
+  })
+
   it('uses the card address and the skip reason from the config', () => {
     const config = { cards: { none: { path: '/none' }, cart: { skip: 'needs a payment' } } }
 

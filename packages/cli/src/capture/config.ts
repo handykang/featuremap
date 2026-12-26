@@ -124,8 +124,12 @@ export async function loadCaptureConfig(root: string, explicitFile: string | und
   return parseCaptureConfig(module.default, path.basename(file))
 }
 
+export function ownValue<T>(record: Record<string, T> | undefined, key: string): T | undefined {
+  return record && Object.hasOwn(record, key) ? record[key] : undefined
+}
+
 export function resolveSettings(config: CaptureConfig, meta: Meta, column: Column, cardId: string): ResolvedSettings {
-  const layers = [config, config.columns?.[column.key] ?? {}, config.cards?.[cardId] ?? {}]
+  const layers = [config, ownValue(config.columns, column.key) ?? {}, ownValue(config.cards, cardId) ?? {}]
   const pick = <K extends keyof CaptureSettings>(key: K) =>
     layers.reduce<CaptureSettings[K] | undefined>((value, layer) => layer[key] ?? value, undefined)
   const steps = (key: 'beforeOpen' | 'afterOpen') => layers.flatMap((layer) => layer[key] ?? [])

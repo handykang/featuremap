@@ -12,8 +12,9 @@ export function areFontsAndImagesReady(): boolean {
   return (
     document.fonts.status === 'loaded' &&
     [...document.images].every((image) => {
-      const { top, bottom } = image.getBoundingClientRect()
-      return image.complete || bottom <= 0 || top >= window.innerHeight
+      const { top, bottom, left, right } = image.getBoundingClientRect()
+      const isOnScreen = bottom > 0 && right > 0 && top < window.innerHeight && left < window.innerWidth
+      return image.complete || !isOnScreen
     })
   )
 }

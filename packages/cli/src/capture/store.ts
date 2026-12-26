@@ -1,4 +1,4 @@
-import { access, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { access, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { FLOWS_DIR_NAME, type FeatureMapDocument, type Flow, type ResolvedTarget } from '@featuremap/schema'
 import { isLocalImage, listLocalImages, resolveAssetPath } from '../bundle.js'
@@ -48,7 +48,7 @@ export async function chooseImagePath(root: string, document: FeatureMapDocument
 
   if (current && currentFile && hasSupportedFormat && usesOf(currentFile) === 1) return current
 
-  const directory = current && currentFile ? path.posix.dirname(current) : DEFAULT_SHOTS_DIR
+  const directory = current && currentFile && hasSupportedFormat ? path.posix.dirname(current) : DEFAULT_SHOTS_DIR
   const extension = current && hasSupportedFormat ? path.posix.extname(current) : DEFAULT_EXTENSION
   const name = `${fileNamePart(target.cardId)}-${fileNamePart(target.column)}`
   for (let attempt = 1; ; attempt += 1) {
@@ -59,12 +59,9 @@ export async function chooseImagePath(root: string, document: FeatureMapDocument
 }
 
 export async function readCurrentImage(root: string, target: CaptureTarget): Promise<Buffer | null> {
-  const file = target.image ? resolveAssetPath(root, target.image) : null
-  if (!file) return null
-  return readFile(file).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return null
-    throw error
-  })
+  const file = target.image && isLocalImage(target.image) ? resolveAssetPath(root, target.image) : null
+  const isFile = file !== null && (await stat(file).then((info) => info.isFile(), () => false))
+  return isFile ? readFile(file) : null
 }
 
 async function flowFiles({ kind, root, entry }: ResolvedTarget): Promise<string[]> {

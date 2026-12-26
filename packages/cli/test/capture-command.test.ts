@@ -133,12 +133,22 @@ describe('capture', () => {
     expect(await readText('shots/cart-web.png')).toBe('new cart')
   })
 
-  it.each(['../../outside.png', '../../../etc/passwd'])('does not write to %s even when a card points there', async (image) => {
+  it.each(['../../outside.png', '../../../etc/passwd', 'shots', 'https://example.com/a.png'])('gives the card its own file when its image is %s', async (image) => {
     await writeJson('flows/main.json', { ...flow, cards: [{ id: 'home', title: 'Home', views: { web: { path: '/', image } } }] })
 
     await capture({ home: 'new home' })
 
     expect((await loadFeatureMap(root)).flows[0]!.cards[0]!.views!.web!.image).toBe('shots/home-web.png')
+  })
+
+  it('goes on with the other cards when one image cannot be written', async () => {
+    const blocked = { id: 'home', title: 'Home', views: { web: { path: '/', image: 'flows/main.json/a.png' } } }
+    await writeJson('flows/main.json', { ...flow, cards: [blocked, flow.cards[1]] })
+
+    const result = await capture({ home: 'new home', cart: 'new cart' })
+
+    expect(result).toMatchObject({ code: 1, stderr: expect.stringMatching(/^✗ home · web: could not save/) })
+    expect(await readText('shots/cart.png')).toBe('new cart')
   })
 
   it('updates a single-file map in place', async () => {

@@ -5,7 +5,7 @@ import { loadFeatureMap, resolveTarget } from '@featuremap/schema'
 import { openPlaywrightBrowser, type CaptureBrowser, type OpenCaptureBrowser, type ShotOutcome } from '../capture/browser.js'
 import { loadCaptureConfig } from '../capture/config.js'
 import { imageFormatOf } from '../capture/image-format.js'
-import { planCaptures, type CaptureShot, type CaptureSkip } from '../capture/plan.js'
+import { planCaptures, type CaptureShot, type CaptureSkip, type CaptureTarget } from '../capture/plan.js'
 import { readAhead } from '../capture/read-ahead.js'
 import { chooseImagePath, readCurrentImage, saveShot } from '../capture/store.js'
 import { formatDate, requirePath, UsageError, type CliIo } from '../io.js'
@@ -56,14 +56,28 @@ async function keepAttempt(
   if ('skipped' in attempted) return { ...identity, status: 'skipped', reason: attempted.skipped }
   if (!attempted.ok) return { ...identity, status: 'failed', reason: attempted.reason }
 
+  try {
+    return { ...identity, ...(await keepShot(target, item, attempted.png, browser, checkedAt)) }
+  } catch (error) {
+    return { ...identity, status: 'failed', reason: `could not save: ${error instanceof Error ? error.message : String(error)}` }
+  }
+}
+
+async function keepShot(
+  target: string,
+  item: CaptureTarget,
+  png: Buffer,
+  browser: CaptureBrowser,
+  checkedAt: string,
+): Promise<{ status: 'saved' | 'unchanged'; image: string }> {
   const resolved = await resolveTarget(target)
   const document = await loadFeatureMap(target)
   const image = await chooseImagePath(resolved.root, document, item)
   const previous = await readCurrentImage(resolved.root, item)
-  const { bytes, isSameAsBefore } = await browser.encode(attempted.png, imageFormatOf(image) ?? 'image/png', previous)
-  if (isSameAsBefore) return { ...identity, status: 'unchanged', image: item.image ?? image }
+  const { bytes, isSameAsBefore } = await browser.encode(png, imageFormatOf(image) ?? 'image/png', previous)
+  if (isSameAsBefore) return { status: 'unchanged', image: item.image ?? image }
   await saveShot(resolved, item, { image, bytes, checkedAt })
-  return { ...identity, status: 'saved', image }
+  return { status: 'saved', image }
 }
 
 export async function captureCommand(

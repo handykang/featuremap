@@ -162,7 +162,10 @@ async function openAndShoot(browser: Browser, shot: CaptureShot): Promise<Buffer
 
 export const openPlaywrightBrowser: OpenCaptureBrowser = async ({ searchFrom, launchOptions }) => {
   const browser = await launch(searchFrom, launchOptions)
-  const encoder = await browser.newPage()
+  const encoder = await browser.newPage().catch(async (error: unknown) => {
+    await browser.close()
+    throw error
+  })
   return {
     shoot: (shot) =>
       openAndShoot(browser, shot).then(

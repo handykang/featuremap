@@ -1,6 +1,6 @@
 import type { Card, Column, FeatureMapDocument } from '@featuremap/schema'
 import { UsageError } from '../io.js'
-import { resolveSettings, type CaptureConfig, type ResolvedSettings } from './config.js'
+import { ownValue, resolveSettings, type CaptureConfig, type ResolvedSettings } from './config.js'
 
 export interface CaptureSelection {
   cards: string[]
@@ -41,14 +41,12 @@ function assertKnown(option: string, requested: readonly string[], known: readon
 function selectColumns(document: FeatureMapDocument, config: CaptureConfig, requested: readonly string[]): Column[] {
   const { columns } = document.meta
   if (requested.length > 0) return columns.filter(({ key }) => requested.includes(key))
-  return columns.filter(({ key, kind }) => kind === 'web' || config.columns?.[key] !== undefined)
+  return columns.filter(({ key, kind }) => kind === 'web' || ownValue(config.columns, key) !== undefined)
 }
 
-function openableAddress(card: Card, column: Column, config: CaptureConfig): string | undefined {
-  const view = card.views?.[column.key]
+function addressOnCard(card: Card, column: Column): string | undefined {
   return (
-    config.cards?.[card.id]?.path ??
-    view?.path ??
+    card.views?.[column.key]?.path ??
     card.agent?.routes?.find((route) => route.startsWith('/') && !DYNAMIC_ROUTE.test(route))
   )
 }
@@ -84,20 +82,25 @@ export function planCaptures(
       const target = { cardId: card.id, title: card.title, column: column.key, image: view?.image }
       const skip = (reason: string): CaptureSkip[] => [{ kind: 'skip', ...target, reason }]
 
-      const cardSettings = config.cards?.[card.id]
+      const cardSettings = ownValue(config.cards, card.id)
       if (cardSettings?.skip) return skip(cardSettings.skip)
       if (view === undefined && !cardSettings?.path) return skip(`no views.${column.key} on this card`)
-      const address = openableAddress(card, column, config)
+      const trustedAddress = cardSettings?.path
+      const address = trustedAddress ?? addressOnCard(card, column)
       if (!address) return skip(`no address: set views.${column.key}.path or a path in the capture config`)
       if (ABSOLUTE_URL.test(address) && !HTTP_URL.test(address)) return skip(`not a web address: ${address}`)
 
-      const baseUrl = baseUrlOverride ?? config.columns?.[column.key]?.baseUrl ?? config.baseUrl
-      if (!baseUrl && !HTTP_URL.test(address)) {
+      const baseUrl = baseUrlOverride ?? ownValue(config.columns, column.key)?.baseUrl ?? config.baseUrl
+      if (!baseUrl) {
         throw new UsageError('featuremap capture: pass --base-url <url> or set baseUrl in the capture config')
       }
-      const url = joinUrl(baseUrl ?? address, address)
+      const url = joinUrl(baseUrl, address)
+      if (!URL.canParse(url)) return skip(`not a web address: ${address}`)
+      if (!trustedAddress && new URL(url).origin !== new URL(baseUrl).origin) {
+        return skip(`on another site: put this path in the capture config to allow it: ${address}`)
+      }
       const settings = resolveSettings(config, document.meta, column, card.id)
-      return [{ kind: 'shot', ...target, url, baseUrl: baseUrl ?? new URL(url).origin, settings }]
+      return [{ kind: 'shot', ...target, url, baseUrl, settings }]
     }),
   )
 }
