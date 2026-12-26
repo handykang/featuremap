@@ -137,6 +137,20 @@ export function Flows() {
 }
 ```
 
+## Move around the canvas
+
+The bar at the bottom has one tick per card, in flow order. Slide over the ticks to preview screens, then click (or lift your finger) to fly there. With Diff on, ticks are colored by status and the preview names it. The location at the top switches flows.
+
+| Key | Action |
+| --- | --- |
+| `←` `→` | Previous / next card |
+| `F` | Focus on one card; again or `Esc` returns to the earlier view |
+| `0` or `Shift+1` | Fit everything |
+| `+` `-` | Zoom |
+| `⌘K` | Search |
+
+Shortcuts pause while you type or a panel is open. In an embedded viewer, pass `keyboardShortcuts={false}` to turn off the canvas keys (`⌘K` stays).
+
 ## CLI reference
 
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.
