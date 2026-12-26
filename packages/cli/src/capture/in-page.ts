@@ -1,0 +1,44 @@
+/// <reference lib="dom" />
+/// <reference lib="dom.iterable" />
+export function seedRandom(): void {
+  let state = 1
+  Math.random = () => {
+    state = (state * 48271) % 2147483647
+    return state / 2147483647
+  }
+}
+
+export function areFontsAndImagesReady(): boolean {
+  return (
+    document.fonts.status === 'loaded' &&
+    [...document.images].every((image) => {
+      const { top, bottom, left, right } = image.getBoundingClientRect()
+      const isOnScreen = bottom > 0 && right > 0 && top < window.innerHeight && left < window.innerWidth
+      return image.complete || !isOnScreen
+    })
+  )
+}
+
+export async function decodeInPage(images: Array<string | null>) {
+  const toDataUrl = (blob: Blob) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(blob)
+    })
+  const base64Of = (dataUrl: string) => dataUrl.slice(dataUrl.indexOf(',') + 1)
+  const decode = async (base64: string) => {
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes]))
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const drawing = canvas.getContext('2d')!
+    drawing.drawImage(bitmap, 0, 0)
+    const { data, width } = drawing.getImageData(0, 0, canvas.width, canvas.height)
+    const losslessWebp = canvas.toDataURL('image/webp', 1)
+    return { width, pixels: base64Of(await toDataUrl(new Blob([data]))), losslessWebp: base64Of(losslessWebp) }
+  }
+  return Promise.all(images.map((image) => (image === null ? null : decode(image).catch(() => null))))
+}

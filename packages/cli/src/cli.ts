@@ -1,5 +1,6 @@
 import { FeatureMapValidationError, VersionResolutionError, formatIssue } from '@featuremap/schema'
 import { buildCommand } from './commands/build.js'
+import { captureCommand } from './commands/capture.js'
 import { devCommand } from './commands/dev.js'
 import { diffCommand } from './commands/diff.js'
 import { migrateCommand } from './commands/migrate.js'
@@ -17,6 +18,7 @@ Commands:
   query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
   dev      <path> [--port <n>] [--host <addr>] [--open]
   build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
+  capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
   migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]   (flow-docs → featuremap)
 
 <path> is a single featuremap JSON file or a directory containing featuremap.config.json.
@@ -29,6 +31,7 @@ const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> =
   query: queryCommand,
   dev: devCommand,
   build: buildCommand,
+  capture: (args, io) => captureCommand(args, io),
   migrate: migrateCommand,
 }
 

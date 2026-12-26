@@ -36,6 +36,7 @@ conditions = { who: audience keys[], when, where, what, why, how, ifBlocked }.
 - query <path> [--who a] [--route /p] [--flow id] [--card id] [--keyword q] [--format json|md]: AND-combined slice for agents; --route treats :id, [id], * as wildcards.
 - dev <path> [--port n] [--host addr] [--open]: live viewer with reload and error recovery.
 - build <path> [--out dir] [--base path] [--title text] [--json]: standalone static site.
+- capture <path> [--base-url url] [--card id]... [--flow id]... [--column key]... [--config file] [--json]: open each web view's path with Playwright (optional install) and save only changed screenshots; settings and per-card steps live in featuremap.capture.mjs next to the map; exit 1 if a card failed (its old image stays).
 - migrate <flows.json> --out <path> [--split] [--version v] [--force]: convert a flow-docs flows.json (access -> conditions: state->when, from->where, task->what, blocked->ifBlocked; column objects -> views). Prints a report of what to review by hand.
 
 ## Recommended agent workflow

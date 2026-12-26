@@ -21,6 +21,9 @@ jobs:
       - run: test -f apps/web/dist/index.html
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm test:e2e
+        env:
+          FEATUREMAP_E2E_CHANNEL: chrome
       - run: node packages/cli/dist/bin.js validate examples/single-file/featuremap.json
       - run: node packages/cli/dist/bin.js validate examples/multi-file
       - run: node packages/cli/dist/bin.js validate examples/photosorter

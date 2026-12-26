@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+import { hasSamePixels } from '../src/capture/same-pixels.js'
+
+const PIXELS = 100_000
+
+function repaint(pixelCount: number, step: number): Uint8ClampedArray {
+  const image = new Uint8ClampedArray(PIXELS * 4).fill(100)
+  for (let pixel = 0; pixel < pixelCount; pixel += 1) image[pixel * 4 + 1] = 100 + step
+  return image
+}
+
+describe('hasSamePixels', () => {
+  it.each([
+    ['nothing', 0, 0, true],
+    ['a few edge pixels by an invisible step', 10, 8, true],
+    ['one pixel by a visible step', 1, 9, false],
+    ['a whole area by an invisible step', 11, 1, false],
+  ])('compares images that differ in %s', (_name, pixelCount, step, expected) => {
+    expect(hasSamePixels(repaint(0, 0), repaint(pixelCount, step))).toBe(expected)
+  })
+
+  it('treats another size as another screen', () => {
+    expect(hasSamePixels(new Uint8Array(4), new Uint8Array(8))).toBe(false)
+  })
+})

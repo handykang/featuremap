@@ -13,6 +13,7 @@
     "build": "pnpm -r --workspace-concurrency=1 run build",
     "typecheck": "pnpm --filter @featuremap/schema run build && pnpm --filter @featuremap/react run build && pnpm -r run typecheck",
     "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "schema:generate": "pnpm --filter @featuremap/schema run schema:generate"
   },
   "devDependencies": {

@@ -28,16 +28,20 @@ function* flowsOf(document: FeatureMapDocument): Iterable<Flow> {
   }
 }
 
+export function isLocalImage(reference: string): boolean {
+  return !EXTERNAL_URL.test(reference)
+}
+
+export function listLocalImages(flows: Iterable<Flow>): string[] {
+  return [...flows].flatMap(({ cards }) =>
+    cards.flatMap(({ views }) =>
+      Object.values(views ?? {}).flatMap((view) => (view?.image && isLocalImage(view.image) ? [view.image] : [])),
+    ),
+  )
+}
+
 export function collectImageReferences(document: FeatureMapDocument): string[] {
-  const found = new Set<string>()
-  for (const flow of flowsOf(document)) {
-    for (const card of flow.cards) {
-      for (const view of Object.values(card.views ?? {})) {
-        if (view?.image && !EXTERNAL_URL.test(view.image)) found.add(view.image)
-      }
-    }
-  }
-  return [...found].sort()
+  return [...new Set(listLocalImages(flowsOf(document)))].sort()
 }
 
 export function resolveAssetPath(root: string, reference: string): string | null {
