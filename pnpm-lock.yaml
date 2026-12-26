@@ -129,6 +129,16 @@ importers:
         specifier: workspace:*
         version: link:../../apps/viewer
 
+  packages/pr-comment:
+    dependencies:
+      '@featuremap/schema':
+        specifier: workspace:*
+        version: link:../schema
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   packages/react:
     dependencies:
       '@featuremap/schema':

@@ -19,6 +19,7 @@ jobs:
       - run: test -f packages/react/dist/index.js
       - run: test -f packages/react/dist/styles.css
       - run: test -f apps/web/dist/index.html
+      - run: git diff --exit-code -- actions
       - run: pnpm typecheck
       - run: pnpm test
       - run: node packages/cli/dist/bin.js validate examples/single-file/featuremap.json

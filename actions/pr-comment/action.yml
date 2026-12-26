@@ -1,0 +1,12 @@
+name: featuremap PR comment
+description: Comment the before and after of every screen a pull request changes
+inputs:
+  path:
+    description: The featuremap directory or JSON file, from the repository root
+    default: featuremap
+  token:
+    description: The workflow token. Needs contents read and pull-requests write
+    default: ${{ github.token }}
+runs:
+  using: node24
+  main: index.mjs

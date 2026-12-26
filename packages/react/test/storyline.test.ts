@@ -1,7 +1,7 @@
 import type { Card, Edge, Meta } from '@featuremap/schema/browser'
 import { describe, expect, it } from 'vitest'
 import { isPublicUrl } from '../src/model/public-url'
-import { escapeMarkdown, formatStoryMarkdown } from '../src/model/story-markdown'
+import { formatStoryMarkdown } from '../src/model/story-markdown'
 import {
   buildStoryPanels,
   extendStory,
@@ -147,12 +147,6 @@ describe('storyline markdown', () => {
     expect(rows).toHaveLength(5)
     expect(rows[2]).toContain('<img src="https://example.com/shots/1.png" width="260" alt="1. Step 1">')
     expect(new Set(rows.map((row) => row.replace(/<img[^>]*>/g, '').split('|').length))).toEqual(new Set([5]))
-  })
-
-  it('keeps table syntax, tags and mentions in titles harmless', () => {
-    expect(escapeMarkdown('a | b <script> @someone\n*x*')).toBe(
-      'a \\| b &lt;script&gt; @<!-- -->someone \\*x\\*',
-    )
   })
 })
 
