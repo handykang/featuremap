@@ -6,7 +6,7 @@ import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
-import { WireframeMock } from './WireframeMock'
+import { CardThumbnail } from './CardThumbnail'
 
 type ChangeType = CardChange['type']
 type EdgeTone = ChangeType | 'neutral'
@@ -35,8 +35,8 @@ const EDGE_LABEL: Record<EdgeTone, string> = {
   neutral: 'border-border-strong bg-card text-secondary-foreground dark:bg-[#141720]',
 }
 
-const NODE_RING: Record<ChangeType | 'selected' | 'plain', string> = {
-  selected:
+const NODE_RING: Record<ChangeType | 'current' | 'plain', string> = {
+  current:
     'border-primary ring-2 ring-primary/35 shadow-[0_0_28px_rgba(99,102,241,0.22)] dark:border-indigo-400 dark:ring-indigo-400/45 dark:shadow-[0_0_34px_rgba(99,102,241,0.3)]',
   added:
     'border-emerald-400/80 ring-2 ring-emerald-500/18 shadow-[0_0_26px_rgba(16,185,129,0.16)] dark:border-emerald-400/70 dark:ring-emerald-400/25 dark:shadow-[0_0_30px_rgba(16,185,129,0.22)]',
@@ -46,11 +46,15 @@ const NODE_RING: Record<ChangeType | 'selected' | 'plain', string> = {
   plain: 'border-border shadow-sm hover:border-border-strong',
 }
 
+const SPOTLIGHT_FADE = 'transition-opacity duration-200 motion-reduce:transition-none'
+const DIMMED = 'opacity-15'
+
 export interface CanvasBoardProps {
   meta: Meta
   layout: CanvasLayout
   cardChangesByKey: ReadonlyMap<string, CardChange>
-  selectedCardId: string | null
+  currentKey: string | null
+  isSpotlit: boolean
   describedKey: string | null
   popoverId: string
   resolveImageUrl?: (path: string) => string
@@ -63,7 +67,8 @@ export const CanvasBoard = memo(function CanvasBoard({
   meta,
   layout,
   cardChangesByKey,
-  selectedCardId,
+  currentKey,
+  isSpotlit,
   describedKey,
   popoverId,
   resolveImageUrl,
@@ -73,18 +78,20 @@ export const CanvasBoard = memo(function CanvasBoard({
 }: CanvasBoardProps) {
   return (
     <>
-      {layout.lanes.map((lane) => (
-        <div
-          key={lane.flowId}
-          className="pointer-events-none absolute rounded-2xl border border-border bg-[#fcfcfd] dark:bg-[#0f1117]"
-          style={{ left: lane.x, top: lane.y, width: lane.width, height: lane.height }}
-        >
-          <div className="inline-flex items-center gap-1.5 rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground dark:bg-[#141720]">
-            {lane.group ? `${lane.group} · ${lane.title}` : lane.title}
+      <div className={cn(SPOTLIGHT_FADE, isSpotlit && DIMMED)}>
+        {layout.lanes.map((lane) => (
+          <div
+            key={lane.flowId}
+            className="pointer-events-none absolute rounded-2xl border border-border bg-[#fcfcfd] dark:bg-[#0f1117]"
+            style={{ left: lane.x, top: lane.y, width: lane.width, height: lane.height }}
+          >
+            <div className="inline-flex items-center gap-1.5 rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground dark:bg-[#141720]">
+              {lane.group ? `${lane.group} · ${lane.title}` : lane.title}
+            </div>
           </div>
-        </div>
-      ))}
-      <CanvasEdges layout={layout} />
+        ))}
+        <CanvasEdges layout={layout} />
+      </div>
       {layout.nodes.map((node) => {
         const key = cardKey(node.flowId, node.card.id)
         return (
@@ -94,7 +101,8 @@ export const CanvasBoard = memo(function CanvasBoard({
             meta={meta}
             node={node}
             changeType={cardChangesByKey.get(key)?.type}
-            isSelected={selectedCardId === node.card.id}
+            isCurrent={currentKey === key}
+            isDimmed={isSpotlit && currentKey !== key}
             describedBy={describedKey === key ? popoverId : undefined}
             resolveImageUrl={resolveImageUrl}
             onHoverCard={onHoverCard}
@@ -171,7 +179,8 @@ interface CanvasNodeProps {
   meta: Meta
   node: PositionedCard
   changeType: ChangeType | undefined
-  isSelected: boolean
+  isCurrent: boolean
+  isDimmed: boolean
   describedBy: string | undefined
   resolveImageUrl: CanvasBoardProps['resolveImageUrl']
   onHoverCard: CanvasBoardProps['onHoverCard']
@@ -184,7 +193,8 @@ const CanvasNode = memo(function CanvasNode({
   meta,
   node,
   changeType,
-  isSelected,
+  isCurrent,
+  isDimmed,
   describedBy,
   resolveImageUrl,
   onHoverCard,
@@ -197,7 +207,6 @@ const CanvasNode = memo(function CanvasNode({
   )
   const view = primaryColumn ? node.card.views?.[primaryColumn.key] : undefined
   const primaryRoute = node.card.agent?.routes?.[0] ?? view?.path ?? MISSING_FIELD_LABEL
-  const imageUrl = view?.image && resolveImageUrl ? resolveImageUrl(view.image) : undefined
 
   return (
     <BeuiCard
@@ -205,6 +214,7 @@ const CanvasNode = memo(function CanvasNode({
       size="compact"
       role="button"
       tabIndex={0}
+      aria-current={isCurrent || undefined}
       aria-describedby={describedBy}
       onPointerEnter={(event) => {
         if (event.pointerType !== 'touch') onHoverCard(nodeKey)
@@ -225,8 +235,9 @@ const CanvasNode = memo(function CanvasNode({
         }
       }}
       className={cn(
-        'absolute flex cursor-pointer flex-col justify-between gap-2 rounded-xl border bg-card p-2.5 text-left transition-[border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        NODE_RING[isSelected ? 'selected' : (changeType ?? 'plain')],
+        'absolute flex cursor-pointer flex-col justify-between gap-2 rounded-xl border bg-card p-2.5 text-left transition-[border-color,box-shadow,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+        isDimmed && DIMMED,
+        NODE_RING[isCurrent ? 'current' : (changeType ?? 'plain')],
       )}
       style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
     >
@@ -246,16 +257,7 @@ const CanvasNode = memo(function CanvasNode({
         )}
       </div>
 
-      {imageUrl ? (
-        <img
-          src={imageUrl}
-          alt={`${node.card.title} screenshot`}
-          draggable={false}
-          className="h-[82px] w-full rounded-lg border border-black/10 object-cover object-top dark:border-white/10"
-        />
-      ) : (
-        primaryColumn && <WireframeMock card={node.card} column={primaryColumn} view={view} compact />
-      )}
+      <CardThumbnail meta={meta} card={node.card} resolveImageUrl={resolveImageUrl} className="h-[82px]" />
 
       <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
         <div className="flex min-w-0 items-center gap-1 overflow-hidden">

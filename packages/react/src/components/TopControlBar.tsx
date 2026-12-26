@@ -1,6 +1,6 @@
 import type { DiffSummary, Meta } from '@featuremap/schema/browser'
 import type { ReactNode } from 'react'
-import { GitCompareArrows, Layers, Search } from 'lucide-react'
+import { GitCompareArrows, Layers, Menu, Search } from 'lucide-react'
 import type { VersionOption } from '../model/versions'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import { Switch } from '../ui/switch'
@@ -24,6 +24,7 @@ export interface TopControlBarProps {
   onBaseVersionChange: (version: string) => void
   onDiffToggle: (checked: boolean) => void
   onOpenSearch: () => void
+  onOpenSidebar: () => void
   headerExtra?: ReactNode
   shareAction?: ReactNode
 }
@@ -42,6 +43,7 @@ export function TopControlBar({
   onBaseVersionChange,
   onDiffToggle,
   onOpenSearch,
+  onOpenSidebar,
   headerExtra,
   shareAction,
 }: TopControlBarProps) {
@@ -49,8 +51,16 @@ export function TopControlBar({
   const canCompare = comparableBaseVersions.length > 0
 
   return (
-    <header className="relative z-30 flex h-[52px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border bg-card px-3.5">
-      <div className="flex min-w-0 shrink-0 items-center gap-2">
+    <header className="relative z-30 flex h-[52px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border bg-card px-3.5 max-md:scrollbar-hide max-md:overflow-x-auto">
+      <button
+        type="button"
+        aria-label="Open sidebar"
+        onClick={onOpenSidebar}
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/70 text-foreground transition-colors hover:bg-muted active:scale-[0.96] md:hidden"
+      >
+        <Menu className="size-4" />
+      </button>
+      <div className="hidden min-w-0 shrink-0 items-center gap-2 md:flex">
         <div className="flex shrink-0 items-center gap-2" data-testid="brand">
           <div className="grid size-7 shrink-0 place-items-center rounded-lg bg-zinc-900 text-white shadow-sm dark:bg-gradient-to-br dark:from-indigo-500 dark:to-sky-400">
             <Layers className="size-4" />
@@ -154,13 +164,14 @@ export function TopControlBar({
         <button
           type="button"
           onClick={onOpenSearch}
+          aria-label="Search"
           className="inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border border-border bg-muted/70 px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-[0.96]"
         >
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <Search className="size-3.5" />
             <span className="hidden xl:inline">Search…</span>
           </span>
-          <kbd className="rounded border border-border-strong bg-card px-1.5 py-px font-mono text-[10px] font-medium text-foreground">
+          <kbd className="hidden rounded border border-border-strong bg-card px-1.5 py-px font-mono text-[10px] font-medium text-foreground md:inline">
             ⌘K
           </kbd>
         </button>

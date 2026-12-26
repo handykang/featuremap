@@ -1,6 +1,6 @@
 import type { CardChange } from '@featuremap/schema/browser'
 import { useMemo, useState, type PointerEvent } from 'react'
-import type { CanvasCamera } from '../model/canvas-camera'
+import { useCameraValue, type CameraController } from '../lib/hooks/use-canvas-camera'
 import type { CanvasLayout } from '../model/canvas-layout'
 import {
   clampToSize,
@@ -23,20 +23,27 @@ const MINIMAP_SIZE: Size = { width: 154, height: 72 }
 export interface CanvasMinimapProps {
   layout: CanvasLayout
   cardChangesByKey: ReadonlyMap<string, CardChange>
-  camera: CanvasCamera
+  camera: CameraController
   stageSize: Size
-  onPan: (pan: { x: number; y: number }) => void
   onDragChange: (isDragging: boolean) => void
 }
 
-export function CanvasMinimap({ layout, cardChangesByKey, camera, stageSize, onPan, onDragChange }: CanvasMinimapProps) {
+export function CanvasMinimap({
+  layout,
+  cardChangesByKey,
+  camera,
+  stageSize,
+  onDragChange,
+}: CanvasMinimapProps) {
+  const { x, y, zoom } = useCameraValue(camera, (current) => current)
+  const panTo = (pan: { x: number; y: number }) => camera.moveTo({ zoom, ...pan })
   const [minimapDrag, setMinimapDrag] = useState<{
     transform: MinimapTransform
     grabX: number
     grabY: number
   } | null>(null)
   const contentBounds = useMemo(() => computeContentBounds(layout.nodes, layout), [layout])
-  const viewState = { container: stageSize, panX: camera.x, panY: camera.y, zoom: camera.zoom }
+  const viewState = { container: stageSize, panX: x, panY: y, zoom }
   const visibleWorld = computeVisibleWorldRect(viewState)
   const minimapTransform =
     minimapDrag?.transform ??
@@ -57,6 +64,7 @@ export function CanvasMinimap({ layout, cardChangesByKey, camera, stageSize, onP
   const handleMinimapPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
     event.stopPropagation()
+    camera.stop()
     event.currentTarget.setPointerCapture(event.pointerId)
     const point = minimapPoint(event)
     const world = minimapToWorld(minimapTransform, point)
@@ -80,19 +88,19 @@ export function CanvasMinimap({ layout, cardChangesByKey, camera, stageSize, onP
     }
     setMinimapDrag({ transform: minimapTransform, grabX: 0, grabY: 0 })
     onDragChange(true)
-    onPan(panForMinimapPoint(minimapTransform, point, stageSize, camera.zoom))
+    panTo(panForMinimapPoint(minimapTransform, point, stageSize, zoom))
   }
 
   const handleMinimapPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!minimapDrag) return
     event.stopPropagation()
     const point = minimapPoint(event)
-    onPan(
+    panTo(
       panForMinimapPoint(
         minimapDrag.transform,
         { x: point.x - minimapDrag.grabX, y: point.y - minimapDrag.grabY },
         stageSize,
-        camera.zoom,
+        zoom,
       ),
     )
   }
@@ -106,7 +114,7 @@ export function CanvasMinimap({ layout, cardChangesByKey, camera, stageSize, onP
   return (
     <div
       data-canvas-ui="true"
-      className="glass absolute bottom-[68px] left-4 z-20 hidden w-[176px] flex-col gap-1.5 rounded-xl p-2.5 lg:flex"
+      className="glass absolute bottom-[120px] left-4 z-20 flex w-[176px] flex-col gap-1.5 rounded-xl p-2.5 @min-[900px]:bottom-[68px]"
     >
       <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
         <span>Overview</span>

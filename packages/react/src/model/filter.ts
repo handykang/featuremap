@@ -55,6 +55,13 @@ export function cardMatchesAudience(card: Card, audience: string | null): boolea
   return (card.conditions?.who ?? []).includes(audience)
 }
 
+export function withRemovedCards(flows: Flow[], removedCardsByFlow: ReadonlyMap<string, Card[]>): Flow[] {
+  return flows.map((flow) => {
+    const removed = removedCardsByFlow.get(flow.id)
+    return removed ? { ...flow, cards: [...flow.cards, ...removed] } : flow
+  })
+}
+
 export function filterFlowsForView(flows: Flow[], options: FlowFilterOptions): Flow[] {
   const scope =
     options.selectedFlowId === 'all'

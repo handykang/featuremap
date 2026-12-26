@@ -6,8 +6,8 @@ export interface CanvasCamera {
   zoom: number
 }
 
-export const MIN_ZOOM = 0.45
-export const MAX_ZOOM = 1.65
+export const MIN_ZOOM = 0.1
+export const MAX_ZOOM = 3
 
 export function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100))
@@ -26,6 +26,39 @@ export function zoomAt(
     x: anchor.x - (anchor.x - camera.x) * ratio,
     y: anchor.y - (anchor.y - camera.y) * ratio,
   }
+}
+
+export interface Insets {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
+export interface CameraFrame {
+  stage: Size
+  insets: Insets
+  maxZoom: number
+}
+
+export function frameRect(rect: Rect, { stage, insets, maxZoom }: CameraFrame): CanvasCamera {
+  const width = Math.max(stage.width - insets.left - insets.right, 1)
+  const height = Math.max(stage.height - insets.top - insets.bottom, 1)
+  const zoom = clampZoom(Math.min(width / Math.max(rect.width, 1), height / Math.max(rect.height, 1), maxZoom))
+  return {
+    zoom,
+    x: insets.left + width / 2 - (rect.x + rect.width / 2) * zoom,
+    y: insets.top + height / 2 - (rect.y + rect.height / 2) * zoom,
+  }
+}
+
+const DOT_GAP = 22
+const MIN_DOT_GAP_ON_SCREEN = 13.2
+
+export function dotGapOnScreen(zoom: number): number {
+  let gap = DOT_GAP * zoom
+  while (gap < MIN_DOT_GAP_ON_SCREEN) gap *= 2
+  return gap
 }
 
 const POPOVER_GAP = 12
