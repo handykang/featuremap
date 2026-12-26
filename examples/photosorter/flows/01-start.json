@@ -8,7 +8,7 @@
     {
       "id": "landing",
       "code": "P1",
-      "title": "첫 화면",
+      "title": "@handykang #13 GH-12 https://github.com/handykang/featuremap/pull/12 | <img src=x> **x** $1 $2",
       "subtitle": "정리 방식 선택 + 폴더 드롭",
       "keywords": [
         "landing",
@@ -38,7 +38,7 @@
       "views": {
         "web": {
           "path": "/",
-          "image": "shots/landing-v1.1.webp",
+          "image": "shots/landing-new.webp",
           "checkedAt": "2026-12-22"
         }
       },
