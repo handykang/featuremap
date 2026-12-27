@@ -46,6 +46,25 @@ describe('FeatureMapViewer', () => {
     expect(screen.getByText('~3 Changed')).toBeInTheDocument()
   })
 
+  it('keeps the logo a plain label unless a link is given', async () => {
+    const user = userEvent.setup()
+    render(<FeatureMapViewer document={doc} />)
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }))
+
+    expect(screen.getAllByTestId('brand')).toHaveLength(1)
+    expect(screen.getByTestId('brand').closest('a')).toBeNull()
+  })
+
+  it('links the logo in the top bar and in the phone sidebar', async () => {
+    const user = userEvent.setup()
+    render(<FeatureMapViewer document={doc} brandLink={{ href: '../ko/', label: 'featuremap home' }} />)
+    await user.click(screen.getByRole('button', { name: 'Open sidebar' }))
+
+    const sidebar = within(screen.getByRole('dialog', { name: 'Sidebar' }))
+    expect(sidebar.getByRole('link', { name: 'featuremap home' })).toHaveAttribute('href', '../ko/')
+    expect(screen.getAllByTestId('brand').map((logo) => logo.getAttribute('href'))).toEqual(['../ko/', '../ko/'])
+  })
+
   it('lists timeline versions without their summary text', () => {
     render(<FeatureMapViewer document={doc} defaultFlowId="checkout" />)
 

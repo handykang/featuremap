@@ -9,6 +9,7 @@ import {
   applyViewerLink,
   parseViewerLink,
   toViewerDefaults,
+  type BrandLink,
   type ThemeMode,
   type ViewerLinkState,
 } from '@featuremap/react'
@@ -18,6 +19,8 @@ import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { chulgangDocument, multiFileDocument, photoSorterDocument, singleFileDocument } from 'virtual:featuremap-examples'
 import { parseUploadedDataset } from './dataset-loader'
 import { DEFAULT_PRESET, parseDatasetParam, withDatasetParam, type PresetKey } from './dataset-param'
+import { LANGUAGE_KEY, demoLanguage, type Language } from './home/entry'
+import { readSaved } from './home/storage'
 import { resolveChulgangImageUrl, resolvePhotoSorterImageUrl } from './image-url'
 import { checkUploadLimits } from './upload-limits'
 
@@ -40,7 +43,13 @@ const PRESETS: ReadonlyArray<{ key: PresetKey; label: string; title: string }> =
   { key: 'chulgang', label: '출강이오', title: '출강이오 (한국어 샘플)' },
 ]
 
+const HOME_LINKS: Record<Language, BrandLink> = {
+  en: { href: '../?lang=en', label: 'featuremap home page' },
+  ko: { href: '../ko/?lang=ko', label: 'featuremap 소개 페이지' },
+}
+
 interface DemoQueryState {
+  homeLink: BrandLink
   theme: ThemeMode
   cmdk: boolean
 }
@@ -55,7 +64,16 @@ const PRESET_DOCUMENTS: Record<PresetKey, FeatureMapDocument> = {
 function readDemoQueryState(): DemoQueryState {
   const params = new URLSearchParams(window.location.search)
   const cmdk = params.get('cmdk')
-  return { theme: params.get('theme') === 'dark' ? 'dark' : 'light', cmdk: cmdk === '1' || cmdk === 'true' }
+  const language = demoLanguage({
+    search: window.location.search,
+    browserLanguages: navigator.languages,
+    savedLanguage: readSaved(LANGUAGE_KEY),
+  })
+  return {
+    homeLink: HOME_LINKS[language],
+    theme: params.get('theme') === 'dark' ? 'dark' : 'light',
+    cmdk: cmdk === '1' || cmdk === 'true',
+  }
 }
 
 function readLinkState(preset: PresetKey): ViewerLinkState {
@@ -195,6 +213,7 @@ export function App() {
         defaultTheme={demo.theme}
         resolveImageUrl={isPhotoSorter ? resolvePhotoSorterAssetUrl : isChulgang ? resolveChulgangImageUrl : undefined}
         defaultCommandPaletteOpen={demo.cmdk}
+        brandLink={demo.homeLink}
         headerExtra={headerControls}
         onLinkStateChange={syncUrl}
         buildShareUrl={activeDataset === 'custom' ? undefined : buildShareUrl}
