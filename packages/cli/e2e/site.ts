@@ -24,22 +24,44 @@ const PAGES: Record<string, string> = {
     `<label>name <input></label><label>secret <input type="password"></label>
     <label>photo <input type="file" onchange="finish.hidden = false"></label><button id="finish" hidden>Finish</button>`,
   ),
+  '/shimmer': page(
+    `<h1>가만히 있는 화면</h1><canvas width="800" height="20"></canvas>
+    <script>
+      const drawing = document.querySelector('canvas').getContext('2d')
+      let turn = 0
+      setInterval(() => { turn += 1; drawing.fillStyle = turn % 2 ? '#808080' : '#818181'; drawing.fillRect(0, 0, 800, 1) }, 40)
+    </script>`,
+  ),
+  '/motion': page(
+    `<p id="motion"></p><p id="late"></p><script>
+      motion.textContent = matchMedia('(prefers-reduced-motion: reduce)').matches ? '줄임' : '그대로'
+      setTimeout(() => { late.textContent = '도착' }, 1500)
+    </script>`,
+  ),
+  '/notes': page(
+    `<label>plain <textarea rows="3">첫 줄\n둘째 줄</textarea></label>
+    <div role="textbox" aria-label="rich" contenteditable="true"><p>문단 하나</p><p>문단 둘</p></div>
+    <label>one line <input value="안녕"></label><button onclick="document.title = [...document.querySelectorAll('textarea,input')].map((field) => field.value).concat(document.querySelector('[contenteditable]').innerText).join('|')">Done</button>`,
+  ),
   '/login': page('<h1>로그인</h1>'),
 }
 
 export interface Site {
   url: string
   title: { text: string }
+  detail: { html: string }
   close: () => Promise<void>
 }
 
 export async function startSite(): Promise<Site> {
   const title = { text: '첫 화면' }
+  const detail = { html: '' }
   const server = http.createServer((request, response) => {
     const { pathname } = new URL(request.url ?? '/', 'http://localhost')
     const send = (status: number, body: string) =>
       response.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }).end(body)
     if (pathname === '/') send(200, page(`<h1>${title.text}</h1>`))
+    else if (pathname === '/detail') send(200, page(detail.html))
     else if (pathname === '/data') setTimeout(() => send(200, '다 불러왔어요'), 700)
     else if (pathname === '/members') response.writeHead(302, { location: '/login' }).end()
     else if (PAGES[pathname]) send(200, PAGES[pathname])
@@ -49,6 +71,7 @@ export async function startSite(): Promise<Site> {
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     title,
+    detail,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   }
 }

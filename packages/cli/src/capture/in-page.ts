@@ -37,10 +37,20 @@ export async function decodeInPage(images: Array<string | null>) {
     const drawing = canvas.getContext('2d')!
     drawing.drawImage(bitmap, 0, 0)
     const { data, width } = drawing.getImageData(0, 0, canvas.width, canvas.height)
-    const losslessWebp = canvas.toDataURL('image/webp', 1)
-    return { width, pixels: base64Of(await toDataUrl(new Blob([data]))), losslessWebp: base64Of(losslessWebp) }
+    return { width, pixels: base64Of(await toDataUrl(new Blob([data]))) }
   }
   return Promise.all(images.map((image) => (image === null ? null : decode(image).catch(() => null))))
+}
+
+export async function convertInPage({ base64, type }: { base64: string; type: 'image/png' | 'image/webp' }): Promise<string> {
+  const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
+  const bitmap = await createImageBitmap(new Blob([bytes]))
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+  const dataUrl = canvas.toDataURL(type, 1)
+  return dataUrl.slice(dataUrl.indexOf(',') + 1)
 }
 
 export function hideWithStyle(selectors: string[]): void {

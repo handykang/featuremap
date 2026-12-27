@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from 'playwright'
 import type { ResolvedSettings } from './config.js'
 import type { ImageFormat } from './image-format.js'
-import { areFontsAndImagesReady, decodeInPage, seedRandom } from './in-page.js'
+import { areFontsAndImagesReady, convertInPage, decodeInPage, seedRandom } from './in-page.js'
 import type { CaptureShot } from './plan.js'
 import { firstLine, launchChromium, messageLines, type BrowserSource } from './launch.js'
 import { isSamePage } from './same-page.js'
@@ -43,7 +43,7 @@ export function describeFailure(error: unknown, url: string): string {
 export function openContext(
   browser: Browser,
   settings: ResolvedSettings,
-  reducedMotion: 'reduce' | 'no-preference' = 'reduce',
+  defaultMotion: 'reduce' | 'no-preference' = 'reduce',
 ): Promise<BrowserContext> {
   return browser.newContext({
     viewport: settings.viewport,
@@ -53,7 +53,7 @@ export function openContext(
     locale: settings.locale,
     timezoneId: settings.timezone,
     colorScheme: settings.theme,
-    reducedMotion,
+    reducedMotion: settings.reducedMotion ?? defaultMotion,
     serviceWorkers: 'block',
   })
 }
@@ -72,29 +72,47 @@ function assertStillOnAddress(page: Page, url: string): void {
   throw new ShotError(`redirected to ${origin}${pathname} (set allowRedirect if this is expected)`)
 }
 
-async function takeSettledScreenshot(page: Page, { mask, hide }: ResolvedSettings): Promise<Buffer> {
+type IsSameScreen = (before: Buffer, after: Buffer) => Promise<boolean>
+
+function compareWith(encoder: Page): IsSameScreen {
+  return async (before, after) => {
+    if (before.equals(after)) return true
+    const [decodedBefore, decodedAfter] = await encoder.evaluate(decodeInPage, [before.toString('base64'), after.toString('base64')])
+    if (!decodedAfter) throw new Error('the browser could not decode its own screenshot')
+    return (
+      decodedBefore?.width === decodedAfter.width &&
+      hasSamePixels(Buffer.from(decodedBefore.pixels, 'base64'), Buffer.from(decodedAfter.pixels, 'base64'))
+    )
+  }
+}
+
+async function takeSettledScreenshot(page: Page, { mask, hide }: ResolvedSettings, isSameScreen: IsSameScreen): Promise<Buffer> {
   const masked = mask.map((selector) => page.locator(selector))
   const style = hide.map((selector) => `${selector} { opacity: 0 !important }`).join('\n')
   const shoot = () =>
     page.screenshot({ animations: 'disabled', caret: 'hide', mask: masked, maskColor: MASK_COLOR, style })
-  let latest = await shoot()
+  let settled = await shoot()
   let unchangedShots = 0
   for (let count = 1; count < SETTLE_MAX_SHOTS; count += 1) {
     await new Promise((resolve) => setTimeout(resolve, SETTLE_INTERVAL_MS))
     const next = await shoot()
-    unchangedShots = next.equals(latest) ? unchangedShots + 1 : 0
-    latest = next
-    if (unchangedShots === SETTLE_UNCHANGED_SHOTS) return latest
+    if (await isSameScreen(settled, next)) {
+      unchangedShots += 1
+      if (unchangedShots === SETTLE_UNCHANGED_SHOTS) return settled
+    } else {
+      settled = next
+      unchangedShots = 0
+    }
   }
   throw new ShotError('the screen keeps changing: add the moving part to mask or hide, or stop it in afterOpen')
 }
 
-async function openAndShoot(browser: Browser, shot: CaptureShot): Promise<Buffer> {
+async function openAndShoot(browser: Browser, shot: CaptureShot, isSameScreen: IsSameScreen): Promise<Buffer> {
   const { settings, url, baseUrl, cardId, column } = shot
   const context = await openContext(browser, settings)
   try {
     const page = await context.newPage()
-    page.setDefaultTimeout(STEP_TIMEOUT_MS)
+    page.setDefaultTimeout(settings.stepTimeout ?? STEP_TIMEOUT_MS)
     const step = { page, context, baseUrl, cardId, column }
     const now = new Date(settings.now)
     await page.clock.setSystemTime(now)
@@ -113,7 +131,7 @@ async function openAndShoot(browser: Browser, shot: CaptureShot): Promise<Buffer
     if (!settings.allowRedirect && settings.afterOpen.length === 0) assertStillOnAddress(page, url)
 
     await page.clock.setFixedTime(now)
-    return await takeSettledScreenshot(page, settings)
+    return await takeSettledScreenshot(page, settings, isSameScreen)
   } finally {
     await context.close()
   }
@@ -125,20 +143,18 @@ export const openPlaywrightBrowser: OpenCaptureBrowser = async ({ searchFrom, la
     await browser.close()
     throw error
   })
+  const isSameScreen = compareWith(encoder)
   return {
     shoot: (shot) =>
-      openAndShoot(browser, shot).then(
+      openAndShoot(browser, shot, isSameScreen).then(
         (png) => ({ ok: true, png }),
         (error: unknown) => ({ ok: false, reason: describeFailure(error, shot.url) }),
       ),
     encode: async (png, format, previous) => {
-      const [after, before] = await encoder.evaluate(decodeInPage, [png.toString('base64'), previous?.toString('base64') ?? null])
-      if (!after) throw new Error('the browser could not decode its own screenshot')
-      const bytes = format === 'image/png' ? png : Buffer.from(after.losslessWebp, 'base64')
-      const isSameAsBefore =
-        before?.width === after.width &&
-        hasSamePixels(Buffer.from(before.pixels, 'base64'), Buffer.from(after.pixels, 'base64'))
-      return { bytes, isSameAsBefore }
+      const isSameAsBefore = previous !== null && (await isSameScreen(previous, png))
+      if (format === 'image/png') return { bytes: png, isSameAsBefore }
+      const converted = await encoder.evaluate(convertInPage, { base64: png.toString('base64'), type: format })
+      return { bytes: Buffer.from(converted, 'base64'), isSameAsBefore }
     },
     close: () => browser.close(),
   }

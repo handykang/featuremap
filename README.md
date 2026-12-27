@@ -169,7 +169,9 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
-featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [--since <ref>]] [--concurrency <n>] [--config <file>] [--json]
+featuremap affected <path> [--since <ref>] [--json]
+featuremap pr-table <path> [--since <ref>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
@@ -185,6 +187,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--theme light|dar
 - **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json` and `versions/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
 - **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
 - **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
+- **affected** and **pr-table** find the screens a branch changes and put them in the pull request. See [Before you open a pull request](#before-you-open-a-pull-request).
 - **record** and **video** replay a flow on the map. See [Replay a flow](#replay-a-flow).
 - **migrate** converts a [`flow-docs`](https://github.com/handykang/handy-skills) `flows.json` into a strict `featuremap` document. `meta.title` becomes `meta.name`, `cards[].access` becomes `cards[].conditions` (`state`→`when`, `from`→`where`, `task`→`what`, `blocked`→`ifBlocked`, `who` stays), column objects (`figma`, `web`, `app`, …) move into `cards[].views`, and `edges[]` are kept. The default output is one `featuremap.json`; `--split` writes a directory (`featuremap.config.json`, `flows/*.json`, `versions/<v>.json`). `--version` sets `meta.currentVersion` (default `1.0.0`). The result is re-validated before the command succeeds, and it prints a report with the converted counts and what to review by hand (dropped fields such as `meta.figma` or `cards[].same`, renamed duplicate card ids, dropped edges). It refuses to overwrite existing output without `--force`.
 
@@ -274,8 +277,8 @@ featuremap capture featuremap --card login --card cart --column mobile
 
 Playwright is optional, so nothing is downloaded unless you use this command. Start your app first. Columns of kind `web` are captured; the size follows `frame` (desktop 1280×800, tablet 820×1180, mobile 390×844 at 2x).
 
-- **Changed:** the image is replaced and `checkedAt` becomes today. An image that a released version or another card also uses is never overwritten; the card gets a new file instead.
-- **Unchanged:** nothing is written, so a second run leaves no Git changes.
+- **Changed:** the image is replaced and `checkedAt` becomes today, by your computer's clock. An image that a released version or another card also uses is never overwritten; the card gets a new file instead.
+- **Unchanged:** nothing is written, so a second run leaves no Git changes. Only a card without a `checkedAt` gets its first date. Differences too small to see, such as one color step added by the GPU, count as unchanged; one changed letter or a thin line does not.
 - **Failed:** the reason is printed, the old image stays, the other cards go on, and the command exits with 1. An HTTP error, a redirect to another page (such as a login page) or a screen that never stops changing counts as a failure.
 
 Settings and steps go in `featuremap.capture.mjs` next to the map:
@@ -312,11 +315,33 @@ export default {
 | `waitFor` | A selector that must be visible first. |
 | `mask`, `hide` | Selectors to cover with gray, or to leave out. Use them for maps, ads, toasts and carousels. |
 | `allowRedirect` | Accept a redirect to another page. A language prefix such as `/` → `/ko/` is always fine. |
-| `launchOptions` | Passed to Playwright, for example `{ channel: 'chrome' }`. |
+| `stepTimeout` | How long one Playwright step may take, in milliseconds. Default 10000, or 20000 in `record`. |
+| `reducedMotion` | `'reduce'` or `'no-preference'`. `capture` uses `reduce` unless you change it, `record` uses `no-preference`. |
+| `concurrency` | How many cards open at once. Default 3. Use 1 when the app keeps one shared state, such as a single file or database. Only for the whole config; `--concurrency` wins. |
+| `launchOptions` | Passed to Playwright, for example `{ channel: 'chrome' }`. Only for the whole config. |
+
+You can run several `capture` commands on one map at the same time; they take turns writing the JSON.
 
 Set them for everything, per `columns.<key>` or per `cards.<id>`; the most specific wins, while steps, `mask` and `hide` add up. `cards.<id>` also takes `path` and `skip`. An address on another site opens only when it is written here, not in the map.
 
 CSS animations, `Math.random` and the text cursor are held still, and the clock starts at `now`. If a page prints seconds, `mask` them. Fonts differ between operating systems, so retake on the same kind of machine. New images are PNG; an existing `.webp` stays WebP (lossless), but the GitHub mobile app may not show WebP. The config file runs as code, so do not run this command on a branch you do not trust.
+
+## Before you open a pull request
+
+Write the source files of each card in `agent.codeRefs`. Then two commands retake the screens your branch touches and prepare the comparison:
+
+```sh
+featuremap capture featuremap --affected --base-url http://localhost:3000
+featuremap pr-table featuremap --image-url 'https://github.com/me/shop/blob/pr-screenshots/my-branch/{file}?raw=true' --out /tmp/pr-table
+```
+
+- **`capture --affected`** takes only the cards whose `codeRefs` changed since the branch left the main branch. Unsaved and new files count too. `featuremap affected featuremap` lists the cards without opening a browser. If your main branch has another name, pass `--since <ref>`.
+- **`pr-table`** compares the screenshots with that same point and writes the before and after images as PNG, `table.md` to paste into the pull request, and `table.png` with the whole table as one image. On a wide screen the two sides sit next to each other; on a phone they stack.
+- **Upload the images yourself**, anywhere GitHub can read them. `--image-url` is the address they will have, with `{file}` in place of the file name.
+
+A `codeRefs` entry is a file, a folder or a pattern such as `src/cart/*.tsx`, from the repository root or from a folder above the map. `src/cart.ts:42` and `src/cart.ts#Cart` work too.
+
+**What it can miss:** imports are not followed. The result therefore lists cards without `codeRefs`, `codeRefs` that match no file, and changed files that no card names. If one of those is shared code, choose the cards yourself with `--card`.
 
 ## Replay a flow
 
@@ -348,7 +373,7 @@ export default {
 }
 ```
 
-Each step names a card and has one of `click`, `type` with `value`, or `chooseFiles` with `files`. `after` runs once the action is done, for example to scroll. `viewport`, `theme`, `hide` and the other capture settings work here too. If two cards in a row have no connection, `record` tells you.
+Each step names a card and has one of `click`, `type` with `value`, or `chooseFiles` with `files`. `type` replaces the text in the field; add `append: true` to go on writing at its end. `after` runs once the action is done, for example to scroll. `viewport`, `theme`, `hide` and the other capture settings work here too. If two cards in a row have no connection, `record` tells you. If the browser stops answering, `record` gives up and says what it was waiting for; your own `beforeOpen`, `afterOpen`, `files` and `after` get 5 minutes, or `stepTimeout` if that is longer.
 
 The result is `replays/<id>.webm` and `replays/<id>.json`, with each step's card, time, position and value. Everything on screen and every typed value ends up in those files, so use sample data. Values typed into password fields are saved as dots.
 

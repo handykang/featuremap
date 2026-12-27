@@ -1,9 +1,11 @@
 import { FeatureMapValidationError, VersionResolutionError, formatIssue } from '@featuremap/schema'
+import { affectedCommand } from './commands/affected.js'
 import { buildCommand } from './commands/build.js'
 import { captureCommand } from './commands/capture.js'
 import { devCommand } from './commands/dev.js'
 import { diffCommand } from './commands/diff.js'
 import { migrateCommand } from './commands/migrate.js'
+import { prTableCommand } from './commands/pr-table.js'
 import { queryCommand } from './commands/query.js'
 import { recordCommand } from './commands/record.js'
 import { snapshotCommand } from './commands/snapshot.js'
@@ -20,7 +22,10 @@ Commands:
   query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
   dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
   build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
-  capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
+  capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [--since <ref>]]
+           [--concurrency <n>] [--config <file>] [--json]
+  affected <path> [--since <ref>] [--json]   (cards whose agent.codeRefs changed on this branch)
+  pr-table <path> [--since <ref>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
   record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
   video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
   migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]   (flow-docs → featuremap)
@@ -40,6 +45,8 @@ const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> =
   dev: devCommand,
   build: buildCommand,
   capture: (args, io) => captureCommand(args, io),
+  affected: affectedCommand,
+  'pr-table': (args, io) => prTableCommand(args, io),
   record: (args, io) => recordCommand(args, io),
   video: videoCommand,
   migrate: migrateCommand,

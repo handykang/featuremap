@@ -14,7 +14,9 @@ describe('hasSamePixels', () => {
     ['nothing', 0, 0, true],
     ['a few edge pixels by an invisible step', 10, 8, true],
     ['one pixel by a visible step', 1, 9, false],
-    ['a whole area by an invisible step', 11, 1, false],
+    ['scattered pixels by the one step that a GPU adds', 200, 1, true],
+    ['a whole area by one step', 201, 1, false],
+    ['a faint line by an invisible step', 11, 2, false],
   ])('compares images that differ in %s', (_name, pixelCount, step, expected) => {
     expect(hasSamePixels(repaint(0, 0), repaint(pixelCount, step))).toBe(expected)
   })
