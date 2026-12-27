@@ -6,7 +6,7 @@ import { ThemeToggle } from '@featuremap/react/ui/theme-toggle'
 import { Layers } from 'lucide-react'
 import { CommentExample } from './CommentExample'
 import { COMMENT_EXAMPLE_URL, HOME_CONTENT, INSTALL_COMMANDS, REPOSITORY_URL, type HomeContent } from './content'
-import type { Language, Theme } from './entry'
+import { CHOSEN_LANGUAGE_PARAM, type Language, type Theme } from './entry'
 import { FeatureSection, MoreLink } from './FeatureSection'
 import { mediaUrl } from './media'
 import { ReplayVideo } from './ReplayVideo'
@@ -18,8 +18,8 @@ const ROOT_FROM: Record<Language, string> = { en: './', ko: '../' }
 
 function demoLinks(language: Language, theme: Theme) {
   const link = (query: string) => {
-    const params = [query, theme === 'dark' ? 'theme=dark' : ''].filter(Boolean).join('&')
-    return `${ROOT_FROM[language]}demo/${params ? `?${params}` : ''}`
+    const params = [query, theme === 'dark' ? 'theme=dark' : '', `${CHOSEN_LANGUAGE_PARAM}=${language}`].filter(Boolean)
+    return `${ROOT_FROM[language]}demo/?${params.join('&')}`
   }
   return {
     start: link(''),
@@ -106,7 +106,7 @@ function HomeSections({ language, theme }: { language: Language; theme: Theme })
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
             <BeforeAfterSlider
               labels={text.compare.slider}
-              className="screen-frame aspect-[8/5]"
+              className="screen-frame aspect-[8/5] [&>[aria-hidden]>span]:top-auto [&>[aria-hidden]>span]:bottom-3"
               before={<img src={mediaUrl('landing-before.webp')} alt={text.compare.beforeAlt} width={1120} height={700} loading="lazy" draggable={false} className="size-full object-cover object-top" />}
               after={<img src={mediaUrl(`landing-${language}.webp`)} alt={text.compare.afterAlt} width={1120} height={700} loading="lazy" draggable={false} className="size-full object-cover object-top" />}
             />

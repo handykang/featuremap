@@ -453,6 +453,7 @@ The live demo at <https://handykang.github.io/featuremap/demo/> is the app in [`
 | Sample switcher: `PhotoSorter`, `Shopfront`, `Single`, `출강이오` | Shown | **Not shown.** Only your own data is rendered. |
 | **JSON** upload button | Shown | **Not shown.** |
 | How they get in the top bar | The demo passes them through the optional `headerExtra` prop of `<FeatureMapViewer />` | `headerExtra` is empty unless you pass something |
+| `featuremap` logo | Links back to the home page through the optional `brandLink` prop (`{ href, label }`) | A plain label, not a link, unless you pass `brandLink` |
 | Data | Bundled sample datasets, or a file you upload (5MB per file, 50 files, 15MB in total) | The JSON you load |
 | URL state | `?dataset=...` selects a sample | No `dataset` parameter. The other link parameters work the same. |
 

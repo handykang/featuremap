@@ -445,6 +445,7 @@ jobs:
 | 샘플 전환 버튼: `PhotoSorter`, `Shopfront`, `Single`, `출강이오` | 보임 | **보이지 않음.** 내 데이터만 렌더링됩니다. |
 | **JSON** 업로드 버튼 | 보임 | **보이지 않음.** |
 | 상단 바에 들어가는 방식 | 데모가 `<FeatureMapViewer />` 의 선택 prop `headerExtra` 로 넘깁니다 | 직접 넘기지 않으면 `headerExtra` 는 비어 있습니다 |
+| `featuremap` 로고 | 선택 prop `brandLink`(`{ href, label }`)로 소개 페이지에 연결됩니다 | `brandLink` 를 넘기지 않으면 링크가 아닌 글자로만 보입니다 |
 | 데이터 | 내장 샘플, 또는 업로드한 파일(파일당 5MB, 50개, 합계 15MB) | 내가 로드한 JSON |
 | URL 상태 | `?dataset=...` 로 샘플 선택 | `dataset` 파라미터 없음. 나머지 링크 파라미터는 동일 |
 

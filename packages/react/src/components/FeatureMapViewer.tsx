@@ -19,6 +19,7 @@ import { cn } from '../lib/utils'
 import { Tooltip, TooltipProvider } from '../ui/tooltip'
 import { CopyButton } from '../ui/copy-button'
 import { Drawer } from '../ui/drawer'
+import { Brand, type BrandLink } from './Brand'
 import { CanvasView, type CardRequest } from './CanvasView'
 import { DetailDrawer } from './DetailDrawer'
 import { ListView } from './ListView'
@@ -45,6 +46,7 @@ export interface FeatureMapViewerProps {
   isPresenting?: boolean
   resolveImageUrl?: (path: string) => string
   now?: Date
+  brandLink?: BrandLink
   headerExtra?: ReactNode
   className?: string
   onLinkStateChange?: (state: ViewerLinkState) => void
@@ -94,6 +96,7 @@ function ViewerShell({
   isPresenting = false,
   resolveImageUrl,
   now,
+  brandLink,
   headerExtra,
   className,
   onLinkStateChange,
@@ -354,6 +357,7 @@ function ViewerShell({
           onDiffToggle={setIsDiffEnabled}
           onOpenSearch={() => setIsSearchOpen(true)}
           onOpenSidebar={() => setIsSidebarOpen(true)}
+          brandLink={brandLink}
           headerExtra={headerExtra}
           shareAction={shareAction}
         />
@@ -443,7 +447,14 @@ function ViewerShell({
         ariaLabel="Sidebar"
         className="w-[calc(240px+env(safe-area-inset-left))] p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
       >
-        <SidebarNav {...sidebarProps} className="h-full" />
+        <div className="flex h-full flex-col">
+          {brandLink && (
+            <div className="border-b border-border bg-card px-3 py-1.5">
+              <Brand link={brandLink} className="m-0 p-2" />
+            </div>
+          )}
+          <SidebarNav {...sidebarProps} className="min-h-0 flex-1" />
+        </div>
       </Drawer>
 
       <DetailDrawer

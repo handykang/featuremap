@@ -46,6 +46,16 @@ function firstSupportedLanguage(languages: readonly string[]): Language {
   return 'en'
 }
 
+type DemoVisit = Pick<HomeVisit, 'search' | 'browserLanguages' | 'savedLanguage'>
+
+export function demoLanguage({ search, browserLanguages, savedLanguage }: DemoVisit): Language {
+  return (
+    parseLanguage(new URLSearchParams(search).get(CHOSEN_LANGUAGE_PARAM)) ??
+    parseLanguage(savedLanguage) ??
+    firstSupportedLanguage(browserLanguages)
+  )
+}
+
 export function resolveRedirect({ page, search, hash, browserLanguages, savedLanguage }: HomeVisit): string | null {
   const root = page === 'ko' ? '../' : './'
   const params = new URLSearchParams(search)

@@ -24,6 +24,12 @@ describe.each(['en', 'ko'] as const)('home page in %s', (language) => {
     expect(anchors.filter((id) => !page.getElementById(id))).toEqual([])
   })
 
+  it('tells the demo which language to come back to', () => {
+    const demos = [...parse(language).querySelectorAll('a[href*="demo/"]')].map((link) => link.getAttribute('href')!)
+
+    expect(demos.filter((href) => new URL(href, 'https://example.com/').searchParams.get('lang') !== language)).toEqual([])
+  })
+
   it('opens the demo from its own folder', () => {
     const page = parse(language)
     const root = language === 'ko' ? '../demo/' : './demo/'

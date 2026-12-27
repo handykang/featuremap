@@ -1,12 +1,13 @@
 import type { DiffSummary, Meta } from '@featuremap/schema/browser'
 import type { ReactNode } from 'react'
-import { GitCompareArrows, Layers, Menu, Search } from 'lucide-react'
+import { GitCompareArrows, Menu, Search } from 'lucide-react'
 import type { VersionOption } from '../model/versions'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import { Switch } from '../ui/switch'
 import { ThemeToggle } from '../ui/theme-toggle'
 import { Tooltip } from '../ui/tooltip'
 import { cn } from '../lib/utils'
+import { Brand, type BrandLink } from './Brand'
 
 export type ViewerMode = 'list' | 'canvas'
 
@@ -25,6 +26,7 @@ export interface TopControlBarProps {
   onDiffToggle: (checked: boolean) => void
   onOpenSearch: () => void
   onOpenSidebar: () => void
+  brandLink?: BrandLink
   headerExtra?: ReactNode
   shareAction?: ReactNode
 }
@@ -44,6 +46,7 @@ export function TopControlBar({
   onDiffToggle,
   onOpenSearch,
   onOpenSidebar,
+  brandLink,
   headerExtra,
   shareAction,
 }: TopControlBarProps) {
@@ -61,14 +64,7 @@ export function TopControlBar({
         <Menu className="size-4" />
       </button>
       <div className="hidden min-w-0 shrink-0 items-center gap-2 md:flex">
-        <div className="flex shrink-0 items-center gap-2" data-testid="brand">
-          <div className="grid size-7 shrink-0 place-items-center rounded-lg bg-zinc-900 text-white shadow-sm dark:bg-gradient-to-br dark:from-indigo-500 dark:to-sky-400">
-            <Layers className="size-4" />
-          </div>
-          <span className="text-[14px] font-bold tracking-tight text-foreground whitespace-nowrap">
-            featuremap
-          </span>
-        </div>
+        <Brand link={brandLink} />
         <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border-strong" />
         <nav aria-label="Project breadcrumb" className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-[13px] font-medium text-muted-foreground whitespace-nowrap" title={meta.name}>
