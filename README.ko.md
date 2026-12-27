@@ -167,12 +167,14 @@ featuremap validate <path> [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
-featuremap dev      <path> [--port <n>] [--host <addr>] [--open]
-featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
+featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
+featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
+
+reader options: --reader [--home <url>] [--logo <image file>] [--theme light|dark|system]
 ```
 
 - **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1.
@@ -194,6 +196,36 @@ featuremap query examples/multi-file --who admin --format md
 ```
 
 뷰어는 `window.__FEATUREMAP_DATA__` 가 있으면 그것을, 없으면 `./featuremap-bundle.json`(`dev` 에서는 `/__featuremap/data.json`)을 읽습니다.
+
+## 읽기 모드: 사용자에게 지도 보여 주기
+
+뷰어의 기본 화면은 개발자용입니다. `--reader` 를 붙이면 같은 지도를 제품을 쓰는 사람이 보는 페이지로 만듭니다.
+
+```sh
+featuremap build featuremap --reader --home / --theme dark --base /featuremap/ -o dist/featuremap
+```
+
+| 옵션 | 하는 일 |
+| --- | --- |
+| `--reader` | 지도, 카드 설명, 흐름 재생, 목록, 확대, 검색만 남깁니다. "순서대로 보기" 버튼은 첫 번째 재생을 틀고, 재생이 없으면 카드를 하나씩 넘깁니다. |
+| `--home <url>` | 상단의 제품 이름(`meta.name`)을 내 사이트로 연결합니다. |
+| `--logo <이미지 파일>` | 제품 이름 앞에 로고를 넣습니다. 이름이 옆에 나오므로 정사각형 심볼이 잘 맞습니다. |
+| `--theme light\|dark\|system` | 테마를 고정하거나 기기 설정을 따릅니다(기본값 `system`). |
+
+카드에는 이미지, `conditions.what`("이 화면에서 하는 일"), `conditions.when`("언제 보이나요"), 여기서 갈 수 있는 화면이 나옵니다. 내용이 없는 항목은 제목도 나오지 않습니다.
+
+**개발자 정보는 공개 파일에 들어가지 않습니다.** 허용한 필드만 골라 JSON 을 쓰기 때문에 `agent`, `code`, `note`, `keywords`, `lifecycle`, 나머지 `conditions`, 화면 경로, Figma 노드, 버전 기록, 예전 스크린샷이 남지 않습니다. 카드·흐름·컬럼·재생의 id 는 링크에 쓰여서 남습니다. 지도에서 읽을 수 있는 글(제목, 연결선 이름, 재생에서 입력한 글자)과 이미지·재생 파일 이름도 공개됩니다.
+
+버튼 같은 화면 문구는 `meta.lang`(`ko`, `en`)을 따릅니다. 개발자용 뷰어도 같습니다.
+
+React 에서는 `isReader`, `brandLink`, `logoUrl`, `theme`, `language` prop 을 씁니다. `isReader` 는 그리는 방식만 바꾸므로, 서버나 빌드 단계에서 `toReaderDocument` 를 거친 문서를 넘기세요.
+
+```tsx
+import { toReaderDocument } from '@featuremap/schema/browser'
+
+const publicDocument = toReaderDocument(document)
+<FeatureMapViewer document={publicDocument} isReader theme="system" brandLink={{ href: '/', label: '홈으로' }} />
+```
 
 ## 라이브러리
 
