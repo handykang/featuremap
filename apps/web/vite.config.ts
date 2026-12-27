@@ -62,7 +62,7 @@ function homeBootPlugin(): Plugin {
       order: 'pre',
       async handler(_html, { path: page }) {
         if (page !== '/index.html' && page !== '/ko/index.html') return
-        return [{ tag: 'script', children: await bundleBootScript(), injectTo: 'head-prepend' }]
+        return [{ tag: 'script', children: await bundleBootScript(), injectTo: 'head' }]
       },
     },
   }

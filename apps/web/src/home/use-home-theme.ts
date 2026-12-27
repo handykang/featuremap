@@ -1,7 +1,7 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { THEME_KEY, type Theme } from './entry'
 import { save } from './storage'
-import { currentTheme, DARK_DEVICE } from './theme'
+import { currentTheme, DARK_DEVICE, paintTheme } from './theme'
 
 let chosenThisVisit: Theme | null = null
 const listeners = new Set<() => void>()
@@ -18,6 +18,7 @@ function subscribe(listener: () => void): () => void {
 
 export function useHomeTheme() {
   const theme = useSyncExternalStore<Theme>(subscribe, () => chosenThisVisit ?? currentTheme(), () => 'light')
+  useEffect(() => paintTheme(theme), [theme])
   const chooseTheme = useCallback((next: Theme) => {
     chosenThisVisit = next
     save(THEME_KEY, next)

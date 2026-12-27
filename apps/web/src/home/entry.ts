@@ -60,7 +60,9 @@ export function resolveRedirect({ page, search, hash, browserLanguages, savedLan
   const root = page === 'ko' ? '../' : './'
   const params = new URLSearchParams(search)
   if (VIEWER_PARAMS.some((name) => params.has(name))) return `${root}demo/${search}${hash}`
-  if (page === 'ko' || params.has(CHOSEN_LANGUAGE_PARAM)) return null
-  const language = parseLanguage(savedLanguage) ?? firstSupportedLanguage(browserLanguages)
-  return language === 'ko' ? `./ko/${search}${hash}` : null
+  const chosen = parseLanguage(params.get(CHOSEN_LANGUAGE_PARAM))
+  const preferred = page === 'ko' ? page : (parseLanguage(savedLanguage) ?? firstSupportedLanguage(browserLanguages))
+  const language = chosen ?? preferred
+  if (language === page) return null
+  return `${root}${language === 'ko' ? 'ko/' : ''}${search}${hash}`
 }

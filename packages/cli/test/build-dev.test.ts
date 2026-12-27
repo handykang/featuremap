@@ -1,4 +1,4 @@
-import { access, cp, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { access, cp, mkdtemp, readFile, rename, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +22,11 @@ async function cli(...argv: string[]) {
 
 async function tmp(): Promise<string> {
   return mkdtemp(path.join(os.tmpdir(), 'featuremap-build-'))
+}
+
+async function replaceFile(file: string, content: string): Promise<void> {
+  await writeFile(`${file}.next`, content)
+  await rename(`${file}.next`, file)
 }
 
 async function exists(file: string): Promise<boolean> {
@@ -150,15 +155,15 @@ describe('dev', () => {
 
     const read = async () => (await (await fetch(`${url}/__featuremap/data.json`)).json()) as { ok: boolean; document?: { meta: { name: string } } }
 
-    await writeFile(file, JSON.stringify({ ...JSON.parse(original), meta: { ...JSON.parse(original).meta, name: 'Renamed' } }))
+    await replaceFile(file, JSON.stringify({ ...JSON.parse(original), meta: { ...JSON.parse(original).meta, name: 'Renamed' } }))
     await waitFor(async () => (await read()).document?.meta.name === 'Renamed')
     await waitFor(() => received.includes('event: update'))
 
-    await writeFile(file, '{ broken')
+    await replaceFile(file, '{ broken')
     await waitFor(async () => !(await read()).ok)
     expect((await fetch(`${url}/`)).status).toBe(200)
 
-    await writeFile(file, original)
+    await replaceFile(file, original)
     await waitFor(async () => (await read()).ok)
     expect(reloads).toEqual([true, false, true])
 
