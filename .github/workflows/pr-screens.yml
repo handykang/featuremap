@@ -10,6 +10,6 @@ jobs:
   screens:
     runs-on: ubuntu-latest
     steps:
-      - uses: handykang/featuremap/actions/pr-comment@795f99e9e329aff8a85fa001146ccf31cf5fe392
+      - uses: handykang/featuremap/actions/pr-comment@4f2b25355b389666462c6fecb31443b2fb450ce7
         with:
           path: examples/photosorter

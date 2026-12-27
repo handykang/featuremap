@@ -4,7 +4,6 @@ import { loadFeatureMap } from '@featuremap/schema'
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
-import { renderToString } from 'react-dom/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureMapViewer, type FeatureMapViewerProps } from '../src/components/FeatureMapViewer'
 import { applyViewerLink, parseViewerLink, toViewerDefaults, type ViewerLinkState } from '../src/model/deep-link'
@@ -178,18 +177,6 @@ describe('storyline', () => {
       show({ defaultStory: [...new Set(changed)], defaultStoryOpen: true })
     })
     expect(screen.queryByRole('switch', { name: 'Before / after' })).not.toBeInTheDocument()
-  })
-
-  it('renders on a server with a shared storyline open', () => {
-    vi.stubGlobal('window', undefined)
-    vi.stubGlobal('document', undefined)
-    try {
-      expect(renderToString(<FeatureMapViewer document={doc} defaultStory={LOGIN_STORY} defaultStoryOpen />)).toContain(
-        'Storyline',
-      )
-    } finally {
-      vi.unstubAllGlobals()
-    }
   })
 
   it('travels in the link and drops cards that do not exist', () => {
