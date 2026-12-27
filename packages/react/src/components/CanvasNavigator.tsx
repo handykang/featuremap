@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react'
 import type { Meta } from '@featuremap/schema/browser'
 import { ChevronLeft, ChevronRight, Focus, Maximize2, Minus, Plus, type LucideIcon } from 'lucide-react'
 import { useCameraValue, type CameraController } from '../lib/hooks/use-canvas-camera'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { formatCardCount, stepIndex, type NavigatorCard } from '../model/card-navigator'
 import {
@@ -48,7 +51,9 @@ export function CanvasNavigator({
   onZoomIn,
   onZoomOut,
   onZoomTo,
-}: CanvasNavigatorProps) {
+}: CanvasNavigatorProps): ReactNode {
+  const t = useViewerText()
+  const isReader = useIsReader()
   const count = cards.length
   const hasCurrent = currentIndex >= 0
   const pickStep = (step: 1 | -1) => {
@@ -63,12 +68,12 @@ export function CanvasNavigator({
     >
       <div
         role="toolbar"
-        aria-label="Canvas navigation"
+        aria-label={t('canvasNavigation')}
         className="glass pointer-events-auto flex h-11 min-w-0 max-w-full cursor-default items-center gap-0.5 rounded-2xl px-1.5"
       >
         <BarButton
           icon={ChevronLeft}
-          label="Previous card"
+          label={t('previousCard')}
           hint="←"
           isUnavailable={count === 0 || currentIndex === 0}
           onClick={() => pickStep(-1)}
@@ -85,30 +90,34 @@ export function CanvasNavigator({
           data-testid="card-position"
           className="min-w-[58px] shrink-0 text-center font-mono text-[11.5px] font-semibold tabular-nums whitespace-nowrap text-foreground"
         >
-          {hasCurrent ? `${currentIndex + 1}/${count}` : formatCardCount(count)}
+          {hasCurrent ? `${currentIndex + 1}/${count}` : formatCardCount(count, t)}
         </span>
         <BarButton
           icon={ChevronRight}
-          label="Next card"
+          label={t('nextCard')}
           hint="→"
           isUnavailable={count === 0 || currentIndex === count - 1}
           onClick={() => pickStep(1)}
         />
         <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
-        <BarButton icon={Maximize2} label="Fit canvas" hint="0" onClick={onFit} />
-        <BarButton
-          icon={Focus}
-          label="Focus card"
-          hint="F"
-          isPressed={isFocusMode}
-          isUnavailable={count === 0}
-          onClick={onToggleFocus}
-        />
-        <div className="hidden shrink-0 items-center @min-[640px]:flex">
+        <BarButton icon={Maximize2} label={t('fitCanvas')} hint="0" onClick={onFit} />
+        {!isReader && (
+          <BarButton
+            icon={Focus}
+            label={t('focusCard')}
+            hint="F"
+            isPressed={isFocusMode}
+            isUnavailable={count === 0}
+            onClick={onToggleFocus}
+          />
+        )}
+        <div className={cn('shrink-0 items-center @min-[640px]:flex', isReader ? 'flex' : 'hidden')}>
           <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-          <BarButton icon={Minus} label="Zoom out" hint="−" onClick={onZoomOut} />
-          <ZoomMenu camera={camera} onFit={onFit} onZoomTo={onZoomTo} />
-          <BarButton icon={Plus} label="Zoom in" hint="+" onClick={onZoomIn} />
+          <BarButton icon={Minus} label={t('zoomOut')} hint="−" onClick={onZoomOut} />
+          <span className="hidden @min-[640px]:contents">
+            <ZoomMenu camera={camera} onFit={onFit} onZoomTo={onZoomTo} />
+          </span>
+          <BarButton icon={Plus} label={t('zoomIn')} hint="+" onClick={onZoomIn} />
         </div>
       </div>
     </div>
@@ -155,13 +164,14 @@ function ZoomMenu({
   onFit,
   onZoomTo,
 }: Pick<CanvasNavigatorProps, 'camera' | 'onFit' | 'onZoomTo'>) {
+  const t = useViewerText()
   const percent = useCameraValue(camera, ({ zoom }) => Math.round(zoom * 100))
   return (
     <DropdownMenu>
       <DropdownMenuTrigger>
         <button
           type="button"
-          aria-label={`Zoom level ${percent}%`}
+          aria-label={t('zoomLevel', { percent })}
           className="h-8 min-w-[50px] rounded-lg px-1.5 text-center font-mono text-[11.5px] font-semibold tabular-nums text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted"
         >
           {percent}%
@@ -169,7 +179,7 @@ function ZoomMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="center" sideOffset={12} className="min-w-36 bg-popover">
         <DropdownMenuItem onSelect={onFit}>
-          Fit
+          {t('fit')}
           <DropdownMenuShortcut>0</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

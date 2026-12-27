@@ -1,12 +1,18 @@
-import type { ReplayControls, ThemeMode } from '@featuremap/react'
+import type { FeatureMapViewerProps, ReplayControls, ThemeMode, ThemeSetting } from '@featuremap/react'
 import type { FeatureMapDocument, ValidationIssue } from '@featuremap/schema/browser'
 
 export const DEV_DATA_URL = '/__featuremap/data.json'
 export const DEV_EVENTS_URL = '/__featuremap/events'
 export const STATIC_BUNDLE_URL = './featuremap-bundle.json'
 
+export interface ReaderPayload {
+  theme: ThemeSetting
+  home?: string
+  logo?: string
+}
+
 export type BundlePayload =
-  | { ok: true; document: FeatureMapDocument; assetBase: string; title?: string }
+  | { ok: true; document: FeatureMapDocument; assetBase: string; title?: string; reader?: ReaderPayload }
   | { ok: false; issues: ValidationIssue[] }
 
 declare global {
@@ -38,5 +44,16 @@ export function makeImageResolver(assetBase: string): (imagePath: string) => str
     if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(imagePath)) return imagePath
     const clean = imagePath.replace(/^\.?\/+/, '')
     return `${base}${clean.split('/').map(encodeURIComponent).join('/')}`
+  }
+}
+
+const HOME_LABEL = { en: 'Back to {name}', ko: '{name} 홈으로' }
+
+export function readerProps({ theme, home, logo }: ReaderPayload, { name, lang }: FeatureMapDocument['meta']): Partial<FeatureMapViewerProps> {
+  return {
+    isReader: true,
+    theme,
+    logoUrl: logo,
+    ...(home ? { brandLink: { href: home, label: HOME_LABEL[lang].replace('{name}', () => name) } } : {}),
   }
 }

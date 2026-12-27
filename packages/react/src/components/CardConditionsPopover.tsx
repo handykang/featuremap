@@ -2,8 +2,9 @@ import type { Card, Meta } from '@featuremap/schema/browser'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { MISSING_FIELD_LABEL } from '../model/agent-context'
 import { placeBeside } from '../model/canvas-camera'
-import { formatConditionValue, W5H1_ROWS } from '../model/conditions'
+import { formatConditionValue, orderLabels, W5H1_ROWS } from '../model/conditions'
 import type { Rect, Size } from '../model/minimap'
+import { useLocale } from '../lib/i18n'
 import { cn } from '../lib/utils'
 
 const POPOVER_WIDTH = 300
@@ -18,6 +19,7 @@ export interface CardConditionsPopoverProps {
 }
 
 export function CardConditionsPopover({ id, meta, card, anchor, stage }: CardConditionsPopoverProps) {
+  const { locale } = useLocale()
   const ref = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0)
 
@@ -38,7 +40,9 @@ export function CardConditionsPopover({ id, meta, card, anchor, stage }: CardCon
         {card.code ? `${card.code} · ${card.title}` : card.title}
       </div>
       <dl>
-        {POPOVER_ROWS.map(({ field, label, ko }) => {
+        {POPOVER_ROWS.map((row) => {
+          const { field } = row
+          const [label, sublabel] = orderLabels(row, locale)
           const value = formatConditionValue(card.conditions?.[field], meta)
           return (
             <div
@@ -46,7 +50,7 @@ export function CardConditionsPopover({ id, meta, card, anchor, stage }: CardCon
               className="grid grid-cols-[72px_1fr] items-baseline gap-2 border-b border-border/60 px-3 py-1.5 text-[11.5px] last:border-b-0"
             >
               <dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                {label} <span className="font-medium normal-case">{ko}</span>
+                {label} <span className="font-medium normal-case">{sublabel}</span>
               </dt>
               <dd
                 className={cn(

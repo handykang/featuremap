@@ -167,12 +167,14 @@ featuremap validate <path> [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
-featuremap dev      <path> [--port <n>] [--host <addr>] [--open]
-featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
+featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
+featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
+
+reader options: --reader [--home <url>] [--logo <image file>] [--theme light|dark|system]
 ```
 
 - **validate** loads and validates. It exits with 1 when anything is wrong.
@@ -201,6 +203,36 @@ The viewer reads `window.__FEATUREMAP_DATA__` if present, otherwise `./featurema
 ```sh
 featuremap diff examples/multi-file --from 1.1.0 --to current
 featuremap query examples/multi-file --who admin --format md
+```
+
+## Reader mode: show the map to your users
+
+By default the viewer is a developer tool. `--reader` turns the same map into a page for the people who use your product.
+
+```sh
+featuremap build featuremap --reader --home / --theme dark --base /featuremap/ -o dist/featuremap
+```
+
+| Option | What it does |
+| --- | --- |
+| `--reader` | Keeps the map, the card explanations, the replay, the list, zoom and search. A big "Take the tour" button plays the first replay, or goes card by card when there is none. |
+| `--home <url>` | Links the product name (`meta.name`) in the top bar to your site. |
+| `--logo <image file>` | Shows your logo before the product name. A square symbol works best, because the name is written next to it. |
+| `--theme light\|dark\|system` | Fixes the theme, or follows the device (default `system`). |
+
+A card shows its image, `conditions.what` ("What you do here"), `conditions.when` ("When you see it") and the screens it leads to. A heading without text is left out.
+
+**Developer information is not in the published files.** The JSON is written from a list of allowed fields, so `agent`, `code`, `note`, `keywords`, `lifecycle`, the other `conditions`, view paths, Figma nodes, version history and old screenshots are not there. Card, flow, column and replay ids stay, because links use them. Everything you can read on the map (titles, edge labels, the text typed in a replay) is public, and so are the image and replay file names.
+
+The texts on the buttons follow `meta.lang` (`ko` or `en`), in the developer viewer as well.
+
+In React, use the props `isReader`, `brandLink`, `logoUrl`, `theme` and `language`. `isReader` only changes what is drawn, so pass a document that went through `toReaderDocument` on the server or at build time:
+
+```tsx
+import { toReaderDocument } from '@featuremap/schema/browser'
+
+const publicDocument = toReaderDocument(document)
+<FeatureMapViewer document={publicDocument} isReader theme="system" brandLink={{ href: '/', label: 'Home' }} />
 ```
 
 ## Library

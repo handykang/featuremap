@@ -11,10 +11,15 @@ import {
 import type { EdgeStyle } from '../model/canvas-layout'
 import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
 import type { StoryStep } from '../model/storyline'
+import type { Language } from '../model/viewer-text'
 import { acceptsCanvasShortcut, isStorylineShortcut } from '../model/canvas-shortcuts'
 import { useStoryline, type StoryPicking } from '../lib/hooks/use-storyline'
 import { useReplaySession, type ReplayControls } from '../lib/hooks/use-replay-session'
+import { useThemeSetting, type ThemeSetting } from '../lib/hooks/use-theme-setting'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { LocaleProvider, useLocale } from '../lib/i18n'
 import { ThemeProvider, type ThemeMode } from '../lib/theme'
+import { UI_MESSAGES } from '../lib/ui-messages'
 import { cn } from '../lib/utils'
 import { Tooltip, TooltipProvider } from '../ui/tooltip'
 import { CopyButton } from '../ui/copy-button'
@@ -23,6 +28,7 @@ import { Brand, type BrandLink } from './Brand'
 import { CanvasView, type CardRequest } from './CanvasView'
 import { DetailDrawer } from './DetailDrawer'
 import { ListView } from './ListView'
+import { ReaderShell } from './ReaderShell'
 import { SearchPalette } from './SearchPalette'
 import { SidebarNav } from './SidebarNav'
 import { StoryPreview } from './StoryPreview'
@@ -33,6 +39,9 @@ import { ViewModeToggle } from './ViewModeToggle'
 export interface FeatureMapViewerProps {
   document: FeatureMapDocument
   defaultView?: ViewerMode
+  isReader?: boolean
+  language?: Language
+  theme?: ThemeSetting
   defaultTheme?: ThemeMode
   defaultDiffEnabled?: boolean
   defaultTargetVersion?: string
@@ -47,6 +56,7 @@ export interface FeatureMapViewerProps {
   resolveImageUrl?: (path: string) => string
   now?: Date
   brandLink?: BrandLink
+  logoUrl?: string
   headerExtra?: ReactNode
   className?: string
   onLinkStateChange?: (state: ViewerLinkState) => void
@@ -104,7 +114,9 @@ function ViewerShell({
   onReplayReady,
   keyboardShortcuts = true,
   edgeStyle = 'orthogonal',
-}: Omit<FeatureMapViewerProps, 'defaultTheme'>) {
+}: Omit<FeatureMapViewerProps, 'isReader' | 'language' | 'theme' | 'defaultTheme' | 'logoUrl'>) {
+  const t = useViewerText()
+  const { locale } = useLocale()
   const effectiveNow = useMemo(() => now ?? new Date(), [now])
   const versionOptions = useMemo(() => listVersionOptions(document), [document])
 
@@ -233,10 +245,10 @@ function ViewerShell({
   }, [linkState, onLinkStateChange])
 
   const shareAction = buildShareUrl ? (
-    <Tooltip content="링크 복사 (Copy link)" side="bottom">
+    <Tooltip content={t('copyLink')} side="bottom">
       <CopyButton
         value={() => buildShareUrl(linkState)}
-        labels={{ copy: '링크 복사 (Copy link)', copied: '링크 복사됨 (Link copied)' }}
+        labels={{ copy: t('copyLink'), copied: t('linkCopied') }}
         className="h-8 rounded-lg bg-muted/70"
       />
     </Tooltip>
@@ -336,6 +348,7 @@ function ViewerShell({
     <div
       ref={shellRef}
       data-featuremap-viewer=""
+      lang={locale}
       className={cn(
         'flex h-full w-full flex-col overflow-hidden bg-background text-foreground',
         className,
@@ -344,8 +357,8 @@ function ViewerShell({
       {!isPresenting && (
         <TopControlBar
           meta={document.meta}
-          activeGroupLabel={activeFlow?.group ?? 'Workspace'}
-          activeFlowLabel={activeFlow?.title ?? 'All Flows'}
+          activeGroupLabel={activeFlow?.group ?? t('workspace')}
+          activeFlowLabel={activeFlow?.title ?? t('allFlows')}
           versions={versionOptions}
           comparableBaseVersions={comparableBaseVersions}
           targetVersion={viewModel.targetVersion}
@@ -444,7 +457,7 @@ function ViewerShell({
         open={isSidebarOpen}
         onOpenChange={setIsSidebarOpen}
         side="left"
-        ariaLabel="Sidebar"
+        ariaLabel={t('sidebar')}
         className="w-[calc(240px+env(safe-area-inset-left))] p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
       >
         <div className="flex h-full flex-col">
@@ -505,14 +518,22 @@ function ViewerShell({
 }
 
 export function FeatureMapViewer({
-  defaultTheme = 'light',
+  isReader = false,
+  language,
+  theme,
+  defaultTheme,
+  logoUrl,
   ...props
 }: FeatureMapViewerProps) {
+  const fixedTheme = useThemeSetting(theme ?? (isReader ? (defaultTheme ?? 'system') : undefined))
+  const locale = language ?? props.document.meta.lang
   return (
-    <ThemeProvider defaultTheme={defaultTheme}>
-      <TooltipProvider>
-        <ViewerShell {...props} />
-      </TooltipProvider>
-    </ThemeProvider>
+    <LocaleProvider locale={locale} messages={UI_MESSAGES[locale]}>
+      <ThemeProvider defaultTheme={defaultTheme} theme={fixedTheme}>
+        <TooltipProvider>
+          {isReader ? <ReaderShell {...props} logoUrl={logoUrl} /> : <ViewerShell {...props} />}
+        </TooltipProvider>
+      </ThemeProvider>
+    </LocaleProvider>
   )
 }

@@ -1,0 +1,223 @@
+import { toReaderDocument, type DiffSummary, type FeatureMapDocument, type Replay } from '@featuremap/schema/browser'
+import { Layers } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useReplaySession } from '../lib/hooks/use-replay-session'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useLocale } from '../lib/i18n'
+import { ReaderProvider } from '../lib/reader'
+import { cn } from '../lib/utils'
+import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
+import { listNextPlaces, listReaderPlaces, openingFlowId, type ReaderPlace } from '../model/reader'
+import { CanvasView } from './CanvasView'
+import type { FeatureMapViewerProps } from './FeatureMapViewer'
+import { ReaderBar } from './ReaderBar'
+import { ReaderCard, READER_CARD_WIDTH } from './ReaderCard'
+import { ReaderList } from './ReaderList'
+import { ReaderSearch } from './ReaderSearch'
+import type { ViewerMode } from './TopControlBar'
+import { ReplayMenu, ViewTabs, VIEW_TOGGLE_PLACE } from './ViewModeToggle'
+
+const HOME_PAGE = 'https://featuremap.handykang.com/'
+const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
+const NO_COUNTS = { added: 0, removed: 0, changed: 0 }
+const NO_DIFF: DiffSummary = { flows: NO_COUNTS, cards: NO_COUNTS, edges: NO_COUNTS }
+
+export type ReaderShellProps = Pick<
+  FeatureMapViewerProps,
+  | 'document'
+  | 'defaultView'
+  | 'defaultFlowId'
+  | 'defaultSelectedCardId'
+  | 'defaultReplayId'
+  | 'defaultCommandPaletteOpen'
+  | 'resolveImageUrl'
+  | 'brandLink'
+  | 'logoUrl'
+  | 'headerExtra'
+  | 'className'
+  | 'onLinkStateChange'
+  | 'keyboardShortcuts'
+  | 'edgeStyle'
+>
+
+export function ReaderShell({
+  document: fullDocument,
+  defaultView = 'canvas',
+  defaultFlowId = ALL_FLOWS,
+  defaultSelectedCardId = null,
+  defaultReplayId,
+  defaultCommandPaletteOpen = false,
+  resolveImageUrl,
+  brandLink,
+  logoUrl,
+  headerExtra,
+  className,
+  onLinkStateChange,
+  keyboardShortcuts = true,
+  edgeStyle = 'orthogonal',
+}: ReaderShellProps) {
+  const { locale } = useLocale()
+  const document: FeatureMapDocument = useMemo(() => toReaderDocument(fullDocument), [fullDocument])
+  const { meta, flows, replays = [] } = document
+  const places = useMemo(() => listReaderPlaces(flows), [flows])
+  const [viewMode, setViewMode] = useState<ViewerMode>(defaultView)
+  const [selectedCardId, setSelectedCardId] = useState(defaultSelectedCardId)
+  const [isSearchOpen, setIsSearchOpen] = useState(defaultCommandPaletteOpen)
+  const defaultReplay = replays.find(({ id }) => id === defaultReplayId) ?? null
+  const { session, open: openReplay, close: closeReplay } = useReplaySession(defaultReplay, true)
+  const [requestedFlowId, setRequestedFlowId] = useState(() =>
+    openingFlowId(flows, { flowId: defaultFlowId, cardId: defaultSelectedCardId, isReplaying: defaultReplay !== null }),
+  )
+
+  const selectedFlow = flows.find(({ id }) => id === requestedFlowId)
+  const flowId = selectedFlow?.id ?? ALL_FLOWS
+  const shownFlows = useMemo(() => (selectedFlow ? [selectedFlow] : flows), [selectedFlow, flows])
+  const position = places.findIndex(({ card }) => card.id === selectedCardId)
+  const place = places[position] ?? null
+  const isReplaying = session !== null && viewMode === 'canvas'
+
+  const show = useCallback(
+    ({ flow, card }: ReaderPlace) => {
+      session?.player.pause()
+      setRequestedFlowId((current) => (current === flow.id ? current : ALL_FLOWS))
+      setSelectedCardId(card.id)
+    },
+    [session],
+  )
+  const selectFlow = (flowId: string) => {
+    closeReplay()
+    setRequestedFlowId(flowId)
+  }
+  const selectOnMap = useCallback(
+    (_: string, cardId: string) => {
+      session?.player.pause()
+      setSelectedCardId(cardId)
+    },
+    [session],
+  )
+  const step = useCallback(
+    (direction: 1 | -1) => {
+      const next = places[position + direction]
+      if (next) show(next)
+    },
+    [places, position, show],
+  )
+  const play = (replay: Replay) => {
+    setRequestedFlowId(ALL_FLOWS)
+    setViewMode('canvas')
+    openReplay(replay)
+  }
+  const start = () => {
+    if (replays[0]) play(replays[0])
+    else if (places[0]) show(places[0])
+  }
+
+  const linkState = useMemo<ViewerLinkState>(
+    () => ({
+      flowId,
+      cardId: place?.card.id ?? null,
+      view: viewMode,
+      version: meta.currentVersion,
+      diffBase: null,
+      ...(session ? { replayId: session.replay.id } : {}),
+    }),
+    [flowId, place, viewMode, meta.currentVersion, session],
+  )
+  useEffect(() => {
+    onLinkStateChange?.(linkState)
+  }, [linkState, onLinkStateChange])
+
+  return (
+    <ReaderProvider value={true}>
+      <div
+        data-featuremap-viewer=""
+        data-reader=""
+        lang={locale}
+        className={cn('flex h-full w-full flex-col overflow-hidden bg-background text-foreground', className)}
+      >
+        <ReaderBar
+          name={meta.name}
+          brandLink={brandLink}
+          logoUrl={logoUrl}
+          headerExtra={headerExtra}
+          onStart={start}
+          onOpenSearch={() => setIsSearchOpen(true)}
+        />
+        <div className="@container relative flex min-h-0 min-w-0 flex-1">
+          {viewMode === 'list' ? (
+            <ReaderList meta={meta} flows={shownFlows} resolveImageUrl={resolveImageUrl} onSelect={show} />
+          ) : (
+            <CanvasView
+              meta={meta}
+              flows={shownFlows}
+              allFlows={flows}
+              selectedFlowId={flowId}
+              selectedCardId={place?.card.id ?? null}
+              coveredWidth={place ? READER_CARD_WIDTH : 0}
+              isDiffEnabled={false}
+              diffSummary={NO_DIFF}
+              flowChangesById={NO_CHANGES}
+              cardChangesByKey={NO_CHANGES}
+              edgeChangesByKey={NO_CHANGES}
+              areShortcutsEnabled={keyboardShortcuts && !place && !isSearchOpen}
+              edgeStyle={edgeStyle}
+              replaySession={session}
+              resolveImageUrl={resolveImageUrl}
+              onSelectFlow={selectFlow}
+              onSelectCard={selectOnMap}
+              onCloseReplay={closeReplay}
+            />
+          )}
+          {!isReplaying && (
+            <>
+              <div className={cn(VIEW_TOGGLE_PLACE.base, VIEW_TOGGLE_PLACE[viewMode])}>
+                <ViewTabs viewMode={viewMode} onViewModeChange={setViewMode} canvasLabel="readerMap" />
+                {replays.length > 1 && <ReplayMenu replays={replays} onOpenReplay={play} />}
+              </div>
+              <MadeWith isRaised={viewMode === 'canvas'} />
+            </>
+          )}
+        </div>
+        <ReaderCard
+          meta={meta}
+          place={place}
+          position={position}
+          total={places.length}
+          nextPlaces={place ? listNextPlaces(places, place) : []}
+          resolveImageUrl={resolveImageUrl}
+          onShow={show}
+          onStep={step}
+          onClose={() => setSelectedCardId(null)}
+        />
+        <ReaderSearch
+          open={isSearchOpen}
+          places={places}
+          viewMode={viewMode}
+          onOpenChange={setIsSearchOpen}
+          onSelect={show}
+          onViewModeChange={setViewMode}
+        />
+      </div>
+    </ReaderProvider>
+  )
+}
+
+function MadeWith({ isRaised }: { isRaised: boolean }) {
+  const t = useViewerText()
+  return (
+    <a
+      href={HOME_PAGE}
+      target="_blank"
+      rel="noopener"
+      aria-label={t('readerMadeWith')}
+      title={t('readerMadeWith')}
+      className={cn(
+        'absolute right-4 z-20 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[11.5px] font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+        isRaised ? 'bottom-[72px] @min-[900px]:bottom-4' : 'bottom-4 bg-background/80 backdrop-blur-sm',
+      )}
+    >
+      <Layers className="size-3.5" />
+      featuremap
+    </a>
+  )
+}

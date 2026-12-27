@@ -3,13 +3,22 @@ import path from 'node:path'
 import {
   loadFeatureMap,
   resolveTarget,
+  toReaderDocument,
   type FeatureMapDocument,
   type Flow,
   type ValidationIssue,
 } from '@featuremap/schema'
 
+export type ReaderTheme = 'light' | 'dark' | 'system'
+
+export interface ReaderPayload {
+  theme: ReaderTheme
+  home?: string
+  logo?: string
+}
+
 export type BundlePayload =
-  | { ok: true; document: FeatureMapDocument; assetBase: string; title: string }
+  | { ok: true; document: FeatureMapDocument; assetBase: string; title: string; reader?: ReaderPayload }
   | { ok: false; issues: ValidationIssue[] }
 
 export interface LoadedBundle {
@@ -52,8 +61,9 @@ export function resolveAssetPath(root: string, reference: string): string | null
   return absolute
 }
 
-export async function loadBundle(targetPath: string): Promise<LoadedBundle> {
-  const document = await loadFeatureMap(targetPath)
+export async function loadBundle(targetPath: string, isReader = false): Promise<LoadedBundle> {
+  const loaded = await loadFeatureMap(targetPath)
+  const document = isReader ? toReaderDocument(loaded) : loaded
   const { root } = await resolveTarget(targetPath)
   const assets: string[] = []
   const missingAssets: string[] = []
@@ -66,6 +76,7 @@ export async function loadBundle(targetPath: string): Promise<LoadedBundle> {
   return { document, root, assets, missingAssets }
 }
 
-export function toPayload(bundle: LoadedBundle, assetBase: string, title?: string): BundlePayload {
-  return { ok: true, document: bundle.document, assetBase, title: title ?? bundle.document.meta.name }
+export function toPayload(bundle: LoadedBundle, assetBase: string, options: { title?: string; reader?: ReaderPayload } = {}): BundlePayload {
+  const { title = bundle.document.meta.name, reader } = options
+  return { ok: true, document: bundle.document, assetBase, title, ...(reader ? { reader } : {}) }
 }

@@ -10,6 +10,10 @@ export const W5H1_ROWS: ReadonlyArray<{ field: ConditionField; label: string; ko
   { field: 'how', label: 'How', ko: '어떻게' },
 ]
 
+export function orderLabels({ label, ko }: { label: string; ko: string }, locale: string | undefined): [string, string] {
+  return locale === 'ko' ? [ko, label] : [label, ko]
+}
+
 export function formatConditionValue(value: unknown, meta: Meta): string {
   if (Array.isArray(value)) {
     if (value.length === 0) return MISSING_FIELD_LABEL

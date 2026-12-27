@@ -1,7 +1,10 @@
+import type { ReactNode } from 'react'
 import { Info } from 'lucide-react'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 
-export function StoryPickMark({ number, className }: { number: number | undefined; className?: string }) {
+export function StoryPickMark({ number, className }: { number: number | undefined; className?: string }): ReactNode {
+  const t = useViewerText()
   return (
     <span
       data-story-number={number}
@@ -13,7 +16,7 @@ export function StoryPickMark({ number, className }: { number: number | undefine
     >
       {number !== undefined && (
         <>
-          <span className="sr-only">Step </span>
+          <span className="sr-only">{t('step')} </span>
           {number}
         </>
       )}
@@ -31,12 +34,13 @@ export function StoryDetailsButton({
   className?: string
   style?: React.CSSProperties
   onClick: () => void
-}) {
+}): ReactNode {
+  const t = useViewerText()
   return (
     <button
       type="button"
       data-canvas-ui="true"
-      aria-label={`Details of ${title}`}
+      aria-label={t('detailsOf', { title })}
       style={style}
       onClick={(event) => {
         event.stopPropagation()

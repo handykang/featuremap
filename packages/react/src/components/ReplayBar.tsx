@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, X, type LucideIcon } from 'luci
 import { useEffect, useRef, useState } from 'react'
 import { REPLAY_SPEEDS, usePlayerValue, type ReplayPlayer } from '../lib/hooks/use-replay-player'
 import type { ReplaySession } from '../lib/hooks/use-replay-session'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { acceptsCanvasShortcut } from '../model/canvas-shortcuts'
 import { neighborSpeed, pressesFocusedButton, resolveReplayShortcut, type ReplayShortcut } from '../model/replay-shortcuts'
@@ -23,6 +24,7 @@ export interface ReplayBarProps {
 }
 
 export function ReplayBar({ session, areShortcutsEnabled, isPresenting, onClose }: ReplayBarProps) {
+  const t = useViewerText()
   const { replay, timeline, player } = session
   const barRef = useRef<HTMLDivElement>(null)
   const isPlaying = usePlayerValue(player, (state) => state.isPlaying)
@@ -75,7 +77,7 @@ export function ReplayBar({ session, areShortcutsEnabled, isPresenting, onClose 
             {replay.steps[step]?.title}
           </p>
           <ReplayClock player={player} />
-          {!isPresenting && <BarButton hasTooltip={hasPointerMoved} icon={X} label="Close replay" hint="Esc" onClick={onClose} className="@min-[900px]:order-6" />}
+          {!isPresenting && <BarButton hasTooltip={hasPointerMoved} icon={X} label={t('closeReplay')} hint="Esc" onClick={onClose} className="@min-[900px]:order-6" />}
         </div>
         <div className="flex items-center gap-1 @min-[900px]:contents">
           {!isPresenting && (
@@ -83,13 +85,13 @@ export function ReplayBar({ session, areShortcutsEnabled, isPresenting, onClose 
               <BarButton
                 hasTooltip={hasPointerMoved}
                 icon={isPlaying ? Pause : Play}
-                label={isPlaying ? 'Pause' : 'Play'}
+                label={isPlaying ? t('pause') : t('play')}
                 hint="Space"
                 isPrimary
                 onClick={player.toggle}
               />
-              <BarButton hasTooltip={hasPointerMoved} icon={ChevronLeft} label="Previous step" hint="←" onClick={() => goTo(-1)} />
-              <BarButton hasTooltip={hasPointerMoved} icon={ChevronRight} label="Next step" hint="→" onClick={() => goTo(1)} />
+              <BarButton hasTooltip={hasPointerMoved} icon={ChevronLeft} label={t('previousStep')} hint="←" onClick={() => goTo(-1)} />
+              <BarButton hasTooltip={hasPointerMoved} icon={ChevronRight} label={t('nextStep')} hint="→" onClick={() => goTo(1)} />
             </div>
           )}
           <div className="flex min-w-0 flex-1 items-center gap-1 px-1 @min-[900px]:order-3">
@@ -148,6 +150,7 @@ function StepSegment({
 }
 
 function SpeedMenu({ player }: { player: ReplayPlayer }) {
+  const t = useViewerText()
   const speed = usePlayerValue(player, (state) => state.speed)
   return (
     <div className="shrink-0 @min-[900px]:order-5">
@@ -155,7 +158,7 @@ function SpeedMenu({ player }: { player: ReplayPlayer }) {
         <DropdownMenuTrigger>
           <button
             type="button"
-            aria-label={`Speed ${speed}×`}
+            aria-label={t('speed', { speed })}
             className="h-8 min-w-11 rounded-lg px-1.5 text-center font-mono text-[11.5px] font-semibold tabular-nums text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted pointer-coarse:h-10"
           >
             {speed}×

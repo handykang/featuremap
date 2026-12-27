@@ -6,9 +6,11 @@ import {
   ImageViewerContent,
   type LightboxImage,
 } from '../ui/morphing-lightbox'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { columnTagClass } from './badges'
 import { WireframeMock } from './WireframeMock'
+import type { ViewerText } from '../model/viewer-text'
 
 type DeviceFrame = 'desktop' | 'tablet' | 'mobile'
 
@@ -27,16 +29,17 @@ export interface ScreenSurfaceGridProps {
   resolveImageUrl?: (path: string) => string
 }
 
-function resolveViewMeta(column: Column, view: View | null | undefined): string {
-  if (view === null) return 'Not applicable'
-  if (!view) return 'Pending'
-  if (view.node) return `Node ${view.node}`
+function resolveViewMeta(column: Column, view: View | null | undefined, text: ViewerText): string {
+  if (view === null) return text('notApplicable')
+  if (!view) return text('pending')
+  if (view.node) return text('nodeId', { id: view.node })
   if (view.path) return view.path
   if (view.note) return view.note
   return column.kind
 }
 
 export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }: ScreenSurfaceGridProps) {
+  const t = useViewerText()
   const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set())
   const [lightboxId, setLightboxId] = useState<string | null>(null)
 
@@ -73,7 +76,7 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
       images={resolvedImages.map((entry) => entry.image)}
       value={lightboxId}
       onValueChange={setLightboxId}
-      label={`${card.title} screenshots`}
+      label={t('screenshotsOf', { title: card.title })}
     >
       <div className="flex flex-wrap items-start gap-2.5">
         {columns.map((column) => {
@@ -102,13 +105,13 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
                   <span className="truncate">{column.label}</span>
                 </span>
                 <span className="truncate font-mono text-[10px] text-muted-foreground">
-                  {resolveViewMeta(column, view)}
+                  {resolveViewMeta(column, view, t)}
                 </span>
               </div>
 
               {isExplicitNull ? (
                 <div className="fm-hatched flex h-[118px] items-center justify-center rounded-lg border border-dashed border-border-strong text-[11px] font-medium text-muted-foreground">
-                  Not on {column.label}
+                  {t('notOn', { surface: column.label })}
                 </div>
               ) : realImage ? (
                 <button
@@ -130,7 +133,7 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
                   />
                   <span className="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                     <ZoomIn className="size-3" />
-                    Zoom
+                    {t('zoom')}
                   </span>
                 </button>
               ) : (

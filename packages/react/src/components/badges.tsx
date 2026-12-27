@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react'
 import type { CardChange, Lifecycle, Meta } from '@featuremap/schema/browser'
 import { AnimatedBadge, type AnimatedBadgeStatus } from '../ui/animated-badge'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 
 const AUDIENCE_TONE_CLASSES: Record<string, string> = {
@@ -41,7 +43,7 @@ export function columnTagClass(kind: string): string {
   return COLUMN_TAG_CLASSES[kind] ?? COLUMN_TAG_CLASSES.image ?? ''
 }
 
-export function AudienceBadge({ meta, audienceKey }: { meta: Meta; audienceKey: string }) {
+export function AudienceBadge({ meta, audienceKey }: { meta: Meta; audienceKey: string }): ReactNode {
   const label = meta.audiences[audienceKey]?.label ?? audienceKey
   return (
     <span
@@ -58,23 +60,20 @@ export function AudienceBadge({ meta, audienceKey }: { meta: Meta; audienceKey: 
 
 const DIFF_META: Record<
   CardChange['type'],
-  { status: AnimatedBadgeStatus; label: string; className: string }
+  { status: AnimatedBadgeStatus; className: string }
 > = {
   added: {
     status: 'success',
-    label: 'Added',
     className:
       'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-300',
   },
   changed: {
     status: 'warning',
-    label: 'Changed',
     className:
       'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300',
   },
   removed: {
     status: 'danger',
-    label: 'Removed',
     className:
       'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-300',
   },
@@ -88,9 +87,10 @@ export function DiffStatusBadge({
   type: CardChange['type']
   suffix?: string
   className?: string
-}) {
+}): ReactNode {
+  const t = useViewerText()
   const config = DIFF_META[type]
-  const text = suffix ? `${config.label} ${suffix}` : config.label
+  const text = suffix ? `${t(type)} ${suffix}` : t(type)
   return (
     <AnimatedBadge
       status={config.status}
@@ -105,19 +105,20 @@ export function DiffStatusBadge({
   )
 }
 
-export function LifecycleBadge({ lifecycle }: { lifecycle: Lifecycle | undefined }) {
+export function LifecycleBadge({ lifecycle }: { lifecycle: Lifecycle | undefined }): ReactNode {
+  const t = useViewerText()
   const status = lifecycle?.status
   if (!status || status === 'active') return null
   if (status === 'draft') {
     return (
       <span className="inline-flex items-center rounded-full border border-dashed border-border-strong bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-        Draft
+        {t('draft')}
       </span>
     )
   }
   return (
     <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-rose-300">
-      Deprecated
+      {t('deprecated')}
     </span>
   )
 }

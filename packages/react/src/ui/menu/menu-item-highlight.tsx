@@ -1,5 +1,6 @@
 /* Source: https://beui.dev/r/select (MIT) */
 "use client";
+import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { SPRING_LAYOUT } from "../../lib/ease";
 import { cn } from "../../lib/utils";
@@ -10,6 +11,6 @@ export interface MenuItemHighlightProps {
     reduce: boolean;
     instant?: boolean;
 }
-export function MenuItemHighlight({ layoutId, tone = "default", reduce, instant = false, }: MenuItemHighlightProps) {
+export function MenuItemHighlight({ layoutId, tone = "default", reduce, instant = false, }: MenuItemHighlightProps): ReactNode {
     return (<motion.span aria-hidden="true" layoutId={layoutId} className={cn("absolute inset-0 -z-10 rounded-lg", tone === "destructive" ? "bg-destructive/10" : "bg-foreground/[0.07]")} transition={reduce || instant ? { duration: 0 } : SPRING_LAYOUT}/>);
 }

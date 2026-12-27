@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Card, Column, View } from '@featuremap/schema/browser'
 import { Check, CreditCard, Lock, Package, Search, ShoppingBag, Sparkles, UserCheck } from 'lucide-react'
 import { cn } from '../lib/utils'
@@ -273,7 +274,7 @@ export function WireframeMock({
   compact = false,
   tone = 'default',
   className,
-}: WireframeMockProps) {
+}: WireframeMockProps): ReactNode {
   const isFigma = column.kind === 'figma'
   const rightTag =
     card.lifecycle?.status === 'draft'

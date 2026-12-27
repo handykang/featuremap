@@ -4,6 +4,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { describePayload, PortInUseError, startDevServer } from '../dev-server.js'
 import { requirePath, UsageError, type CliIo } from '../io.js'
+import { parseReaderOptions, READER_FLAGS } from '../reader-options.js'
 
 const DEFAULT_PORT = 4173
 const DEFAULT_HOST = '127.0.0.1'
@@ -24,6 +25,7 @@ export async function devCommand(args: string[], io: CliIo): Promise<number> {
       port: { type: 'string', short: 'p' },
       host: { type: 'string', default: DEFAULT_HOST },
       open: { type: 'boolean', default: false },
+      ...READER_FLAGS,
     },
   })
   const target = path.resolve(io.cwd, requirePath(positionals, 'dev'))
@@ -31,6 +33,7 @@ export async function devCommand(args: string[], io: CliIo): Promise<number> {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new UsageError(`--port must be an integer between 0 and 65535 (got "${values.port}")`)
   }
+  const reader = await parseReaderOptions(values, io)
   await stat(target).catch(() => {
     throw new UsageError(`featuremap dev: path does not exist: ${target}`)
   })
@@ -42,6 +45,7 @@ export async function devCommand(args: string[], io: CliIo): Promise<number> {
       port,
       portExplicit: values.port !== undefined,
       host: values.host,
+      reader,
       onReload: (payload) => io.stderr(`${describePayload(payload)}\n`),
     })
   } catch (error) {

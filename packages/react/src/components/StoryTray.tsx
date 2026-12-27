@@ -2,6 +2,7 @@ import type { Meta } from '@featuremap/schema/browser'
 import { Route, Trash2, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { Storyline } from '../lib/hooks/use-storyline'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { primaryViewImage } from '../model/card-navigator'
 import type { StoryStep } from '../model/storyline'
@@ -17,6 +18,7 @@ export interface StoryTrayProps {
 }
 
 export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowStep }: StoryTrayProps) {
+  const t = useViewerText()
   const { steps, nextPick, announcement } = storyline
   const isPathArmed = nextPick === 'path'
   const wasDragged = useRef(false)
@@ -31,7 +33,7 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
 
   return (
     <section
-      aria-label="Storyline"
+      aria-label={t('storyline')}
       data-canvas-ui="true"
       className={cn(
         'glass pointer-events-auto flex h-[76px] max-w-full cursor-default items-center gap-1.5 rounded-2xl p-1.5',
@@ -39,7 +41,7 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
       )}
     >
       {steps.length === 0 ? (
-        <p className="px-3 text-[12.5px] font-medium text-muted-foreground">Pick cards in order</p>
+        <p className="px-3 text-[12.5px] font-medium text-muted-foreground">{t('pickCards')}</p>
       ) : (
         <div ref={stripRef} className="flex min-w-0 flex-1">
           <SortableList
@@ -47,7 +49,7 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
             items={steps}
             onItemsChange={(next) => storyline.setOrder(next.map(({ id }) => id))}
             getItemLabel={({ card }) => card.title}
-            label="Storyline steps"
+            label={t('storylineSteps')}
             className="scrollbar-hide w-auto max-w-none min-w-0 flex-1 overflow-x-auto overscroll-x-contain"
           >
             <SortableListGroup className="flex w-max gap-1.5 space-y-0 p-0.5">
@@ -81,7 +83,7 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
                   </span>
                   <button
                     type="button"
-                    aria-label={`Remove ${step.card.title}`}
+                    aria-label={t('removeStep', { title: step.card.title })}
                     onClick={() => storyline.pick(step.id, 'one')}
                     className="absolute top-0.5 right-0.5 grid size-5 cursor-pointer place-items-center rounded-full border border-border bg-card text-secondary-foreground outline-none hover:bg-muted focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-7 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
                   >
@@ -97,26 +99,26 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
       <div className="flex shrink-0 items-center gap-0.5">
         <TrayButton
           icon={Route}
-          label="Add path to next card"
-          hint="⇧ click"
+          label={t('addPath')}
+          hint={t('shiftClick')}
           isPressed={isPathArmed}
           isUnavailable={steps.length === 0}
           onClick={() => storyline.setNextPick(isPathArmed ? 'one' : 'path')}
         />
         <TrayButton
           icon={Trash2}
-          label="Clear storyline"
+          label={t('clearStoryline')}
           isUnavailable={steps.length === 0}
           onClick={() => storyline.setOrder([])}
         />
-        <TrayButton icon={X} label="Close storyline" onClick={() => storyline.setPicking(false)} />
+        <TrayButton icon={X} label={t('closeStoryline')} onClick={() => storyline.setPicking(false)} />
         <button
           type="button"
           disabled={steps.length === 0}
           onClick={() => storyline.setPreviewOpen(true)}
           className="ml-1 h-9 rounded-xl bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground outline-none transition-[opacity,scale] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.97] disabled:opacity-40"
         >
-          Preview
+          {t('preview')}
         </button>
       </div>
       <span role="status" aria-live="polite" className="sr-only">

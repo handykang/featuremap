@@ -1,5 +1,6 @@
 import { escapeMarkdown, formatMarkdownImage, formatTableDivider, formatTableRow } from '@featuremap/schema/browser'
 import type { StoryFrame, StoryPanel } from './storyline'
+import { VIEWER_TEXT, type ViewerText } from './viewer-text'
 
 export interface StoryMarkdownInput {
   name: string
@@ -9,12 +10,11 @@ export interface StoryMarkdownInput {
   imageWidth: number
   imageUrl: (path: string) => string
   storyUrl: string | null
+  text?: ViewerText
 }
 
-const STATUS_TEXT = { added: 'Added', changed: 'Changed', removed: 'Removed' } as const
-
-function titleCell({ number, title, status, next }: StoryPanel): string {
-  const heading = `**${number}. ${escapeMarkdown(title)}**${status ? ` · ${STATUS_TEXT[status]}` : ''}`
+function titleCell({ number, title, status, next }: StoryPanel, text: ViewerText): string {
+  const heading = `**${number}. ${escapeMarkdown(title)}**${status ? ` · ${text(status)}` : ''}`
   if (!next) return heading
   return `${heading}<br>${next.label ? `${escapeMarkdown(next.label)} →` : '→'}`
 }
@@ -31,7 +31,7 @@ function imageCell(panel: StoryPanel, input: StoryMarkdownInput): string {
 }
 
 export function formatStoryMarkdown(input: StoryMarkdownInput): string {
-  const { panels, name, versionLabel, storyUrl } = input
+  const { panels, name, versionLabel, storyUrl, text = VIEWER_TEXT.en } = input
   const columnCount = Math.min(input.panelsPerRow, panels.length)
   const rowOf = (cells: readonly string[]) =>
     formatTableRow(Array.from({ length: columnCount }, (_, index) => cells[index] ?? ''))
@@ -39,7 +39,7 @@ export function formatStoryMarkdown(input: StoryMarkdownInput): string {
   const rows: string[] = []
   for (let start = 0; start < panels.length; start += columnCount) {
     const group = panels.slice(start, start + columnCount)
-    rows.push(rowOf(group.map(titleCell)))
+    rows.push(rowOf(group.map((panel) => titleCell(panel, text))))
     if (start === 0) rows.push(formatTableDivider(columnCount))
     rows.push(rowOf(group.map((panel) => imageCell(panel, input))))
   }

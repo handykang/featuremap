@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
 import type { Flow, FlowChange, Meta } from '@featuremap/schema/browser'
 import { Layers, Sparkles } from 'lucide-react'
 import { groupFlows } from '../model/filter'
 import type { VersionOption } from '../model/versions'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { audienceDotClass } from './badges'
 
@@ -50,8 +52,9 @@ export function SidebarNav({
   onToggleOnlyChanged,
   onSelectVersion,
   className,
-}: SidebarNavProps) {
-  const groups = groupFlows(flows)
+}: SidebarNavProps): ReactNode {
+  const t = useViewerText()
+  const groups = groupFlows(flows, t)
   const audienceEntries = Object.entries(meta.audiences)
   const totalCards = flows.reduce((sum, flow) => sum + flow.cards.length, 0)
 
@@ -64,7 +67,7 @@ export function SidebarNav({
     >
       <div>
         <div className="mb-2 px-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-          Flows
+          {t('flows')}
         </div>
         <button
           type="button"
@@ -78,7 +81,7 @@ export function SidebarNav({
         >
           <span className="inline-flex items-center gap-2">
             <Layers className="size-3.5" />
-            All Flows
+            {t('allFlows')}
           </span>
           <span className="font-mono text-[11px] tabular-nums opacity-70">{totalCards}</span>
         </button>
@@ -124,7 +127,7 @@ export function SidebarNav({
       {audienceEntries.length > 0 && (
         <div>
           <div className="mb-2 px-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-            Audience (Who)
+            {t('audience')}
           </div>
           <div className="flex flex-wrap gap-1.5 px-1">
             <button
@@ -137,7 +140,7 @@ export function SidebarNav({
                   : 'border-border bg-card text-secondary-foreground hover:bg-muted',
               )}
             >
-              All
+              {t('all')}
             </button>
             {audienceEntries.map(([key, audience]) => {
               const isSelected = selectedAudience === key
@@ -181,16 +184,16 @@ export function SidebarNav({
           >
             <span className="inline-flex items-center gap-1.5">
               <Sparkles className="size-3.5" />
-              Changed only
+              {t('changedOnly')}
             </span>
-            <span className="font-mono text-[10px]">{onlyChanged ? 'ON' : 'OFF'}</span>
+            <span className="font-mono text-[10px]">{onlyChanged ? t('on') : t('off')}</span>
           </button>
         </div>
       )}
 
       <div className="mt-auto border-t border-border pt-4">
         <div className="mb-2.5 px-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-          Version Timeline
+          {t('versionTimeline')}
         </div>
         <div className="space-y-0 px-1">
           {versions.map((entry, index) => {
@@ -239,7 +242,7 @@ export function SidebarNav({
                           : 'text-muted-foreground',
                     )}
                   >
-                    {entry.isCurrent ? 'latest' : isBase ? 'base' : (entry.releasedAt ?? 'draft')}
+                    {entry.isCurrent ? t('latest') : isBase ? t('baseTag') : (entry.releasedAt ?? t('draftTag'))}
                   </span>
                 </div>
               </button>

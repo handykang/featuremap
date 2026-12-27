@@ -18,12 +18,16 @@ Commands:
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
   diff     <path> --from <v1> --to <v2|current> [--format md|json]
   query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
-  dev      <path> [--port <n>] [--host <addr>] [--open]
-  build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
+  dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
+  build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
   capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
   record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
   video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
   migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]   (flow-docs → featuremap)
+
+Reader options, for a map that explains a product to its users:
+  --reader  hide developer details and leave them out of the published JSON
+  --theme light|dark|system   --home <url>   --logo <image file>
 
 <path> is a single featuremap JSON file or a directory containing featuremap.config.json.
 `

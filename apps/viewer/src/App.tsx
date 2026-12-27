@@ -8,7 +8,7 @@ import {
 } from '@featuremap/react'
 import { formatIssue } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { DEV_EVENTS_URL, isDevMode, loadBundle, makeImageResolver, type BundlePayload } from './bundle'
+import { DEV_EVENTS_URL, isDevMode, loadBundle, makeImageResolver, readerProps, type BundlePayload } from './bundle'
 
 const present = window.__FEATUREMAP_PRESENT__
 const presentation = present
@@ -21,6 +21,8 @@ const presentation = present
       },
     }
   : undefined
+
+const LOADING_TEXT = document.documentElement.lang === 'ko' ? '불러오는 중…' : 'Loading…'
 
 export function App() {
   const [payload, setPayload] = useState<BundlePayload | null>(null)
@@ -89,11 +91,12 @@ export function App() {
           resolveImageUrl={resolveImageUrl}
           {...viewerDefaults}
           {...presentation}
+          {...(shown.reader ? readerProps(shown.reader, shown.document.meta) : {})}
           onLinkStateChange={syncUrl}
           buildShareUrl={buildShareUrl}
         />
       ) : payload === null ? (
-        <div className="p-6 text-sm text-muted-foreground">Loading…</div>
+        <div className="p-6 text-sm text-muted-foreground">{LOADING_TEXT}</div>
       ) : null}
       {payload && !payload.ok && (
         <div

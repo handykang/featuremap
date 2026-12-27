@@ -9,6 +9,7 @@ import type { StoryPicking } from '../lib/hooks/use-storyline'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { Tooltip } from '../ui/tooltip'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import type { CardRequest } from './CanvasView'
@@ -52,6 +53,7 @@ export function ListView({
   cardRequest = null,
   onSelectCard,
 }: ListViewProps) {
+  const t = useViewerText()
   const listRef = useRef<HTMLElement>(null)
   const shouldReduceMotion = useReducedMotion() ?? false
   const activate = (flowId: string, cardId: string, isPath: boolean) => {
@@ -72,9 +74,9 @@ export function ListView({
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
         <AlertCircle className="size-6 text-muted-foreground" />
-        <p className="text-sm font-semibold text-foreground">No screens match the active filters</p>
+        <p className="text-sm font-semibold text-foreground">{t('noMatchingScreens')}</p>
         <p className="text-xs text-muted-foreground">
-          Try clearing the audience filter or turning off Changed only.
+          {t('clearFilters')}
         </p>
       </main>
     )
@@ -110,25 +112,25 @@ export function ListView({
                   </div>
                   <p className="mt-0.5 text-[12.5px] text-muted-foreground">
                     {flow.subtitle ? `${flow.subtitle} · ` : ''}
-                    <span className="tabular-nums">{totalCount}</span> screens
+                    <span className="tabular-nums">{t('screenCount', { count: totalCount })}</span>
                     {isDiffEnabled && baseVersion
-                      ? ` · Comparing v${targetVersion} against v${baseVersion}`
+                      ? ` · ${t('comparing', { target: targetVersion, base: baseVersion })}`
                       : ` · v${targetVersion}`}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
                   <span className="rounded-md border border-border bg-card px-2 py-1 font-medium text-secondary-foreground">
-                    {meta.columns.length} surfaces: {surfaceSummary}
+                    {t('surfaceCount', { count: meta.columns.length, names: surfaceSummary })}
                   </span>
                   <span className="rounded-md border border-border bg-card px-2 py-1 font-medium tabular-nums text-secondary-foreground">
-                    Stale &gt; {meta.staleAfterDays}d
+                    {t('staleAfter', { days: meta.staleAfterDays })}
                   </span>
                 </div>
               </div>
 
               {flow.cards.length === 0 && removedCards.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-border-strong bg-card/60 px-4 py-8 text-center text-xs text-muted-foreground">
-                  No matching screens in this flow.
+                  {t('noScreensInFlow')}
                 </div>
               ) : (
                 <div className="flex flex-wrap items-start gap-3.5">
@@ -207,8 +209,8 @@ export function ListView({
                                 <Tooltip
                                   content={
                                     freshness.isStale
-                                      ? `Last checked ${freshness.daysOld}d ago (threshold ${meta.staleAfterDays}d)`
-                                      : `Checked ${freshness.daysOld}d ago`
+                                      ? t('lastChecked', { days: freshness.daysOld, limit: meta.staleAfterDays })
+                                      : t('checked', { days: freshness.daysOld })
                                   }
                                   side="top"
                                 >
@@ -229,7 +231,7 @@ export function ListView({
                                 <DiffStatusBadge
                                   type={change.type}
                                   suffix={
-                                    change.type === 'added' ? `in v${targetVersion}` : undefined
+                                    change.type === 'added' ? t('inVersion', { version: targetVersion }) : undefined
                                   }
                                 />
                               )}
@@ -328,10 +330,10 @@ export function ListView({
                               {card.title}
                             </span>
                           </div>
-                          <DiffStatusBadge type="removed" suffix={`in v${targetVersion}`} />
+                          <DiffStatusBadge type="removed" suffix={t('inVersion', { version: targetVersion })} />
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          Present in v{baseVersion} ({summaryText(card.conditions?.what)})
+                          {t('presentIn', { version: baseVersion ?? '', what: summaryText(card.conditions?.what) })}
                         </p>
                       </BeuiCard>
                     </PickableCard>

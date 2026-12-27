@@ -11,7 +11,7 @@ import {
   formatCardAgentContextMarkdown,
   MISSING_FIELD_LABEL,
 } from '../model/agent-context'
-import { formatConditionValue, W5H1_ROWS } from '../model/conditions'
+import { formatConditionValue, orderLabels, W5H1_ROWS } from '../model/conditions'
 import {
   buildCardFileDiffLines,
   buildConditionFieldDiffs,
@@ -30,6 +30,8 @@ import { CopyButton } from '../ui/copy-button'
 import { Drawer } from '../ui/drawer'
 import { FileDiff } from '../ui/file-diff'
 import { Tooltip } from '../ui/tooltip'
+import { useLocale } from '../lib/i18n'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import { WireframeMock } from './WireframeMock'
@@ -104,6 +106,8 @@ export function DetailDrawer({
   onToggleStory,
   onOpenChange,
 }: DetailDrawerProps) {
+  const { locale } = useLocale()
+  const t = useViewerText()
   const [copyFormat, setCopyFormat] = useState<'markdown' | 'json'>('markdown')
   const [showRawAgentJson, setShowRawAgentJson] = useState(false)
 
@@ -156,7 +160,7 @@ export function DetailDrawer({
       return (
         <div className="fm-hatched flex h-full w-full flex-col items-center justify-center gap-1 bg-muted/70 text-center">
           <span className="font-mono text-[10.5px] font-semibold uppercase text-muted-foreground">
-            {tone === 'before' ? `Not in v${version}` : `Removed in v${version}`}
+            {t(tone === 'before' ? 'notInVersion' : 'removedInVersion', { version })}
           </span>
         </div>
       )
@@ -208,7 +212,7 @@ export function DetailDrawer({
       open={open && Boolean(effectiveCard && flow)}
       onOpenChange={onOpenChange}
       side="right"
-      ariaLabel={effectiveCard ? `${effectiveCard.title} details` : 'Screen details'}
+      ariaLabel={effectiveCard ? t('cardDetails', { title: effectiveCard.title }) : t('screenDetails')}
       backdropClassName="bg-black/8 dark:bg-black/35 backdrop-blur-none"
       className="flex h-full w-full max-w-[468px] flex-col border-l border-border bg-card pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-card-foreground shadow-2xl"
     >
@@ -227,10 +231,10 @@ export function DetailDrawer({
                 </h2>
               </div>
               {onToggleStory && (
-                <Tooltip content="Storyline" side="bottom">
+                <Tooltip content={t('storyline')} side="bottom">
                   <button
                     type="button"
-                    aria-label="In storyline"
+                    aria-label={t('inStoryline')}
                     aria-pressed={isInStory}
                     onClick={onToggleStory}
                     className={cn(
@@ -246,7 +250,7 @@ export function DetailDrawer({
               )}
               <button
                 type="button"
-                aria-label="Close detail drawer"
+                aria-label={t('closeDetails')}
                 onClick={() => onOpenChange(false)}
                 className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96]"
               >
@@ -256,7 +260,7 @@ export function DetailDrawer({
             <p className="mt-1 text-[12.5px] text-muted-foreground">
               {effectiveCard.subtitle ? `${effectiveCard.subtitle} · ` : ''}
               {flow.group ? `${flow.group} / ` : ''}
-              {flow.title} flow
+              {t('flowName', { title: flow.title })}
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               {isDiffEnabled && cardChange && (
@@ -264,10 +268,10 @@ export function DetailDrawer({
                   type={cardChange.type}
                   suffix={
                     cardChange.type === 'added'
-                      ? `in v${targetVersion}`
+                      ? t('inVersion', { version: targetVersion })
                       : cardChange.type === 'removed'
-                        ? `from v${baseVersion}`
-                        : `vs v${baseVersion}`
+                        ? t('fromVersion', { version: baseVersion ?? '' })
+                        : t('againstVersion', { version: baseVersion ?? '' })
                   }
                 />
               )}
@@ -277,7 +281,7 @@ export function DetailDrawer({
               ))}
               {effectiveCard.lifecycle?.since && (
                 <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[10.5px] text-muted-foreground">
-                  since v{effectiveCard.lifecycle.since}
+                  {t('since', { version: effectiveCard.lifecycle.since })}
                 </span>
               )}
             </div>
@@ -287,7 +291,7 @@ export function DetailDrawer({
             {isDiffEnabled && baseVersion && (
               <section data-drawer-no-drag>
                 <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                  <span>Before / After Compare</span>
+                  <span>{t('beforeAfter')}</span>
                   <span className="font-mono font-semibold normal-case text-foreground">
                     v{baseVersion} → v{targetVersion}
                   </span>
@@ -302,7 +306,7 @@ export function DetailDrawer({
                     labels={{
                       before: `v${baseVersion}`,
                       after: `v${targetVersion}`,
-                      label: `Compare v${baseVersion} and v${targetVersion}`,
+                      label: t('compareVersions', { base: baseVersion, target: targetVersion }),
                     }}
                     className="h-[144px] w-full rounded-none border-0"
                   />
@@ -312,13 +316,15 @@ export function DetailDrawer({
 
             <section>
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                <span>5W1H Entry Conditions (육하원칙)</span>
+                <span>{t('entryConditions')}</span>
                 <span className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
                   {filledCount} / 6
                 </span>
               </div>
               <div className="overflow-hidden rounded-xl border border-border bg-background">
-                {W5H1_ROWS.map(({ field, label, ko }, index) => {
+                {W5H1_ROWS.map((row, index) => {
+                  const { field } = row
+                  const [label, sublabel] = orderLabels(row, locale)
                   const diff = isDiffEnabled ? conditionDiffs.get(field) : undefined
                   const value = effectiveCard.conditions?.[field]
                   const displayValue = formatConditionValue(value, meta)
@@ -337,7 +343,7 @@ export function DetailDrawer({
                         <span className="text-[10.5px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
                           {label}
                         </span>
-                        <span className="text-[10px] text-muted-foreground/80">{ko}</span>
+                        <span className="text-[10px] text-muted-foreground/80">{sublabel}</span>
                       </span>
                       <div className="min-w-0 leading-snug text-foreground">
                         {diff ? (
@@ -379,7 +385,7 @@ export function DetailDrawer({
                 </AlertIcon>
                 <AlertContent>
                   <AlertTitle className="text-[11px] font-bold uppercase tracking-[0.05em] text-amber-800 dark:text-amber-300">
-                    If Blocked
+                    {t('ifBlocked')}
                   </AlertTitle>
                   <AlertDescription className="mt-1 text-[12.5px] leading-snug text-amber-950 dark:text-amber-100/95">
                     {ifBlockedDiff ? (
@@ -401,13 +407,13 @@ export function DetailDrawer({
 
             <section>
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                <span>Agent &amp; Code Context</span>
+                <span>{t('agentContext')}</span>
                 <button
                   type="button"
                   onClick={() => setShowRawAgentJson((prev) => !prev)}
                   className="font-mono text-[10.5px] font-semibold normal-case text-primary hover:underline"
                 >
-                  {showRawAgentJson ? 'Structured view' : 'Raw JSON'}
+                  {showRawAgentJson ? t('structuredView') : t('rawJson')}
                 </button>
               </div>
               <Collapsible
@@ -421,9 +427,9 @@ export function DetailDrawer({
                     </CollapsibleIndicator>
                     <Code2 className="size-3.5 text-primary" />
                     agent · <span className="font-mono tabular-nums">{agentBindingCount}</span>{' '}
-                    bindings
+                    {t('bindings')}
                   </span>
-                  <span className="font-mono text-[10.5px] text-muted-foreground">toggle</span>
+                  <span className="font-mono text-[10.5px] text-muted-foreground">{t('toggle')}</span>
                 </CollapsibleTrigger>
                 <CollapsibleContent contentClassName="p-2.5">
                   {showRawAgentJson ? (
@@ -452,7 +458,7 @@ export function DetailDrawer({
             {isDiffEnabled && fileDiffLines.length > 0 && (
               <section>
                 <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                  Spec Diff
+                  {t('specDiff')}
                 </div>
                 <FileDiff
                   file={`${effectiveCard.id}.json`}
@@ -500,8 +506,8 @@ export function DetailDrawer({
                 value={agentContextText}
                 showLabel
                 labels={{
-                  copy: `Copy Agent Context (${copyFormat === 'markdown' ? 'Markdown' : 'JSON'})`,
-                  copied: 'Agent Context Copied',
+                  copy: t('copyAgentContext', { format: copyFormat === 'markdown' ? 'Markdown' : 'JSON' }),
+                  copied: t('agentContextCopied'),
                 }}
                 className="h-9 flex-1 justify-center rounded-lg border-indigo-400/40 bg-primary text-[12.5px] font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
               />

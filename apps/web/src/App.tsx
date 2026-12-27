@@ -210,6 +210,7 @@ export function App() {
         key={activeDataset}
         document={document}
         {...viewerDefaults}
+        language="en"
         defaultTheme={demo.theme}
         resolveImageUrl={isPhotoSorter ? resolvePhotoSorterAssetUrl : isChulgang ? resolveChulgangImageUrl : undefined}
         defaultCommandPaletteOpen={demo.cmdk}

@@ -2,28 +2,20 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { loadBundle, resolveAssetPath, toPayload } from '../bundle.js'
+import { renderIndexHtml } from '../index-html.js'
 import { requirePath, UsageError, type CliIo } from '../io.js'
+import { logoName, parseReaderOptions, READER_FLAGS, toReaderPayload } from '../reader-options.js'
 import { resolveViewerDir } from '../viewer-dir.js'
 
 export const STATIC_ASSET_DIR = 'featuremap-assets'
 export const STATIC_BUNDLE_FILE = 'featuremap-bundle.json'
 const DEFAULT_OUT = 'featuremap-dist'
 
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
-
 export function normalizeBase(raw: string | undefined): string | null {
   if (raw === undefined) return null
   const trimmed = raw.trim()
   if (trimmed === '' || trimmed === '/' || trimmed === './') return null
   return `/${trimmed.replace(/^\/+|\/+$/g, '')}/`
-}
-
-export function renderIndexHtml(template: string, options: { title: string; base: string | null }): string {
-  let html = template.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(options.title)}</title>`)
-  if (options.base) html = html.replace('<head>', `<head>\n    <base href="${escapeHtml(options.base)}" />`)
-  return html
 }
 
 async function prepareOutDir(out: string, sourceRoot: string): Promise<void> {
@@ -54,20 +46,22 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
       base: { type: 'string' },
       title: { type: 'string' },
       json: { type: 'boolean', default: false },
+      ...READER_FLAGS,
     },
   })
   const target = requirePath(positionals, 'build')
   const out = path.resolve(io.cwd, values.out)
   const base = normalizeBase(values.base)
+  const reader = await parseReaderOptions(values, io)
 
-  const bundle = await loadBundle(path.resolve(io.cwd, target))
+  const bundle = await loadBundle(path.resolve(io.cwd, target), reader !== undefined)
   const viewerDir = await resolveViewerDir()
   await prepareOutDir(out, bundle.root)
 
   await cp(viewerDir, out, { recursive: true })
   const title = values.title ?? bundle.document.meta.name
   const template = await readFile(path.join(viewerDir, 'index.html'), 'utf8')
-  await writeFile(path.join(out, 'index.html'), renderIndexHtml(template, { title, base }))
+  await writeFile(path.join(out, 'index.html'), renderIndexHtml(template, { title, base, lang: bundle.document.meta.lang, theme: reader?.theme }))
 
   for (const asset of bundle.assets) {
     const source = resolveAssetPath(bundle.root, asset)
@@ -76,7 +70,11 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
     await mkdir(path.dirname(destination), { recursive: true })
     await cp(source, destination)
   }
-  const payload = toPayload(bundle, `${STATIC_ASSET_DIR}/`, title)
+  if (reader?.logoFile) await cp(reader.logoFile, path.join(out, logoName(reader.logoFile)))
+  const payload = toPayload(bundle, `${STATIC_ASSET_DIR}/`, {
+    title,
+    ...(reader ? { reader: toReaderPayload(reader, './') } : {}),
+  })
   await writeFile(path.join(out, STATIC_BUNDLE_FILE), `${JSON.stringify(payload)}\n`)
   await writeFile(path.join(out, '.nojekyll'), '')
 

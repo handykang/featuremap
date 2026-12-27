@@ -1,0 +1,55 @@
+import type { Language } from '../model/viewer-text'
+import type { LocaleMessages } from './i18n'
+
+export const UI_MESSAGES: Record<Language, LocaleMessages> = {
+  en: {},
+  ko: {
+    tabs: { scrollLeft: '탭을 왼쪽으로 넘기기', scrollRight: '탭을 오른쪽으로 넘기기' },
+    CopyButton: { copy: '복사', copied: '복사됨' },
+    drawer: { close: '닫기' },
+    commandPalette: {
+      placeholder: '검색…',
+      empty: '결과가 없습니다.',
+      close: '검색 닫기',
+      dialog: '검색',
+      list: '검색 결과',
+      results: '결과',
+      navigate: '이동',
+      select: '선택',
+      dismiss: '닫기',
+      recent: '최근',
+      clearRecent: '최근 기록 지우기',
+    },
+    sortableList: {
+      label: '순서를 바꿀 수 있는 목록',
+      instructions: '손잡이를 끌어 순서를 바꿉니다. 손잡이에 초점이 있으면 화살표 키로 옮기고 Home, End 키로 처음과 끝으로 보냅니다.',
+      moved: '{item}: {total}개 중 {position}번째로 옮김.',
+      restored: '이전 순서로 되돌림.',
+      reorder: '{item} 순서 바꾸기',
+      undo: '순서 되돌리기',
+    },
+    alert: { dismiss: '알림 닫기' },
+    fileDiff: {
+      applying: '변경 적용 중',
+      applied: '변경 적용됨',
+      changes: '파일 변경',
+      copy: '변경 내용 복사',
+      copied: '복사됨',
+    },
+    beforeAfterSlider: { label: '전후 비교', before: '이전', after: '이후', valueText: '이전 화면 {value}%' },
+    codeBlock: { writing: '작성 중', ready: '완료', copy: '코드 복사', copied: '복사됨' },
+    themeToggle: { switchToLight: '밝은 테마로 바꾸기', switchToDark: '어두운 테마로 바꾸기' },
+    imageViewer: {
+      label: '이미지 모음',
+      open: '{alt} 크게 보기',
+      counter: '{current} / {total}',
+      close: '크게 보기 닫기',
+      previous: '이전 이미지',
+      next: '다음 이미지',
+      loadError: '이미지를 불러올 수 없습니다.',
+      zoomIn: '확대',
+      zoomOut: '축소',
+      panHelp: '확대한 뒤 이미지를 끌어 움직이거나, 이 조작부에 초점을 두고 화살표 키를 누르세요.',
+    },
+  },
+}

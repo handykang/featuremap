@@ -10,6 +10,7 @@ import {
 import type { SearchCardEntry } from '../model/filter'
 import { useTheme } from '../lib/theme'
 import { CommandPalette, type CommandItem } from '../ui/command-palette'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import type { ViewerMode } from './TopControlBar'
 
 export interface SearchPaletteProps {
@@ -41,7 +42,8 @@ export function SearchPalette({
   onViewModeChange,
   onDiffToggle,
 }: SearchPaletteProps) {
-  const { resolvedTheme, setTheme } = useTheme()
+  const t = useViewerText()
+  const { resolvedTheme, isFixed: isThemeFixed, setTheme } = useTheme()
 
   const items = useMemo<CommandItem[]>(() => {
     const screenItems: CommandItem[] = entries.map((entry) => ({
@@ -55,7 +57,7 @@ export function SearchPalette({
         <span
           className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase ${BADGE_CLASSES[entry.diffType]}`}
         >
-          {entry.diffType}
+          {t(entry.diffType)}
         </span>
       ) : undefined,
       onSelect: () => onJumpToCard(entry.flowId, entry.cardId),
@@ -64,18 +66,18 @@ export function SearchPalette({
     const actionItems: CommandItem[] = [
       {
         id: 'action:view-list',
-        label: 'Switch to List View',
-        group: 'Actions',
-        hint: viewMode === 'list' ? 'active' : undefined,
+        label: t('switchToList'),
+        group: t('actions'),
+        hint: viewMode === 'list' ? t('active') : undefined,
         keywords: ['list', 'cards', 'editorial'],
         icon: List,
         onSelect: () => onViewModeChange('list'),
       },
       {
         id: 'action:view-canvas',
-        label: 'Switch to Canvas View',
-        group: 'Actions',
-        hint: viewMode === 'canvas' ? 'active' : undefined,
+        label: t('switchToCanvas'),
+        group: t('actions'),
+        hint: viewMode === 'canvas' ? t('active') : undefined,
         keywords: ['canvas', 'map', 'graph', 'flow'],
         icon: LayoutGrid,
         onSelect: () => onViewModeChange('canvas'),
@@ -84,23 +86,27 @@ export function SearchPalette({
         ? [
             {
               id: 'action:toggle-diff',
-              label: isDiffEnabled ? 'Disable Diff Mode' : 'Enable Diff Mode',
-              group: 'Actions',
-              hint: isDiffEnabled ? 'ON' : 'OFF',
+              label: isDiffEnabled ? t('disableDiff') : t('enableDiff'),
+              group: t('actions'),
+              hint: isDiffEnabled ? t('on') : t('off'),
               keywords: ['diff', 'compare', 'version'],
               icon: GitCompareArrows,
               onSelect: () => onDiffToggle(!isDiffEnabled),
             },
           ]
         : []),
-      {
-        id: 'action:toggle-theme',
-        label: resolvedTheme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme',
-        group: 'Actions',
-        keywords: ['theme', 'dark', 'light', 'mode'],
-        icon: resolvedTheme === 'dark' ? Sun : Moon,
-        onSelect: () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'),
-      },
+      ...(isThemeFixed
+        ? []
+        : [
+            {
+              id: 'action:toggle-theme',
+              label: resolvedTheme === 'dark' ? t('switchToLight') : t('switchToDark'),
+              group: t('actions'),
+              keywords: ['theme', 'dark', 'light', 'mode'],
+              icon: resolvedTheme === 'dark' ? Sun : Moon,
+              onSelect: () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'),
+            },
+          ]),
     ]
 
     return [...screenItems, ...actionItems]
@@ -110,10 +116,12 @@ export function SearchPalette({
     isDiffEnabled,
     canCompare,
     resolvedTheme,
+    isThemeFixed,
     onJumpToCard,
     onViewModeChange,
     onDiffToggle,
     setTheme,
+    t,
   ])
 
   return (
@@ -122,8 +130,8 @@ export function SearchPalette({
       onOpenChange={onOpenChange}
       items={items}
       shortcut="k"
-      placeholder="Search screen code, title, 5W1H, or route…"
-      emptyMessage="No matching screens or actions."
+      placeholder={t('searchPlaceholder')}
+      emptyMessage={t('noSearchResults')}
     />
   )
 }

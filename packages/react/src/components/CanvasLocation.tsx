@@ -1,7 +1,10 @@
+import type { ReactNode } from 'react'
 import type { Card, Meta } from '@featuremap/schema/browser'
 import { ChevronDown, Layers } from 'lucide-react'
+import { useIsReader } from '../lib/reader'
 import { formatCardCount, primaryViewImage, type FlowSummary } from '../model/card-navigator'
 import { ALL_FLOWS } from '../model/deep-link'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,6 +12,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
+import { CardThumbnail } from './CardThumbnail'
 
 export interface CanvasLocationProps {
   meta: Meta
@@ -28,9 +32,11 @@ export function CanvasLocation({
   currentCard,
   resolveImageUrl,
   onSelectFlow,
-}: CanvasLocationProps) {
+}: CanvasLocationProps): ReactNode {
+  const t = useViewerText()
+  const isReader = useIsReader()
   const currentFlow = flows.find((flow) => flow.id === currentFlowId)
-  const flowTitle = currentFlow?.title ?? 'All Flows'
+  const flowTitle = currentFlow?.title ?? t('allFlows')
   const cardTitle = currentCard && (currentCard.code ? `${currentCard.code} ${currentCard.title}` : currentCard.title)
 
   return (
@@ -38,13 +44,17 @@ export function CanvasLocation({
       <DropdownMenuTrigger>
         <button
           type="button"
-          aria-label={['Location', meta.name, flowTitle, cardTitle].filter(Boolean).join(' / ')}
+          aria-label={[t('location'), meta.name, flowTitle, cardTitle].filter(Boolean).join(' / ')}
           className="glass group pointer-events-auto inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="hidden max-w-[160px] truncate text-muted-foreground @min-[640px]:inline">{meta.name}</span>
-          <span aria-hidden className="hidden text-border-strong @min-[640px]:inline">
-            /
-          </span>
+          {!isReader && (
+            <>
+              <span className="hidden max-w-[160px] truncate text-muted-foreground @min-[640px]:inline">{meta.name}</span>
+              <span aria-hidden className="hidden text-border-strong @min-[640px]:inline">
+                /
+              </span>
+            </>
+          )}
           <span className={cardTitle ? 'min-w-0 truncate text-muted-foreground' : 'min-w-0 truncate font-semibold'}>
             {flowTitle}
           </span>
@@ -64,11 +74,11 @@ export function CanvasLocation({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="center" sideOffset={8} className="w-[300px] max-w-[calc(100vw-24px)] bg-popover">
         <DropdownMenuRadioGroup value={currentFlow?.id ?? ALL_FLOWS} onValueChange={onSelectFlow}>
-          <DropdownMenuRadioItem value={ALL_FLOWS} closeOnSelect textValue="All Flows" className="gap-3 px-2">
+          <DropdownMenuRadioItem value={ALL_FLOWS} closeOnSelect textValue={t('allFlows')} className="gap-3 px-2">
             <span className="grid h-10 w-15 shrink-0 place-items-center rounded-md bg-muted">
               <Layers className="size-4" />
             </span>
-            <FlowText title="All Flows" detail={formatCardCount(totalCards)} />
+            <FlowText title={t('allFlows')} detail={formatCardCount(totalCards, t)} />
           </DropdownMenuRadioItem>
           {flows.map((flow) => (
             <DropdownMenuRadioItem
@@ -106,6 +116,10 @@ function FlowCover({
   card: Card | undefined
   resolveImageUrl?: (path: string) => string
 }) {
+  const isReader = useIsReader()
+  if (isReader && card) {
+    return <CardThumbnail meta={meta} card={card} resolveImageUrl={resolveImageUrl} className="h-10 w-15 shrink-0 rounded-md" />
+  }
   const image = card && primaryViewImage(card, meta)
   if (image && resolveImageUrl) {
     return (
