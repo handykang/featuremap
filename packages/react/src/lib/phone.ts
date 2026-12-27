@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 const PHONE_QUERY = '(max-width: 639.98px)'
 
 export function isPhoneScreen(): boolean {
-  return window.matchMedia?.(PHONE_QUERY).matches ?? false
+  return typeof window !== 'undefined' && (window.matchMedia?.(PHONE_QUERY).matches ?? false)
 }
 
 function subscribe(onChange: () => void): () => void {
