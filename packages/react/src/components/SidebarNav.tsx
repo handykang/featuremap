@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Flow, FlowChange, Meta } from '@featuremap/schema/browser'
 import { Layers, Sparkles } from 'lucide-react'
 import { groupFlows } from '../model/filter'
@@ -51,7 +52,7 @@ export function SidebarNav({
   onToggleOnlyChanged,
   onSelectVersion,
   className,
-}: SidebarNavProps) {
+}: SidebarNavProps): ReactNode {
   const t = useViewerText()
   const groups = groupFlows(flows, t)
   const audienceEntries = Object.entries(meta.audiences)

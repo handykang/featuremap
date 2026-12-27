@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Replay } from '@featuremap/schema/browser'
 import { GalleryHorizontalEnd, LayoutGrid, List, Play } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
@@ -22,7 +23,7 @@ export function ViewTabs({
   viewMode: ViewerMode
   canvasLabel: ViewerTextKey
   onViewModeChange: (mode: ViewerMode) => void
-}) {
+}): ReactNode {
   const t = useViewerText()
   return (
     <Tabs value={viewMode} onValueChange={(next) => onViewModeChange(next)} variant="segment">
@@ -56,7 +57,7 @@ export function ViewModeToggle({
   onViewModeChange: (mode: ViewerMode) => void
   onTogglePicking: () => void
   onOpenReplay: (replay: Replay) => void
-}) {
+}): ReactNode {
   const t = useViewerText()
   return (
     <div
@@ -90,7 +91,7 @@ export function ViewModeToggle({
 const REPLAY_BUTTON =
   'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-secondary-foreground outline-none transition-[background-color,color,scale] duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none data-[state=open]:bg-muted'
 
-export function ReplayMenu({ replays, onOpenReplay }: { replays: readonly Replay[]; onOpenReplay: (replay: Replay) => void }) {
+export function ReplayMenu({ replays, onOpenReplay }: { replays: readonly Replay[]; onOpenReplay: (replay: Replay) => void }): ReactNode {
   const t = useViewerText()
   const [only] = replays
   if (!only) return null

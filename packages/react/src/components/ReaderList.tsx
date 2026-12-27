@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Flow, Meta } from '@featuremap/schema/browser'
 import type { ReaderPlace } from '../model/reader'
 import { CardThumbnail } from './CardThumbnail'
@@ -12,7 +13,7 @@ export function ReaderList({
   flows: readonly Flow[]
   resolveImageUrl?: (path: string) => string
   onSelect: (place: ReaderPlace) => void
-}) {
+}): ReactNode {
   return (
     <main className="flex-1 overflow-y-auto px-6 pt-8 pb-24 max-sm:px-4 max-sm:pt-5">
       <div className="mx-auto flex max-w-[1120px] flex-col gap-10">

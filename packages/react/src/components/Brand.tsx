@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Layers } from 'lucide-react'
 import { cn } from '../lib/utils'
 
@@ -8,7 +9,7 @@ export interface BrandLink {
 
 const LAYOUT = 'flex shrink-0 items-center gap-2'
 
-export function Brand({ link, className }: { link?: BrandLink; className?: string }) {
+export function Brand({ link, className }: { link?: BrandLink; className?: string }): ReactNode {
   const mark = (
     <>
       <div className="grid size-7 shrink-0 place-items-center rounded-lg bg-zinc-900 text-white shadow-sm dark:bg-gradient-to-br dark:from-indigo-500 dark:to-sky-400">

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { CardChange, Lifecycle, Meta } from '@featuremap/schema/browser'
 import { AnimatedBadge, type AnimatedBadgeStatus } from '../ui/animated-badge'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
@@ -42,7 +43,7 @@ export function columnTagClass(kind: string): string {
   return COLUMN_TAG_CLASSES[kind] ?? COLUMN_TAG_CLASSES.image ?? ''
 }
 
-export function AudienceBadge({ meta, audienceKey }: { meta: Meta; audienceKey: string }) {
+export function AudienceBadge({ meta, audienceKey }: { meta: Meta; audienceKey: string }): ReactNode {
   const label = meta.audiences[audienceKey]?.label ?? audienceKey
   return (
     <span
@@ -86,7 +87,7 @@ export function DiffStatusBadge({
   type: CardChange['type']
   suffix?: string
   className?: string
-}) {
+}): ReactNode {
   const t = useViewerText()
   const config = DIFF_META[type]
   const text = suffix ? `${t(type)} ${suffix}` : t(type)
@@ -104,7 +105,7 @@ export function DiffStatusBadge({
   )
 }
 
-export function LifecycleBadge({ lifecycle }: { lifecycle: Lifecycle | undefined }) {
+export function LifecycleBadge({ lifecycle }: { lifecycle: Lifecycle | undefined }): ReactNode {
   const t = useViewerText()
   const status = lifecycle?.status
   if (!status || status === 'active') return null

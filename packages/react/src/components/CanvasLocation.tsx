@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Card, Meta } from '@featuremap/schema/browser'
 import { ChevronDown, Layers } from 'lucide-react'
 import { useIsReader } from '../lib/reader'
@@ -31,7 +32,7 @@ export function CanvasLocation({
   currentCard,
   resolveImageUrl,
   onSelectFlow,
-}: CanvasLocationProps) {
+}: CanvasLocationProps): ReactNode {
   const t = useViewerText()
   const isReader = useIsReader()
   const currentFlow = flows.find((flow) => flow.id === currentFlowId)

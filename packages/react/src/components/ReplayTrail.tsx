@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { ReplaySession } from '../lib/hooks/use-replay-session'
 import { usePlayerValue } from '../lib/hooks/use-replay-player'
 import type { CanvasLayout } from '../model/canvas-layout'
@@ -22,7 +23,7 @@ function useReplayScene({ session, track, framing, ease }: ReplayLayerProps) {
   return sceneAt(track, framing, momentAt(session.timeline, time), ease)
 }
 
-export function ReplayTrail({ layout, ...layer }: ReplayLayerProps & { layout: CanvasLayout }) {
+export function ReplayTrail({ layout, ...layer }: ReplayLayerProps & { layout: CanvasLayout }): ReactNode {
   const { trails } = useReplayScene(layer)
   return (
     <svg
@@ -44,7 +45,7 @@ export function ReplayTrail({ layout, ...layer }: ReplayLayerProps & { layout: C
   )
 }
 
-export function ReplayDot(layer: ReplayLayerProps) {
+export function ReplayDot(layer: ReplayLayerProps): ReactNode {
   const { dot } = useReplayScene(layer)
   return (
     <span

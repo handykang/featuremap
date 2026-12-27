@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Card, Meta } from '@featuremap/schema/browser'
 import { AppWindow } from 'lucide-react'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
@@ -15,7 +16,7 @@ export interface CardThumbnailProps {
   className?: string
 }
 
-export function CardThumbnail({ meta, card, resolveImageUrl, isCompact = true, className }: CardThumbnailProps) {
+export function CardThumbnail({ meta, card, resolveImageUrl, isCompact = true, className }: CardThumbnailProps): ReactNode {
   const t = useViewerText()
   const isReader = useIsReader()
   const image = isReader ? listReaderImages(card, meta)[0]?.path : primaryViewImage(card, meta)

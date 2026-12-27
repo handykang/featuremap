@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Meta } from '@featuremap/schema/browser'
 import { ChevronLeft, ChevronRight, Focus, Maximize2, Minus, Plus, type LucideIcon } from 'lucide-react'
 import { useCameraValue, type CameraController } from '../lib/hooks/use-canvas-camera'
@@ -50,7 +51,7 @@ export function CanvasNavigator({
   onZoomIn,
   onZoomOut,
   onZoomTo,
-}: CanvasNavigatorProps) {
+}: CanvasNavigatorProps): ReactNode {
   const t = useViewerText()
   const isReader = useIsReader()
   const count = cards.length
