@@ -324,7 +324,7 @@ export default {
 
 `featuremap video` 는 재생되는 지도를 찍어 H.264 mp4 로 저장합니다. X, 인스타그램, 링크드인, GitHub 에 올릴 수 있는 형식입니다. 기본은 1920×1080, 30fps 이고 세로 영상은 `--size 1080x1920`, 다크는 `--theme dark` 를 씁니다.
 
-녹화에는 Playwright 1.64 이상이, 내보내기에는 libx264 가 든 [ffmpeg](https://ffmpeg.org) 도 필요합니다(`brew install ffmpeg`, `apt install ffmpeg`). 브라우저는 WebM 과 AV1 만 만들 수 있기 때문입니다. 둘 다 무료이고 선택 설치입니다. featuremap 은 설치된 ffmpeg 를 실행만 하고 함께 배포하지 않습니다. libx264 가 든 빌드는 GPL 입니다.
+녹화에는 Playwright 1.64 이상이(`{ channel: 'chrome' }` 을 쓰면 `npx playwright install ffmpeg` 도 한 번), 내보내기에는 libx264 가 든 [ffmpeg](https://ffmpeg.org) 도 필요합니다(`brew install ffmpeg`, `apt install ffmpeg`). 브라우저는 WebM 과 AV1 만 만들 수 있기 때문입니다. 둘 다 무료이고 선택 설치입니다. featuremap 은 설치된 ffmpeg 를 실행만 하고 함께 배포하지 않습니다. libx264 가 든 빌드는 GPL 입니다.
 
 ## PR 에 붙이는 스토리라인
 

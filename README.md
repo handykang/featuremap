@@ -332,7 +332,7 @@ With reduced motion on, the camera and the dot jump instead of moving. `?replay=
 
 `featuremap video` films the map while the replay runs and writes an H.264 mp4, which X, Instagram, LinkedIn and GitHub accept. The default is 1920×1080 at 30 fps; use `--size 1080x1920` for a vertical video and `--theme dark` for dark.
 
-Recording needs Playwright 1.64 or newer, and exporting also needs [ffmpeg](https://ffmpeg.org) with libx264 (`brew install ffmpeg`, `apt install ffmpeg`), because the browser itself can only write WebM or AV1. Both are optional and free. featuremap runs your own ffmpeg and does not ship it; builds with libx264 are under the GPL.
+Recording needs Playwright 1.64 or newer (with `{ channel: 'chrome' }`, also run `npx playwright install ffmpeg` once), and exporting also needs [ffmpeg](https://ffmpeg.org) with libx264 (`brew install ffmpeg`, `apt install ffmpeg`), because the browser itself can only write WebM or AV1. Both are optional and free. featuremap runs your own ffmpeg and does not ship it; builds with libx264 are under the GPL.
 
 ## Storylines for pull requests
 

@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { chmod, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { loadFeatureMap } from '@featuremap/schema'
@@ -23,6 +25,8 @@ process.stdin.on('data', (chunk) => chunks.push(chunk)).on('end', () => {
 let site: Site
 
 beforeAll(async () => {
+  const playwright = path.join(path.dirname(createRequire(import.meta.url).resolve('playwright/package.json')), 'cli.js')
+  execFileSync(process.execPath, [playwright, 'install', 'ffmpeg'])
   site = await startSite()
 })
 afterAll(() => site.close())

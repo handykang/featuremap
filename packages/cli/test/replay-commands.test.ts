@@ -10,7 +10,7 @@ import { parseSize, videoCommand } from '../src/commands/video.js'
 import { startEncoder } from '../src/replay/encoder.js'
 import { layoutFor } from '../src/replay/film.js'
 import { findMissingConnections, fitToVideo, planRecordings } from '../src/replay/plan.js'
-import type { Recording } from '../src/replay/recorder.js'
+import { explainScreencastFailure, type Recording } from '../src/replay/recorder.js'
 
 const CONFIG = `export default {
   baseUrl: 'http://localhost:3000',
@@ -130,6 +130,16 @@ describe('featuremap record', () => {
   ])('trims %o at %sx to a size video can hold', (viewport, deviceScaleFactor, size) => {
     const settings = { viewport, deviceScaleFactor } as Parameters<typeof fitToVideo>[0]
     expect(fitToVideo(settings).size).toEqual(size)
+  })
+})
+
+describe('screencast failure', () => {
+  it('says what to install when only a system browser is there', () => {
+    const missing = new Error("screencast.start: Executable doesn't exist at /cache/ffmpeg-1013/ffmpeg-linux")
+    const other = new Error('Target closed')
+
+    expect(String(explainScreencastFailure(missing))).toMatch(/npx playwright install ffmpeg/)
+    expect(explainScreencastFailure(other)).toBe(other)
   })
 })
 

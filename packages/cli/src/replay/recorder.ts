@@ -133,12 +133,17 @@ async function performStep(
   return { recorded, pointer: point.onPage }
 }
 
+export function explainScreencastFailure(error: unknown): unknown {
+  if (!firstLine(error).includes("Executable doesn't exist")) return error
+  return new UsageError("featuremap record: Playwright's own video writer is not installed.\nRun: npx playwright install ffmpeg")
+}
+
 async function startScreencast(page: Page, file: string, size: Recording['size']): Promise<() => number> {
   if (!page.screencast) throw new UsageError('featuremap record needs Playwright 1.64 or newer')
   const firstFrame = new Promise<number>((resolve, reject) => {
     page.screencast
       .start({ path: file, size, fps: FRAMES_PER_SECOND, onFrame: ({ timestamp }) => resolve(timestamp) })
-      .catch(reject)
+      .catch((error: unknown) => reject(explainScreencastFailure(error)))
   })
   const startedAt = await firstFrame
   if (!Number.isFinite(startedAt)) throw new UsageError('featuremap record needs Playwright 1.64 or newer')
