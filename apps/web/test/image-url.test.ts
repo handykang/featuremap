@@ -8,7 +8,7 @@ describe('resolvePhotoSorterImageUrl', () => {
     )
   })
 
-  it('resolves under a GitHub Pages sub path', () => {
+  it('resolves under a sub path', () => {
     expect(resolvePhotoSorterImageUrl('shots/landing-v1.0.webp', '/featuremap/')).toBe(
       '/featuremap/demo-shots/photosorter/landing-v1.0.webp',
     )

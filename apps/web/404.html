@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Page not found · featuremap</title>
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      body {
+        display: grid;
+        min-height: 100svh;
+        margin: 0;
+        place-items: center;
+        background: light-dark(#fafafa, #0b0b0c);
+        color: light-dark(#111112, #f4f4f5);
+        font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Pretendard", "Noto Sans KR",
+          "Malgun Gothic", sans-serif;
+        line-height: 1.6;
+      }
+      main {
+        padding: 24px;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 8px 0 0;
+        color: light-dark(#63636a, #a0a0a8);
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px 24px;
+        margin-top: 24px;
+      }
+      a {
+        padding: 8px 0;
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Page not found</h1>
+      <p lang="ko">페이지를 찾을 수 없어요</p>
+      <nav>
+        <a href="%BASE_URL%?lang=en">Home</a>
+        <a href="%BASE_URL%ko/?lang=ko" lang="ko">홈</a>
+        <a href="%BASE_URL%demo/">Demo</a>
+      </nav>
+    </main>
+  </body>
+</html>

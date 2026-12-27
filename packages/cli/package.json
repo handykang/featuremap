@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "featuremap command line: validate, snapshot, diff, query, dev, build, capture, record, video",
   "license": "MIT",
+  "homepage": "https://featuremap.handykang.com/",
   "type": "module",
   "bin": {
     "featuremap": "./dist/bin.js"

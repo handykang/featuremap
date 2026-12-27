@@ -6,10 +6,10 @@
 
 [![CI](https://github.com/handykang/featuremap/actions/workflows/ci.yml/badge.svg)](https://github.com/handykang/featuremap/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Live Demo](https://img.shields.io/badge/live%20demo-handykang.github.io%2Ffeaturemap-6366f1)](https://handykang.github.io/featuremap/demo/)
+[![Live Demo](https://img.shields.io/badge/live%20demo-featuremap.handykang.com-6366f1)](https://featuremap.handykang.com/demo/)
 [![한국어 README](https://img.shields.io/badge/README-한국어-lightgrey)](README.ko.md)
 
-[**Website**](https://handykang.github.io/featuremap/) · [**Live Demo**](https://handykang.github.io/featuremap/demo/) · [Quick Start](#quick-start-60-seconds) · [CLI](#cli-reference) · [Customize](#configuration--customization-guide) · [For AI agents](#for-ai-agents) · [한국어](README.ko.md)
+[**Website**](https://featuremap.handykang.com/) · [**Live Demo**](https://featuremap.handykang.com/demo/) · [Quick Start](#quick-start-60-seconds) · [CLI](#cli-reference) · [Customize](#configuration--customization-guide) · [For AI agents](#for-ai-agents) · [한국어](README.ko.md)
 
 <img src="docs/assets/viewer-canvas-dark.webp" alt="featuremap viewer: canvas of PhotoSorter screen cards with a 1.0.0 to 1.1.0 version diff (dark theme)" width="900">
 
@@ -390,7 +390,7 @@ Limits:
 
 ## For AI agents
 
-Point an agent at [`llms.txt`](llms.txt) (also served at <https://handykang.github.io/featuremap/llms.txt>). It covers the schema, the CLI and how to write 5W1H cards. Agents should call `featuremap query` for a slice instead of reading the whole document.
+Point an agent at [`llms.txt`](llms.txt) (also served at <https://featuremap.handykang.com/llms.txt>). It covers the schema, the CLI and how to write 5W1H cards. Agents should call `featuremap query` for a slice instead of reading the whole document.
 
 ## Share a view
 
@@ -402,7 +402,7 @@ The demo keeps its state in the URL. Use the **Copy link** button in the top bar
 
 Without parameters the viewer opens the current version on the canvas with diff off.
 
-Example: <https://handykang.github.io/featuremap/demo/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>. JSON uploads in the demo are limited to 5MB per file, 50 files and 15MB in total.
+Example: <https://featuremap.handykang.com/demo/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>. JSON uploads in the demo are limited to 5MB per file, 50 files and 15MB in total.
 
 ## Configuration & Customization Guide
 
@@ -446,7 +446,7 @@ Versioning is hybrid: `versions[]` in the config lists the releases, and each re
 
 ## Demo app vs your own project
 
-The live demo at <https://handykang.github.io/featuremap/demo/> is the app in [`apps/web`](apps/web). It is not the same as what you get when you use featuremap in a project.
+The live demo at <https://featuremap.handykang.com/demo/> is the app in [`apps/web`](apps/web). It is not the same as what you get when you use featuremap in a project.
 
 | | Live demo (`apps/web`) | Your project (`<FeatureMapViewer />`, `featuremap dev`, `featuremap build`) |
 | --- | --- | --- |
@@ -467,7 +467,7 @@ So the four sample buttons and the upload button are demo furniture. In your own
 | [`packages/cli`](packages/cli) | `@featuremap/cli`: the `featuremap` binary; embeds the built viewer for `dev` and `build` |
 | [`packages/react`](packages/react) | `@featuremap/react`: the embeddable `<FeatureMapViewer />` (React 19, Tailwind CSS v4, Motion, beUI) |
 | [`packages/pr-comment`](packages/pr-comment) | Source of the [`actions/pr-comment`](actions/pr-comment) GitHub Action. `pnpm build` regenerates the committed `index.mjs` |
-| [`apps/web`](apps/web) | The home page at <https://handykang.github.io/featuremap/> and the live demo at <https://handykang.github.io/featuremap/demo/>, deployed by [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) |
+| [`apps/web`](apps/web) | The home page at <https://featuremap.handykang.com/> and the live demo at <https://featuremap.handykang.com/demo/>, built and deployed by Cloudflare Pages |
 | [`apps/viewer`](apps/viewer) | The standalone viewer bundle that the CLI embeds and serves |
 
 ## Example datasets
@@ -497,7 +497,7 @@ pnpm test
 pnpm test:e2e    # capture and replay in a real browser: npx playwright install chromium
 ```
 
-To serve the home page and demo from a sub path, build with `VITE_BASE_PATH=/featuremap/ pnpm build` (default `/`).
+To serve the home page and demo from a sub path, build with `VITE_BASE_PATH=/docs/ pnpm build` (default `/`).
 
 The pictures and videos on the home page come from the CLI itself. `pnpm --filter @featuremap/web run home:media` makes them again (needs a build first, Chrome, ffmpeg and cwebp).
 

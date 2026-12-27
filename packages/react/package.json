@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Embeddable React + Tailwind CSS v4 + Motion + beUI viewer for featuremap documents",
   "license": "MIT",
+  "homepage": "https://featuremap.handykang.com/",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

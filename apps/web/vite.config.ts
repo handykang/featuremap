@@ -80,7 +80,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), featuremapExamplesPlugin(), homeBootPlugin()],
   build: {
     rollupOptions: {
-      input: ['index.html', 'ko/index.html', 'demo/index.html'].map((page) => path.join(appRoot, page)),
+      input: ['index.html', 'ko/index.html', 'demo/index.html', '404.html'].map((page) => path.join(appRoot, page)),
     },
   },
   resolve: {
