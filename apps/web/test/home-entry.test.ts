@@ -24,6 +24,10 @@ describe('links shared before the demo moved', () => {
     expect(resolveRedirect(visit({ page: 'ko', search: '?view=list' }))).toBe('../demo/?view=list')
   })
 
+  it.each(sharedLinks)('sends %s to the demo even when a language is named', (search) => {
+    expect(resolveRedirect(visit({ search: `${search}&lang=ko` }))).toBe(`./demo/${search}&lang=ko`)
+  })
+
   it.each(['?utm_source=x', '?fbclid=1', '?viewer=1'])('leaves %s on the home page', (search) => {
     expect(resolveRedirect(visit({ search }))).toBeNull()
   })
@@ -49,6 +53,15 @@ describe('home page language', () => {
 
   it('stays on English when it was just chosen, even if nothing can be saved', () => {
     expect(resolveRedirect(visit({ search: '?lang=en', browserLanguages: ['ko'] }))).toBeNull()
+  })
+
+  it.each([
+    ['en', '?lang=ko', '#start', './ko/?lang=ko#start'],
+    ['ko', '?lang=en&utm_source=x', '', '../?lang=en&utm_source=x'],
+    ['ko', '?lang=ko', '', null],
+    ['ko', '?lang=fr', '', null],
+  ] as const)('on the %s page, %s%s goes to %j', (page, search, hash, expected) => {
+    expect(resolveRedirect(visit({ page, search, hash }))).toBe(expected)
   })
 
   it('never leaves the Korean page because of the browser language', () => {

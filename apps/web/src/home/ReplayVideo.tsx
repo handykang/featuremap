@@ -31,6 +31,14 @@ function usePageLoaded(): boolean {
   return isLoaded
 }
 
+function start(video: HTMLVideoElement, source: string, resumeAt: number): void {
+  if (video.getAttribute('src') !== source || video.error) {
+    video.src = source
+    video.currentTime = resumeAt
+  }
+  video.play().catch(() => undefined)
+}
+
 export function ReplayVideo({ language, theme, text }: ReplayVideoProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -59,16 +67,17 @@ export function ReplayVideo({ language, theme, text }: ReplayVideoProps) {
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
-    if (!shouldPlay) {
-      video.pause()
-      return
-    }
-    if (video.getAttribute('src') !== source) {
-      video.src = source
-      video.currentTime = resumeAtRef.current
-    }
-    video.play().catch(() => setIsPlaying(false))
+    if (shouldPlay) start(video, source, resumeAtRef.current)
+    else video.pause()
   }, [shouldPlay, source])
+
+  const togglePlayback = () => {
+    const video = videoRef.current
+    if (!video) return
+    setWish(isPlaying ? 'pause' : 'play')
+    if (isPlaying) video.pause()
+    else start(video, source, resumeAtRef.current)
+  }
 
   const Icon = isPlaying ? Pause : Play
 
@@ -94,6 +103,8 @@ export function ReplayVideo({ language, theme, text }: ReplayVideoProps) {
             setShownSource(source)
           }}
           onPause={() => setIsPlaying(false)}
+          onEmptied={() => setIsPlaying(false)}
+          onError={() => setIsPlaying(false)}
           onTimeUpdate={(event) => {
             resumeAtRef.current = event.currentTarget.currentTime
           }}
@@ -102,7 +113,7 @@ export function ReplayVideo({ language, theme, text }: ReplayVideoProps) {
       </div>
       <figcaption className="mt-4 flex items-center justify-between gap-4 text-sm text-muted-foreground">
         <span>{text.caption}</span>
-        <button type="button" onClick={() => setWish(isPlaying ? 'pause' : 'play')} className="quiet-button shrink-0">
+        <button type="button" onClick={togglePlayback} className="quiet-button shrink-0">
           <Icon aria-hidden="true" className="size-3.5 fill-current" strokeWidth={0} />
           {isPlaying ? text.pause : text.play}
         </button>
