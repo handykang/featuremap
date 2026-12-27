@@ -33,6 +33,7 @@ export interface ViewerLinkDefaults {
 }
 
 const OWNED_PARAMS = ['flow', 'card', 'view', 'v', 'diff', 'version', 'base', 'story', 'storyview', 'replay'] as const
+const VIEWS: readonly ViewerMode[] = ['canvas', 'list']
 const TRUTHY_FLAGS = new Set(['1', 'true'])
 
 function resolveVersion(document: FeatureMapDocument, requested: string | null): string {
@@ -75,7 +76,19 @@ function resolveStoryIds(
   return [...new Set(requested)].filter((id) => known.has(id))
 }
 
-export function parseViewerLink(search: string, document: FeatureMapDocument): ViewerLinkState {
+export interface ParseViewerLinkOptions {
+  defaultView?: ViewerMode
+}
+
+function impliedView(isReplaying: boolean, defaultView: ViewerMode = 'canvas'): ViewerMode {
+  return isReplaying ? 'canvas' : defaultView
+}
+
+export function parseViewerLink(
+  search: string,
+  document: FeatureMapDocument,
+  { defaultView }: ParseViewerLinkOptions = {},
+): ViewerLinkState {
   const params = new URLSearchParams(search)
   const requestedFlow = params.get('flow')
   const flowId =
@@ -84,10 +97,11 @@ export function parseViewerLink(search: string, document: FeatureMapDocument): V
   const diffBase = resolveDiffBase(document, version, params.get('diff'), params.get('base'))
   const story = resolveStoryIds(document, params.getAll('story'), [version, diffBase])
   const replayId = document.replays?.find(({ id }) => id === params.get('replay'))?.id
+  const requestedView = VIEWS.find((view) => view === params.get('view'))
   return {
     flowId,
     cardId: resolveCardId(document, params.get('card')),
-    view: params.get('view') === 'list' ? 'list' : 'canvas',
+    view: requestedView ?? impliedView(replayId !== undefined, defaultView),
     version,
     diffBase,
     ...(story.length > 0 ? { story, isStoryOpen: params.get('storyview') === '1' } : {}),
@@ -110,6 +124,7 @@ export function toViewerDefaults(state: ViewerLinkState): ViewerLinkDefaults {
 
 export interface ApplyViewerLinkOptions {
   keepExplicitDiffOff?: boolean
+  defaultView?: ViewerMode
 }
 
 export function applyViewerLink(
@@ -122,7 +137,7 @@ export function applyViewerLink(
   for (const name of OWNED_PARAMS) url.searchParams.delete(name)
   if (state.flowId !== ALL_FLOWS) url.searchParams.set('flow', state.flowId)
   if (state.cardId) url.searchParams.set('card', state.cardId)
-  if (state.view === 'list') url.searchParams.set('view', 'list')
+  if (state.view !== impliedView(Boolean(state.replayId), options.defaultView)) url.searchParams.set('view', state.view)
   const story = state.story ?? []
   if (state.version !== document.meta.currentVersion || story.length > 0) url.searchParams.set('v', state.version)
   if (state.diffBase) url.searchParams.set('diff', state.diffBase)

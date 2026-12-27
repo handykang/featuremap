@@ -1,7 +1,7 @@
 /* Source: https://beui.dev/r/code-block (MIT) */
 "use client";
 import { type CSSProperties, Fragment, useEffect, useState, } from "react";
-import { createHighlighter, type Highlighter } from "shiki";
+import type { HighlighterCore } from "shiki/core";
 import { cn } from "../lib/utils";
 export type AgentCodeLanguage = "bash" | "diff" | "json" | "text" | "tsx" | "typescript";
 export interface AgentCodeToken {
@@ -23,7 +23,7 @@ export interface AgentCodeLineProps {
 }
 const LIGHT_THEME = "github-light-high-contrast";
 const DARK_THEME = "github-dark-high-contrast";
-let agentCodeHighlighter: Promise<Highlighter> | null = null;
+let agentCodeHighlighter: Promise<HighlighterCore> | null = null;
 const TOKEN_CACHE_LIMIT = 50;
 const tokenCache = new Map<string, AgentCodeTokenLines>();
 function readTokens(key: string) {
@@ -44,12 +44,29 @@ function storeTokens(key: string, lines: AgentCodeTokenLines) {
         tokenCache.delete(oldest);
     }
 }
+async function createAgentCodeHighlighter() {
+    const [{ createHighlighterCore }, { createOnigurumaEngine }] = await Promise.all([
+        import("shiki/core"),
+        import("shiki/engine/oniguruma"),
+    ]);
+    return createHighlighterCore({
+        themes: [
+            import("shiki/themes/github-light-high-contrast.mjs"),
+            import("shiki/themes/github-dark-high-contrast.mjs"),
+        ],
+        langs: [
+            import("shiki/langs/bash.mjs"),
+            import("shiki/langs/diff.mjs"),
+            import("shiki/langs/json.mjs"),
+            import("shiki/langs/tsx.mjs"),
+            import("shiki/langs/typescript.mjs"),
+        ],
+        engine: createOnigurumaEngine(import("shiki/wasm")),
+    });
+}
 function getAgentCodeHighlighter() {
     if (!agentCodeHighlighter) {
-        agentCodeHighlighter = createHighlighter({
-            themes: [LIGHT_THEME, DARK_THEME],
-            langs: ["bash", "diff", "json", "tsx", "typescript"],
-        });
+        agentCodeHighlighter = createAgentCodeHighlighter();
         agentCodeHighlighter.catch(() => {
             agentCodeHighlighter = null;
         });

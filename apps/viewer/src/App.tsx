@@ -3,11 +3,13 @@ import {
   applyViewerLink,
   parseViewerLink,
   toViewerDefaults,
+  useIsPhone,
   type ReplayControls,
   type ViewerLinkState,
 } from '@featuremap/react'
 import { formatIssue } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AppButton } from './AppButton'
 import { DEV_EVENTS_URL, isDevMode, loadBundle, makeImageResolver, readerProps, type BundlePayload } from './bundle'
 
 const present = window.__FEATUREMAP_PRESENT__
@@ -61,17 +63,19 @@ export function App() {
   const resolveImageUrl = useMemo(() => (shown ? makeImageResolver(shown.assetBase) : undefined), [shown])
 
   const shownDocument = shown?.document
+  const isPhone = useIsPhone()
+  const defaultView = shown?.reader && isPhone ? 'list' : 'canvas'
   const viewerDefaults = useMemo(
-    () => (shownDocument ? toViewerDefaults(parseViewerLink(window.location.search, shownDocument)) : null),
-    [shownDocument],
+    () => (shownDocument ? toViewerDefaults(parseViewerLink(window.location.search, shownDocument, { defaultView })) : null),
+    [shownDocument, defaultView],
   )
   const syncUrl = useCallback(
     (state: ViewerLinkState) => {
       if (!shownDocument) return
-      const next = applyViewerLink(window.location.href, state, shownDocument)
+      const next = applyViewerLink(window.location.href, state, shownDocument, { defaultView })
       if (next !== window.location.href) window.history.replaceState(null, '', next)
     },
-    [shownDocument],
+    [shownDocument, defaultView],
   )
   const buildShareUrl = useCallback(
     (state: ViewerLinkState) => (shownDocument ? applyViewerLink(window.location.href, state, shownDocument) : window.location.href),
@@ -92,6 +96,7 @@ export function App() {
           {...viewerDefaults}
           {...presentation}
           {...(shown.reader ? readerProps(shown.reader, shown.document.meta) : {})}
+          headerExtra={shown.reader?.button && <AppButton {...shown.reader.button} />}
           onLinkStateChange={syncUrl}
           buildShareUrl={buildShareUrl}
         />

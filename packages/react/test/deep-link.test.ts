@@ -96,3 +96,25 @@ describe('toViewerDefaults', () => {
     expect(toViewerDefaults(stateOf({ diffBase: '1.0.0' }))).toMatchObject({ defaultDiffEnabled: true, defaultBaseVersion: '1.0.0' })
   })
 })
+
+describe('a page that starts with the list', () => {
+  const options = { defaultView: 'list' } as const
+  const withReplay = (): FeatureMapDocument => ({ ...doc, replays: [{ id: 'buy', title: 'Buy', video: 'buy.webm', size: { width: 1, height: 1 }, steps: [] }] })
+
+  it.each([
+    ['', 'list'],
+    ['?card=login-form', 'list'],
+    ['?view=canvas', 'canvas'],
+    ['?replay=buy', 'canvas'],
+  ])('opens %j as %s', (search, view) => {
+    expect(parseViewerLink(search, withReplay(), options).view).toBe(view)
+  })
+
+  it.each([
+    [{ view: 'list' }, null],
+    [{ view: 'canvas' }, 'canvas'],
+    [{ view: 'canvas', replayId: 'buy' }, null],
+  ] as const)('writes the view of %j as %j', (state, view) => {
+    expect(new URL(applyViewerLink(base, stateOf(state), withReplay(), options)).searchParams.get('view')).toBe(view)
+  })
+})

@@ -1,14 +1,17 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import type { HiddenField } from '@featuremap/schema'
 import { loadBundle, resolveAssetPath, toPayload } from '../bundle.js'
-import { renderIndexHtml } from '../index-html.js'
+import { nameAssetsByContent } from '../content-names.js'
+import { renderIndexHtml, toReaderPage } from '../index-html.js'
 import { requirePath, UsageError, type CliIo } from '../io.js'
-import { logoName, parseReaderOptions, READER_FLAGS, toReaderPayload } from '../reader-options.js'
+import { logoName, parseReaderOptions, READER_FLAGS, toReaderPayload, type ReaderOptions } from '../reader-options.js'
 import { resolveViewerDir } from '../viewer-dir.js'
 
 export const STATIC_ASSET_DIR = 'featuremap-assets'
 export const STATIC_BUNDLE_FILE = 'featuremap-bundle.json'
+const CODE_HIGHLIGHT_DIR = 'assets/highlight'
 const DEFAULT_OUT = 'featuremap-dist'
 
 export function normalizeBase(raw: string | undefined): string | null {
@@ -37,6 +40,18 @@ async function prepareOutDir(out: string, sourceRoot: string): Promise<void> {
   await mkdir(out, { recursive: true })
 }
 
+function describeHiddenField({ field, cards }: HiddenField): string {
+  return `${field} (${cards} card${cards === 1 ? '' : 's'})`
+}
+
+function describeAccent(reader: ReaderOptions | undefined): string[] {
+  if (!reader?.accent) return []
+  const { color, light, dark } = reader.accent
+  return Object.entries({ light, dark })
+    .filter(([theme, { line }]) => (reader.theme === 'system' || reader.theme === theme) && line !== color)
+    .map(([theme, { line }]) => `--accent ${color} is hard to see on the ${theme} background, so lines and focus rings use ${line}`)
+}
+
 export async function buildCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseArgs({
     args,
@@ -54,19 +69,21 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
   const base = normalizeBase(values.base)
   const reader = await parseReaderOptions(values, io)
 
-  const bundle = await loadBundle(path.resolve(io.cwd, target), reader !== undefined)
+  const loaded = await loadBundle(path.resolve(io.cwd, target), reader !== undefined)
+  const { bundle, publishedNames } = reader ? await nameAssetsByContent(loaded) : { bundle: loaded, publishedNames: null }
   const viewerDir = await resolveViewerDir()
   await prepareOutDir(out, bundle.root)
 
-  await cp(viewerDir, out, { recursive: true })
+  const highlightDir = path.join(viewerDir, CODE_HIGHLIGHT_DIR)
+  await cp(viewerDir, out, { recursive: true, filter: (source) => !reader || source !== highlightDir })
   const title = values.title ?? bundle.document.meta.name
   const template = await readFile(path.join(viewerDir, 'index.html'), 'utf8')
-  await writeFile(path.join(out, 'index.html'), renderIndexHtml(template, { title, base, lang: bundle.document.meta.lang, theme: reader?.theme }))
+  await writeFile(path.join(out, 'index.html'), renderIndexHtml(template, { title, base, lang: bundle.document.meta.lang, reader: reader && toReaderPage(reader, './', bundle.document) }))
 
   for (const asset of bundle.assets) {
     const source = resolveAssetPath(bundle.root, asset)
     if (!source) continue
-    const destination = path.join(out, STATIC_ASSET_DIR, asset)
+    const destination = path.join(out, STATIC_ASSET_DIR, publishedNames?.get(asset) ?? asset)
     await mkdir(path.dirname(destination), { recursive: true })
     await cp(source, destination)
   }
@@ -85,6 +102,7 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
     versions: bundle.document.versions.length,
     assets: bundle.assets.length,
     missingAssets: bundle.missingAssets,
+    ...(reader ? { hiddenFields: bundle.hiddenFields } : {}),
   }
   if (values.json) {
     io.stdout(`${JSON.stringify({ built: true, ...summary }, null, 2)}\n`)
@@ -93,6 +111,8 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
     io.stdout(
       `✓ built ${bundle.document.meta.name} -> ${path.relative(io.cwd, out) || '.'} (${summary.flows} flows, ${summary.versions} versions, ${summary.assets} files)\n`,
     )
+    if (bundle.hiddenFields.length > 0) io.stdout(`  not on the reader page: ${bundle.hiddenFields.map(describeHiddenField).join(', ')}\n`)
+    for (const note of describeAccent(reader)) io.stdout(`  ${note}\n`)
   }
   return 0
 }

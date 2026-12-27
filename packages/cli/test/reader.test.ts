@@ -18,7 +18,7 @@ function makeMap(lang: 'ko' | 'en') {
     id: 'home',
     title: '첫 화면',
     ...DEVELOPER_TEXT,
-    conditions: { who: ['guest'], what: '시작한다', when: '처음 왔을 때', where: SECRET, why: SECRET, how: SECRET, ifBlocked: SECRET },
+    conditions: { who: ['guest'], what: '시작한다', when: '처음 왔을 때', where: '주소를 열면', why: SECRET, how: SECRET, ifBlocked: SECRET },
     views: { web: { image: 'shots/home.svg', path: `/${SECRET}` }, design: { node: SECRET, image: `shots/${SECRET}-design.svg` } },
   }
   const oldCard = { ...card, views: { web: { image: `shots/${SECRET}-old.svg` } } }
@@ -55,9 +55,10 @@ async function makeSource(lang: 'ko' | 'en' = 'ko'): Promise<string> {
 }
 
 async function cli(cwd: string, ...argv: string[]) {
+  let stdout = ''
   let stderr = ''
-  const code = await run(argv, { stdout: () => {}, stderr: (text) => (stderr += text), now: () => new Date('2026-12-22T00:00:00Z'), cwd })
-  return { code, stderr }
+  const code = await run(argv, { stdout: (text) => (stdout += text), stderr: (text) => (stderr += text), now: () => new Date('2026-12-22T00:00:00Z'), cwd })
+  return { code, stdout, stderr }
 }
 
 async function findLeaks(directory: string, words: readonly string[]): Promise<string[]> {
@@ -96,13 +97,13 @@ describe('build --reader', () => {
   it('copies only the images a reader sees', async () => {
     await build('--reader')
 
-    expect(await readdir(path.join(out, 'featuremap-assets/shots'))).toEqual(['home.svg'])
+    expect(await readdir(path.join(out, 'featuremap-assets/shots'))).toEqual([expect.stringMatching(/^home-[0-9a-f]{8}\.svg$/)])
   })
 
   it('passes home, logo and theme to the viewer', async () => {
     const result = await build('--reader', '--home', '/', '--logo', 'logo.svg', '--theme', 'dark', '--base', '/featuremap/')
 
-    expect(result).toEqual({ code: 0, stderr: '' })
+    expect(result).toMatchObject({ code: 0, stderr: '' })
     expect((await readBundle()).reader).toEqual({ theme: 'dark', home: '/', logo: './logo.svg' })
     expect(await readdir(out)).toContain('logo.svg')
     const html = await readIndex()
@@ -118,12 +119,84 @@ describe('build --reader', () => {
     expect(await readIndex()).toContain('prefers-color-scheme: dark')
   })
 
+  it('keeps the button text and address, also when the address has a "="', async () => {
+    await build('--reader', '--button', '내 영상 분석=/analysis?from=map')
+
+    expect((await readBundle()).reader.button).toEqual({ label: '내 영상 분석', href: '/analysis?from=map' })
+  })
+
+  it('writes the favicon, description, top bar color and page transition', async () => {
+    await build('--reader', '--logo', 'logo.svg', '--theme', 'dark')
+
+    const html = await readIndex()
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="./logo.svg" />')
+    expect(html).toMatch(/<meta name="description" content="사진 정리[^"]+시작" \/>/)
+    expect(html).toContain('<meta name="theme-color" content="#12141b" />')
+    expect(html).toContain('@view-transition { navigation: auto; }')
+  })
+
+  it('leaves the head of the developer page alone', async () => {
+    await build()
+
+    expect(await readIndex()).not.toMatch(/theme-color|description|view-transition|rel="icon"/)
+  })
+
+  it('says which fields a reader does not see', async () => {
+    expect((await build('--reader')).stdout).toContain('not on the reader page: conditions.who (1 card), conditions.why (1 card)')
+    expect((await build()).stdout).not.toContain('not on the reader page')
+  })
+
+  it('leaves out the code highlighter, which only the developer page uses', async () => {
+    await build('--reader')
+    expect(await readdir(path.join(out, 'assets'))).not.toContain('highlight')
+
+    await build()
+    expect(await readdir(path.join(out, 'assets'))).toContain('highlight')
+    expect((await readdir(path.join(out, 'assets/highlight'))).length).toBeLessThan(15)
+  })
+
+  it('gives a retaken image a new address and an unchanged one the same address', async () => {
+    const imageOf = async () => (await readBundle()).document.flows[0].cards[0].views.web.image as string
+    await build('--reader')
+    const first = await imageOf()
+    await build('--reader')
+    expect(await imageOf()).toBe(first)
+
+    await writeFile(path.join(source, 'shots/home.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><rect /></svg>')
+    await build('--reader')
+
+    expect(await imageOf()).not.toBe(first)
+    expect(await readFile(path.join(out, 'featuremap-assets', await imageOf()), 'utf8')).toContain('<rect />')
+  })
+
+  it('keeps the image names in the developer build', async () => {
+    await build()
+
+    expect(await readdir(path.join(out, 'featuremap-assets/shots'))).toContain('home.svg')
+  })
+
+  it.each([
+    [['--theme', 'light'], 1],
+    [['--theme', 'dark'], 0],
+  ])('says when the accent is too pale to see with %j', async (theme, notes) => {
+    const { stdout } = await build('--reader', '--accent', '#ffe600', ...theme)
+
+    expect(stdout.match(/hard to see on the light background/g) ?? []).toHaveLength(notes)
+    expect(await readIndex()).toContain('--primary: #ffe600')
+  })
+
   it.each([
     [['--theme', 'dark'], '--theme works only with --reader'],
     [['--home', '/'], '--home works only with --reader'],
     [['--reader', '--theme', 'blue'], '--theme must be'],
     [['--reader', '--home', 'javascript:alert(1)'], '--home must be'],
     [['--reader', '--home', ' javascript:alert(1)'], '--home must be'],
+    [['--button', 'Open=/app'], '--button works only with --reader'],
+    [['--accent', '#0f766e'], '--accent works only with --reader'],
+    [['--reader', '--button', 'Open'], '--button must be'],
+    [['--reader', '--button', '=/app'], '--button must be'],
+    [['--reader', '--button', 'Open=javascript:alert(1)'], '--button must be'],
+    [['--reader', '--accent', 'teal'], '--accent must be a hex color'],
     [['--reader', '--logo', 'missing.svg'], '--logo does not exist'],
     [['--reader', '--logo', 'featuremap.json'], '--logo must be an image'],
   ])('rejects %j', async (options, message) => {
@@ -148,7 +221,7 @@ describe('dev --reader', () => {
       port: 0,
       portExplicit: true,
       host: '127.0.0.1',
-      reader: { theme, home: '/', logoFile: path.join(source, 'logo.svg') },
+      reader: { theme, home: '/', logoFile: path.join(source, 'logo.svg'), button: { label: 'Open', href: '/app' } },
     })
     return server.url
   }
@@ -161,6 +234,15 @@ describe('dev --reader', () => {
     expect(await statusOf('featuremap.json')).toBe(403)
     expect(await statusOf(`shots/${SECRET}-old.svg`)).toBe(403)
     expect(await (await fetch(`${url}/`)).text()).toContain('class="dark"')
+  })
+
+  it('has the favicon and the button of the built page', async () => {
+    const url = await start('light')
+
+    const icon = /<link rel="icon" type="image\/svg\+xml" href="([^"]+)"/.exec(await (await fetch(url)).text())?.[1] ?? ''
+    expect((await fetch(new URL(icon, url))).headers.get('content-type')).toBe('image/svg+xml')
+    const { reader } = (await (await fetch(`${url}/__featuremap/data.json`)).json()) as { reader: { button: unknown } }
+    expect(reader.button).toEqual({ label: 'Open', href: '/app' })
   })
 
   it('serves the same public data and the logo', async () => {

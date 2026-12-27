@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseFeatureMap, toReaderDocument, type FeatureMapDocument } from '../src/index.js'
+import { listFieldsHiddenFromReaders, parseFeatureMap, toReaderDocument, type FeatureMapDocument } from '../src/index.js'
 
 const SECRET = 'SECRET'
 const TIMELINE = { startsAt: 0, endsAt: 2 }
@@ -41,7 +41,7 @@ function makeFullDocument(): FeatureMapDocument {
             lifecycle: { status: 'active', since: '0.9.0' },
             conditions: {
               who: ['admin'],
-              where: SECRET,
+              where: '오른쪽 위 장바구니 단추',
               what: '담은 상품을 확인한다',
               when: '상품을 담았을 때',
               why: SECRET,
@@ -103,7 +103,7 @@ describe('toReaderDocument', () => {
       title: '장바구니',
       subtitle: '담은 상품',
       position: { col: 0, row: 0 },
-      conditions: { what: '담은 상품을 확인한다', when: '상품을 담았을 때' },
+      conditions: { what: '담은 상품을 확인한다', when: '상품을 담았을 때', where: '오른쪽 위 장바구니 단추' },
       views: { web: { image: 'cart.webp' } },
     })
     expect(replays?.[0]).toMatchObject({ id: 'buy', video: 'buy.webm' })
@@ -121,5 +121,20 @@ describe('toReaderDocument', () => {
 
     expect(parseFeatureMap(reader)).toEqual(reader)
     expect(toReaderDocument(reader)).toEqual(reader)
+  })
+})
+
+describe('listFieldsHiddenFromReaders', () => {
+  it('counts the cards whose text a reader never sees', () => {
+    const hidden = listFieldsHiddenFromReaders(makeFullDocument())
+
+    expect(hidden).toContainEqual({ field: 'conditions.why', cards: 1 })
+    expect(hidden.map(({ field }) => field).sort()).toEqual(
+      ['agent', 'code', 'conditions.how', 'conditions.ifBlocked', 'conditions.who', 'conditions.why', 'keywords', 'lifecycle', 'note', 'surface', 'views.note', 'views.text'],
+    )
+  })
+
+  it('is empty for a document a reader sees in full', () => {
+    expect(listFieldsHiddenFromReaders(toReaderDocument(makeFullDocument()))).toEqual([])
   })
 })
