@@ -42,3 +42,15 @@ export async function decodeInPage(images: Array<string | null>) {
   }
   return Promise.all(images.map((image) => (image === null ? null : decode(image).catch(() => null))))
 }
+
+export function hideWithStyle(selectors: string[]): void {
+  const style = document.createElement('style')
+  style.textContent = `${selectors.join(', ')} { opacity: 0 !important }`
+  const attach = () => document.documentElement.append(style)
+  if (document.documentElement) attach()
+  else document.addEventListener('readystatechange', attach, { once: true })
+}
+
+export function isPasswordField(element: Element): boolean {
+  return element instanceof HTMLInputElement && element.type === 'password'
+}

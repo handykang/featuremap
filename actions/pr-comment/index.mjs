@@ -19832,12 +19832,36 @@ var VersionEntrySchema = external_exports.object({
   summary: external_exports.string().optional(),
   snapshot: external_exports.union([external_exports.string().min(1), SnapshotBodySchema]).optional()
 }).strict();
+var SecondsSchema = external_exports.number().nonnegative();
+var ScreenFractionSchema = external_exports.number().min(0).max(1);
+var actionPlace = { at: SecondsSchema, x: ScreenFractionSchema, y: ScreenFractionSchema };
+var ReplayActionSchema = external_exports.discriminatedUnion("type", [
+  external_exports.object({ type: external_exports.literal("click"), ...actionPlace }).strict(),
+  external_exports.object({ type: external_exports.literal("type"), ...actionPlace, until: SecondsSchema, value: external_exports.string() }).strict(),
+  external_exports.object({ type: external_exports.literal("choose-files"), ...actionPlace, files: external_exports.array(TextSchema).min(1) }).strict()
+]);
+var ReplayStepSchema = external_exports.object({
+  card: KeySchema,
+  title: TextSchema,
+  startsAt: SecondsSchema,
+  endsAt: SecondsSchema,
+  action: ReplayActionSchema
+}).strict();
+var ReplaySchema = external_exports.object({
+  id: KeySchema,
+  title: TextSchema,
+  video: TextSchema,
+  size: external_exports.object({ width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict(),
+  recordedAt: external_exports.string().regex(datePattern, "must be YYYY-MM-DD").optional(),
+  steps: external_exports.array(ReplayStepSchema).min(1)
+}).strict();
 var FeatureMapDocumentSchema = external_exports.object({
   $schema: SchemaRefSchema,
   schemaVersion: external_exports.literal(SCHEMA_VERSION),
   meta: MetaSchema,
   versions: external_exports.array(VersionEntrySchema).default([]),
-  flows: external_exports.array(FlowSchema)
+  flows: external_exports.array(FlowSchema),
+  replays: external_exports.array(ReplaySchema).optional()
 }).strict();
 var FeatureMapConfigSchema = external_exports.object({
   $schema: SchemaRefSchema,
@@ -19846,6 +19870,7 @@ var FeatureMapConfigSchema = external_exports.object({
   versions: external_exports.array(VersionEntrySchema).default([])
 }).strict();
 var FlowFileSchema = FlowSchema.extend({ $schema: SchemaRefSchema }).strict();
+var ReplayFileSchema = ReplaySchema.extend({ $schema: SchemaRefSchema }).strict();
 var SnapshotFileSchema = external_exports.object({
   $schema: SchemaRefSchema,
   schemaVersion: external_exports.literal(SCHEMA_VERSION),
@@ -19985,8 +20010,34 @@ function validateFlows(flows, meta3) {
   }
   return issues;
 }
+function timesInOrder({ steps }) {
+  return steps.flatMap(({ startsAt, action, endsAt }) => [
+    startsAt,
+    action.at,
+    ...action.type === "type" ? [action.until] : [],
+    endsAt
+  ]);
+}
+function validateReplays(replays, flows) {
+  const cardIds = new Set(flows.flatMap((flow) => flow.cards.map((card) => card.id)));
+  const repeated = duplicates(replays.map(({ id }) => id)).map((id) => ({
+    path: "replays",
+    message: `duplicate replay id "${id}"`
+  }));
+  return replays.reduce((issues, replay, index) => {
+    const unknown2 = replay.steps.flatMap(({ card }, step) => cardIds.has(card) ? [] : [{ path: `replays[${index}].steps[${step}].card`, message: `card "${card}" does not exist in any flow` }]);
+    const times = timesInOrder(replay);
+    const isInOrder = times.every((time3, position) => position === 0 || time3 >= times[position - 1]);
+    const disorder = { path: `replays[${index}].steps`, message: "step times must not go backwards" };
+    return [...issues, ...unknown2, ...isInOrder ? [] : [disorder]];
+  }, repeated);
+}
 function validateDocument(doc) {
-  const issues = [...validateMeta(doc.meta), ...validateFlows(doc.flows, doc.meta)];
+  const issues = [
+    ...validateMeta(doc.meta),
+    ...validateFlows(doc.flows, doc.meta),
+    ...validateReplays(doc.replays ?? [], doc.flows)
+  ];
   for (const version2 of duplicates(doc.versions.map((entry) => entry.version))) {
     issues.push({ path: "versions", message: `duplicate version "${version2}"` });
   }
@@ -20019,6 +20070,7 @@ import path from "node:path";
 var CONFIG_FILE_NAME = "featuremap.config.json";
 var FLOWS_DIR_NAME = "flows";
 var VERSIONS_DIR_NAME = "versions";
+var REPLAYS_DIR_NAME = "replays";
 async function resolveTarget(targetPath) {
   const absolute = path.resolve(targetPath);
   let info;
@@ -20123,6 +20175,25 @@ async function discoverSnapshotReference(root, version2) {
     return null;
   }
 }
+async function loadReplays(root, issues) {
+  const replays = [];
+  for (const name of await listJsonFiles(path.join(root, REPLAYS_DIR_NAME))) {
+    const displayName = `${REPLAYS_DIR_NAME}/${name}`;
+    const json2 = await readJson(path.join(root, REPLAYS_DIR_NAME, name), displayName);
+    if (!json2.ok) {
+      issues.push(json2.issue);
+      continue;
+    }
+    const parsed = parseWith(ReplayFileSchema, json2.value, displayName);
+    if (!parsed.ok) {
+      issues.push(...parsed.issues);
+      continue;
+    }
+    const { $schema: _ignored, ...replay } = parsed.value;
+    replays.push(replay);
+  }
+  return replays;
+}
 async function loadDirectory(target) {
   const issues = [];
   const configJson = await readJson(target.entry, CONFIG_FILE_NAME);
@@ -20147,11 +20218,12 @@ async function loadDirectory(target) {
     const { $schema: _ignored, ...flow } = parsed.value;
     flows.push(flow);
   }
+  const replays = await loadReplays(target.root, issues);
   const versions = await resolveSnapshots(target.root, config2.value.versions, issues);
   if (issues.length > 0)
     throw new FeatureMapValidationError(issues);
   const { versions: _rawVersions, ...rest } = config2.value;
-  return parseFeatureMap({ ...rest, versions, flows });
+  return parseFeatureMap({ ...rest, versions, flows, ...replays.length > 0 ? { replays } : {} });
 }
 async function loadFile(target) {
   const displayName = path.basename(target.entry);

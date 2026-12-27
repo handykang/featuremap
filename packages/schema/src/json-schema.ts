@@ -3,6 +3,7 @@ import {
   FeatureMapConfigSchema,
   FeatureMapDocumentSchema,
   FlowFileSchema,
+  ReplayFileSchema,
   SnapshotFileSchema,
 } from './schema.js'
 
@@ -10,6 +11,7 @@ export const JSON_SCHEMA_FILES = {
   'v1.json': { schema: FeatureMapDocumentSchema, title: 'featuremap document (single file)' },
   'v1-config.json': { schema: FeatureMapConfigSchema, title: 'featuremap.config.json (multi file)' },
   'v1-flow.json': { schema: FlowFileSchema, title: 'featuremap flows/*.json (one flow)' },
+  'v1-replay.json': { schema: ReplayFileSchema, title: 'featuremap replays/*.json (one recorded flow)' },
   'v1-snapshot.json': { schema: SnapshotFileSchema, title: 'featuremap versions/*.json (snapshot)' },
 } as const
 

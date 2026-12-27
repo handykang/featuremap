@@ -5,8 +5,10 @@ import { devCommand } from './commands/dev.js'
 import { diffCommand } from './commands/diff.js'
 import { migrateCommand } from './commands/migrate.js'
 import { queryCommand } from './commands/query.js'
+import { recordCommand } from './commands/record.js'
 import { snapshotCommand } from './commands/snapshot.js'
 import { validateCommand } from './commands/validate.js'
+import { videoCommand } from './commands/video.js'
 import { UsageError, type CliIo } from './io.js'
 
 export const USAGE = `featuremap <command> <path> [options]
@@ -19,6 +21,8 @@ Commands:
   dev      <path> [--port <n>] [--host <addr>] [--open]
   build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
   capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
+  record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
+  video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
   migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]   (flow-docs → featuremap)
 
 <path> is a single featuremap JSON file or a directory containing featuremap.config.json.
@@ -32,6 +36,8 @@ const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> =
   dev: devCommand,
   build: buildCommand,
   capture: (args, io) => captureCommand(args, io),
+  record: (args, io) => recordCommand(args, io),
+  video: videoCommand,
   migrate: migrateCommand,
 }
 

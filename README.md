@@ -45,6 +45,7 @@ The same JSON feeds the viewer for humans and the CLI for agents. Nothing is cop
 | 📁 | **Single-File or Multi-File JSON** | `featuremap.json`, or `featuremap.config.json` + `flows/*.json` + `versions/*.json`. Both load into the same normalized document. |
 | ⏱️ | **First-Class Versioning & Visual Diff** | `featuremap snapshot` / `featuremap diff`, plus a Before/After slider and per-field 5W1H diff in the viewer. |
 | 🎞️ | **Storylines** | Pick screens in order, see them side by side, and paste them into a pull request as one PNG or a Markdown table. |
+| ▶️ | **Flow replay** | Record a real run of your app, watch it move from card to card on the map with every click and typed value, and export it as an mp4. |
 | 🎯 | **5W1H Entry Conditions** | `who`, `when`, `where`, `what`, `why`, `how` and `ifBlocked`. Every field is optional: empty means "not verified". |
 | ⚛️ | **React 19 + Tailwind CSS v4 + Motion + beUI** | An embeddable `<FeatureMapViewer />` built with [beUI](https://beui.dev), also served by `featuremap dev` and exported by `featuremap build`. |
 
@@ -169,6 +170,8 @@ featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
+featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
+featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 ```
 
@@ -180,6 +183,7 @@ featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force
 - **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json` and `versions/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
 - **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
 - **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
+- **record** and **video** replay a flow on the map. See [Replay a flow](#replay-a-flow).
 - **migrate** converts a [`flow-docs`](https://github.com/handykang/handy-skills) `flows.json` into a strict `featuremap` document. `meta.title` becomes `meta.name`, `cards[].access` becomes `cards[].conditions` (`state`→`when`, `from`→`where`, `task`→`what`, `blocked`→`ifBlocked`, `who` stays), column objects (`figma`, `web`, `app`, …) move into `cards[].views`, and `edges[]` are kept. The default output is one `featuremap.json`; `--split` writes a directory (`featuremap.config.json`, `flows/*.json`, `versions/<v>.json`). `--version` sets `meta.currentVersion` (default `1.0.0`). The result is re-validated before the command succeeds, and it prints a report with the converted counts and what to review by hand (dropped fields such as `meta.figma` or `cards[].same`, renamed duplicate card ids, dropped edges). It refuses to overwrite existing output without `--force`.
 
 ```sh
@@ -282,6 +286,54 @@ Set them for everything, per `columns.<key>` or per `cards.<id>`; the most speci
 
 CSS animations, `Math.random` and the text cursor are held still, and the clock starts at `now`. If a page prints seconds, `mask` them. Fonts differ between operating systems, so retake on the same kind of machine. New images are PNG; an existing `.webp` stays WebP (lossless), but the GitHub mobile app may not show WebP. The config file runs as code, so do not run this command on a branch you do not trust.
 
+## Replay a flow
+
+`featuremap record` drives your app through the steps you list and saves the recording. The viewer then shows a **Replay** button: a dot follows the connections, the current card lights up, and the recording plays on it with each click and typed value.
+
+```sh
+npm i -D playwright && npx playwright install chromium
+featuremap record featuremap --base-url http://localhost:3000
+featuremap dev featuremap --open
+featuremap video featuremap --replay signup --out signup.mp4
+```
+
+List the steps under `replays` in `featuremap.capture.mjs`:
+
+```js
+export default {
+  baseUrl: 'http://localhost:3000',
+  replays: {
+    signup: {
+      title: 'Sign up',
+      path: '/signup',
+      steps: [
+        { card: 'signup', title: 'Write an email', type: (page) => page.getByLabel('Email'), value: 'kim@example.com' },
+        { card: 'signup', title: 'Add a photo', chooseFiles: (page) => page.getByText('Add photo'), files: ['fixtures/me.png'] },
+        { card: 'home', title: 'Start', click: (page) => page.getByRole('button', { name: 'Start' }) },
+      ],
+    },
+  },
+}
+```
+
+Each step names a card and has one of `click`, `type` with `value`, or `chooseFiles` with `files`. `after` runs once the action is done, for example to scroll. `viewport`, `theme`, `hide` and the other capture settings work here too. If two cards in a row have no connection, `record` tells you.
+
+The result is `replays/<id>.webm` and `replays/<id>.json`, with each step's card, time, position and value. Everything on screen and every typed value ends up in those files, so use sample data. Values typed into password fields are saved as dots.
+
+| Key | Action while replaying |
+| --- | --- |
+| `Space` or `K` | Play / pause |
+| `←` `→` | Previous / next step |
+| `Home` | Start over |
+| `<` `>` | Slower / faster |
+| `Esc` | Close |
+
+With reduced motion on, the camera and the dot jump instead of moving. `?replay=<id>` in the address opens a replay.
+
+`featuremap video` films the map while the replay runs and writes an H.264 mp4, which X, Instagram, LinkedIn and GitHub accept. The default is 1920×1080 at 30 fps; use `--size 1080x1920` for a vertical video and `--theme dark` for dark.
+
+Recording needs Playwright 1.64 or newer, and exporting also needs [ffmpeg](https://ffmpeg.org) with libx264 (`brew install ffmpeg`, `apt install ffmpeg`), because the browser itself can only write WebM or AV1. Both are optional and free. featuremap runs your own ffmpeg and does not ship it; builds with libx264 are under the GPL.
+
 ## Storylines for pull requests
 
 Press `S` (or the storyline button next to **Canvas**) and click cards in the order you want, from any flow, on the canvas or in the list. Drag the thumbnails, or use the arrow keys on them, to reorder.
@@ -344,7 +396,7 @@ Point an agent at [`llms.txt`](llms.txt) (also served at <https://handykang.gith
 
 The demo keeps its state in the URL. Use the **Copy link** button in the top bar, or build the link yourself:
 
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1`
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1&replay=<replayId>`
 
 `story` repeats once per picked card, in order; `storyview=1` opens the preview. An embedded viewer takes the same as `defaultStory` and `defaultStoryOpen`.
 
@@ -441,14 +493,14 @@ pnpm install
 pnpm build       # schema -> react -> viewer -> cli (the CLI embeds apps/viewer/dist)
 pnpm typecheck
 pnpm test
-pnpm test:e2e    # capture in a real browser: npx playwright install chromium
+pnpm test:e2e    # capture and replay in a real browser: npx playwright install chromium
 ```
 
 To serve the demo from a sub path, build with `VITE_BASE_PATH=/featuremap/ pnpm build` (default `/`).
 
 ## Roadmap
 
-Done: schema and loaders, version diff, CLI (`dev`, `build`, `capture`, `migrate`), React viewer, live demo with real screenshots. Later: Figma sync, an MCP server for agents, migration tooling for future `schemaVersion`s.
+Done: schema and loaders, version diff, CLI (`dev`, `build`, `capture`, `record`, `video`, `migrate`), React viewer, live demo with real screenshots. Later: Figma sync, an MCP server for agents, migration tooling for future `schemaVersion`s.
 
 ## License
 

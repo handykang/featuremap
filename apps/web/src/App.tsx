@@ -21,6 +21,16 @@ import { DEFAULT_PRESET, parseDatasetParam, withDatasetParam, type PresetKey } f
 import { resolveChulgangImageUrl, resolvePhotoSorterImageUrl } from './image-url'
 import { checkUploadLimits } from './upload-limits'
 
+const PHOTOSORTER_ROOT = '../../../examples/photosorter/'
+const photoSorterVideos = import.meta.glob<string>('../../../examples/photosorter/replays/*.webm', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
+const resolvePhotoSorterAssetUrl = (path: string) =>
+  photoSorterVideos[`${PHOTOSORTER_ROOT}${path}`] ?? resolvePhotoSorterImageUrl(path)
+
 type DatasetKey = PresetKey | 'custom'
 
 const PRESETS: ReadonlyArray<{ key: PresetKey; label: string; title: string }> = [
@@ -183,7 +193,7 @@ export function App() {
         document={document}
         {...viewerDefaults}
         defaultTheme={demo.theme}
-        resolveImageUrl={isPhotoSorter ? resolvePhotoSorterImageUrl : isChulgang ? resolveChulgangImageUrl : undefined}
+        resolveImageUrl={isPhotoSorter ? resolvePhotoSorterAssetUrl : isChulgang ? resolveChulgangImageUrl : undefined}
         defaultCommandPaletteOpen={demo.cmdk}
         headerExtra={headerControls}
         onLinkStateChange={syncUrl}

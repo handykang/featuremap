@@ -25,8 +25,13 @@ import {
 } from '../model/card-navigator'
 import { ALL_FLOWS } from '../model/deep-link'
 import { computeContentBounds, computeVisibleWorldRect, type Rect, type Size } from '../model/minimap'
+import { easeInOut, jumpHalfway } from '../model/replay-easing'
+import { buildReplayTrack, frameReplay } from '../model/replay-scene'
 import { cardKey } from '../model/versions'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
+import { usePlayerCardKey, useReplayFocus } from '../lib/hooks/use-replay-focus'
+import { useReplayCamera } from '../lib/hooks/use-replay-camera'
+import type { ReplayControls, ReplaySession } from '../lib/hooks/use-replay-session'
 import { useCameraValue, useCanvasCamera, type CameraController } from '../lib/hooks/use-canvas-camera'
 import { cn } from '../lib/utils'
 import { CanvasBoard } from './CanvasBoard'
@@ -34,6 +39,9 @@ import { CanvasLocation } from './CanvasLocation'
 import { CanvasMinimap } from './CanvasMinimap'
 import { CanvasNavigator } from './CanvasNavigator'
 import { CardConditionsPopover } from './CardConditionsPopover'
+import { ReplayBar } from './ReplayBar'
+import { ReplayScreen } from './ReplayScreen'
+import { ReplayDot, ReplayTrail } from './ReplayTrail'
 
 export interface CardRequest {
   cardId: string
@@ -54,9 +62,13 @@ export interface CanvasViewProps {
   edgeChangesByKey: ReadonlyMap<string, EdgeChange>
   areShortcutsEnabled: boolean
   edgeStyle: EdgeStyle
+  replaySession?: ReplaySession | null
+  isPresenting?: boolean
   resolveImageUrl?: (path: string) => string
   onSelectFlow: (flowId: string) => void
   onSelectCard: (flowId: string, cardId: string) => void
+  onCloseReplay?: () => void
+  onReplayReady?: (controls: ReplayControls) => void
 }
 
 interface FocusSession {
@@ -71,6 +83,7 @@ interface ShownCanvas {
   cardRequest: CardRequest | null
 }
 
+const doNothing = () => undefined
 const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
 const DEFAULT_CAMERA: CanvasCamera = { x: 16, y: 54, zoom: 0.92 }
 const DEFAULT_STAGE: Size = { width: 960, height: 600 }
@@ -156,9 +169,13 @@ export function CanvasView({
   edgeChangesByKey,
   areShortcutsEnabled,
   edgeStyle,
+  replaySession = null,
+  isPresenting = false,
   resolveImageUrl,
   onSelectFlow,
   onSelectCard,
+  onCloseReplay = doNothing,
+  onReplayReady,
 }: CanvasViewProps) {
   const camera = useCanvasCamera(DEFAULT_CAMERA)
   const shouldReduceMotion = useReducedMotion() ?? false
@@ -188,6 +205,16 @@ export function CanvasView({
     () => summarizeFlows(allFlows, isDiffEnabled ? flowChangesById : NO_CHANGES, meta),
     [allFlows, isDiffEnabled, flowChangesById, meta],
   )
+
+  const player = replaySession?.player ?? null
+  const replayEase = shouldReduceMotion ? jumpHalfway : easeInOut
+  const track = useMemo(
+    () => (replaySession ? buildReplayTrack(replaySession.replay, layout) : null),
+    [replaySession, layout],
+  )
+  const framing = useMemo(() => (track ? frameReplay(track, stageSize) : null), [track, stageSize])
+  const replayCardKey = usePlayerCardKey(player, track)
+  const replayLayer = replaySession && track && framing ? { session: replaySession, track, framing, ease: replayEase } : null
 
   const currentIndex = place?.cardKey ? cards.findIndex((card) => card.key === place.cardKey) : -1
   const currentCard = cards[currentIndex]
@@ -374,8 +401,28 @@ export function CanvasView({
   }
   const runLatestShortcut = useLatest(runShortcut)
 
+  const releaseReplayCamera = useReplayCamera({
+    player: isMeasured ? player : null,
+    track,
+    framing,
+    camera,
+    ease: replayEase,
+    isInstant: shouldReduceMotion || isPresenting,
+  })
+  useReplayFocus(stageRef, player, track, replayEase)
+  const boardReplay = useMemo(
+    () =>
+      replaySession && track && framing
+        ? {
+            stops: track.cardKeys,
+            trail: <ReplayTrail session={replaySession} track={track} framing={framing} ease={replayEase} layout={layout} />,
+          }
+        : null,
+    [replaySession, track, framing, replayEase, layout],
+  )
+
   useEffect(() => {
-    if (!areShortcutsEnabled) return
+    if (!areShortcutsEnabled || replaySession) return
     const handleKeyDown = (event: KeyboardEvent) => {
       const stage = stageRef.current
       const shortcut = resolveCanvasShortcut(event)
@@ -386,13 +433,14 @@ export function CanvasView({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [areShortcutsEnabled, runLatestShortcut, stageRef])
+  }, [areShortcutsEnabled, replaySession, runLatestShortcut, stageRef])
 
   useEffect(() => {
     const stage = stageRef.current
     if (!stage) return
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
+      releaseReplayCamera()
       const from = camera.get()
       if (event.ctrlKey || event.metaKey) {
         const box = stage.getBoundingClientRect()
@@ -405,13 +453,14 @@ export function CanvasView({
     }
     stage.addEventListener('wheel', handleWheel, { passive: false })
     return () => stage.removeEventListener('wheel', handleWheel)
-  }, [camera, stageRef])
+  }, [camera, stageRef, releaseReplayCamera])
 
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
     const target = event.target as Element
     if (dragOrigin.current || event.button !== 0 || !event.currentTarget.contains(target)) return
     if (target.closest('[data-canvas-node="true"], [data-canvas-ui="true"]')) return
     camera.stop()
+    releaseReplayCamera()
     const { x, y } = camera.get()
     dragOrigin.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: x, panY: y }
     setIsDragging(true)
@@ -438,7 +487,7 @@ export function CanvasView({
   }
 
   const hoveredNode =
-    hoveredKey && !selectedCardId && !isDragging && !isMinimapDragging
+    hoveredKey && !replaySession && !selectedCardId && !isDragging && !isMinimapDragging
       ? cards.find((card) => card.key === hoveredKey)?.node
       : undefined
 
@@ -450,7 +499,7 @@ export function CanvasView({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       className={cn(
-        'relative flex-1 touch-pinch-zoom overflow-hidden select-none',
+        'relative min-w-0 flex-1 touch-pinch-zoom overflow-clip select-none',
         isDragging ? 'cursor-grabbing' : 'cursor-grab',
       )}
     >
@@ -460,8 +509,9 @@ export function CanvasView({
           meta={meta}
           layout={layout}
           cardChangesByKey={visibleChanges}
-          currentKey={currentCard?.key ?? null}
+          currentKey={replayLayer ? replayCardKey : (currentCard?.key ?? null)}
           isSpotlit={isFocusMode}
+          replay={boardReplay}
           describedKey={hoveredNode ? hoveredKey : null}
           popoverId={popoverId}
           picking={picking}
@@ -470,49 +520,73 @@ export function CanvasView({
           onLeaveCard={handleLeaveCard}
           onSelectCard={openCard}
         />
+        {replayLayer && <ReplayDot {...replayLayer} />}
       </CanvasWorld>
 
-      <div
-        data-canvas-ui="true"
-        className="pointer-events-none absolute inset-x-4 top-3.5 z-20 flex justify-center @min-[900px]:inset-x-[330px]"
-      >
-        <CanvasLocation
-          meta={meta}
-          flows={flowSummaries}
-          totalCards={allFlows.reduce((sum, flow) => sum + flow.cards.length, 0)}
-          currentFlowId={currentFlowId}
-          currentCard={currentCard?.node.card}
-          resolveImageUrl={resolveImageUrl}
-          onSelectFlow={selectFlow}
-        />
-      </div>
-      {isDiffEnabled && <DiffLegend summary={diffSummary} />}
-
-      {hasMinimap(stageSize, picking !== null) && (
-        <CanvasMinimap
-          layout={layout}
-          cardChangesByKey={visibleChanges}
-          camera={camera}
-          stageSize={stageSize}
-          onDragChange={setIsMinimapDragging}
-        />
+      {replayLayer && (
+        <>
+          <ReplayScreen
+            key={replayLayer.session.replay.id}
+            {...replayLayer}
+            meta={meta}
+            camera={camera}
+            resolveImageUrl={resolveImageUrl}
+            onReady={onReplayReady}
+          />
+          <ReplayBar
+            session={replayLayer.session}
+            areShortcutsEnabled={areShortcutsEnabled}
+            isPresenting={isPresenting}
+            onClose={onCloseReplay}
+          />
+        </>
       )}
 
-      <CanvasNavigator
-        meta={meta}
-        cards={cards}
-        currentIndex={currentIndex}
-        pickedKeys={picking?.numberByKey}
-        isFocusMode={isFocusMode}
-        camera={camera}
-        resolveImageUrl={resolveImageUrl}
-        onPick={pickCard}
-        onFit={fitAll}
-        onToggleFocus={toggleFocus}
-        onZoomIn={() => zoomBy(BUTTON_ZOOM_STEP)}
-        onZoomOut={() => zoomBy(-BUTTON_ZOOM_STEP)}
-        onZoomTo={zoomTo}
-      />
+      {!replayLayer && (
+        <>
+          <div
+            data-canvas-ui="true"
+            className="pointer-events-none absolute inset-x-4 top-3.5 z-20 flex justify-center @min-[900px]:inset-x-[330px]"
+          >
+            <CanvasLocation
+              meta={meta}
+              flows={flowSummaries}
+              totalCards={allFlows.reduce((sum, flow) => sum + flow.cards.length, 0)}
+              currentFlowId={currentFlowId}
+              currentCard={currentCard?.node.card}
+              resolveImageUrl={resolveImageUrl}
+              onSelectFlow={selectFlow}
+            />
+          </div>
+          {isDiffEnabled && <DiffLegend summary={diffSummary} />}
+
+          {hasMinimap(stageSize, picking !== null) && (
+            <CanvasMinimap
+              layout={layout}
+              cardChangesByKey={visibleChanges}
+              camera={camera}
+              stageSize={stageSize}
+              onDragChange={setIsMinimapDragging}
+            />
+          )}
+
+          <CanvasNavigator
+            meta={meta}
+            cards={cards}
+            currentIndex={currentIndex}
+            pickedKeys={picking?.numberByKey}
+            isFocusMode={isFocusMode}
+            camera={camera}
+            resolveImageUrl={resolveImageUrl}
+            onPick={pickCard}
+            onFit={fitAll}
+            onToggleFocus={toggleFocus}
+            onZoomIn={() => zoomBy(BUTTON_ZOOM_STEP)}
+            onZoomOut={() => zoomBy(-BUTTON_ZOOM_STEP)}
+            onZoomTo={zoomTo}
+          />
+        </>
+      )}
 
       {hoveredNode && (
         <HoveredCardPopover id={popoverId} meta={meta} node={hoveredNode} camera={camera} stageSize={stageSize} />

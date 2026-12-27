@@ -26,6 +26,8 @@ const MIME: Record<string, string> = {
   '.webp': 'image/webp',
   '.avif': 'image/avif',
   '.ico': 'image/x-icon',
+  '.webm': 'video/webm',
+  '.mp4': 'video/mp4',
   '.woff2': 'font/woff2',
 }
 
@@ -67,7 +69,7 @@ async function loadPayload(target: string): Promise<BundlePayload> {
 async function watchedFiles(target: string): Promise<string[]> {
   const { kind, root, entry } = await resolveTarget(target).catch(() => ({ kind: 'file' as const, root: target, entry: target }))
   const files = [entry]
-  const dirs = kind === 'directory' ? [root, path.join(root, 'flows'), path.join(root, 'versions')] : [path.join(root, 'versions')]
+  const dirs = kind === 'directory' ? [root, path.join(root, 'flows'), path.join(root, 'versions'), path.join(root, 'replays')] : [path.join(root, 'versions')]
   for (const dir of dirs) {
     const names = await readdir(dir).catch(() => [] as string[])
     for (const name of names) if (name.endsWith('.json')) files.push(path.join(dir, name))

@@ -26,7 +26,7 @@ function fileNamePart(text: string): string {
   return text.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'screen'
 }
 
-async function writeAtomically(file: string, content: string | Uint8Array): Promise<void> {
+export async function writeAtomically(file: string, content: string | Uint8Array): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true })
   const temporary = `${file}.${process.pid}.tmp`
   await writeFile(temporary, content)
@@ -71,7 +71,7 @@ async function flowFiles({ kind, root, entry }: ResolvedTarget): Promise<string[
   return names.filter((name) => name.endsWith('.json')).map((name) => path.join(directory, name))
 }
 
-function stringifyLike(original: string, value: unknown): string {
+export function stringifyLike(original: string, value: unknown): string {
   const indent = /^[{[]\r?\n([ \t]+)/.exec(original)?.[1] ?? 2
   return `${JSON.stringify(value, null, indent)}${original.endsWith('\n') ? '\n' : ''}`
 }

@@ -30,3 +30,8 @@ export function requirePath(positionals: string[], command: string): string {
 export function formatDate(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
+
+export function assertHttpUrl(value: string | undefined, command: string): void {
+  if (value === undefined || (URL.canParse(value) && /^https?:$/.test(new URL(value).protocol))) return
+  throw new UsageError(`featuremap ${command}: --base-url must be an http(s) URL (got "${value}")`)
+}

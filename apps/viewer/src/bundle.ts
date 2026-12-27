@@ -1,3 +1,4 @@
+import type { ReplayControls, ThemeMode } from '@featuremap/react'
 import type { FeatureMapDocument, ValidationIssue } from '@featuremap/schema/browser'
 
 export const DEV_DATA_URL = '/__featuremap/data.json'
@@ -12,6 +13,8 @@ declare global {
   interface Window {
     __FEATUREMAP_DATA__?: BundlePayload
     __FEATUREMAP_DEV__?: boolean
+    __FEATUREMAP_PRESENT__?: { replayId: string; theme: ThemeMode }
+    __FEATUREMAP_REPLAY__?: ReplayControls
   }
 }
 

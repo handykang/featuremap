@@ -1,5 +1,5 @@
 import type { CardChange, Meta } from '@featuremap/schema/browser'
-import { memo, useMemo } from 'react'
+import { memo, useMemo, type ReactNode } from 'react'
 import { MISSING_FIELD_LABEL } from '../model/agent-context'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
@@ -51,6 +51,21 @@ const NODE_RING: Record<ChangeType | 'current' | 'plain', string> = {
 const SPOTLIGHT_FADE = 'transition-opacity duration-200 motion-reduce:transition-none'
 const DIMMED = 'opacity-15'
 
+type NodeFade = 'none' | 'spotlight' | 'replay-stop' | 'replay-other'
+
+const NODE_FADE: Record<NodeFade, string | null> = {
+  none: null,
+  spotlight: DIMMED,
+  'replay-stop': 'transition-none opacity-[calc(1-0.4*var(--fm-replay-stops,1))]',
+  'replay-other': 'transition-none opacity-[calc(1-0.8*var(--fm-replay-others,1))]',
+}
+const REPLAY_BACKDROP = 'opacity-[calc(1-0.5*var(--fm-replay-others,1))]'
+
+export interface BoardReplay {
+  stops: ReadonlySet<string>
+  trail: ReactNode
+}
+
 export interface CanvasBoardProps {
   meta: Meta
   layout: CanvasLayout
@@ -60,6 +75,7 @@ export interface CanvasBoardProps {
   describedKey: string | null
   popoverId: string
   picking: StoryPicking | null
+  replay?: BoardReplay | null
   resolveImageUrl?: (path: string) => string
   onHoverCard: (key: string) => void
   onLeaveCard: (key: string) => void
@@ -75,14 +91,21 @@ export const CanvasBoard = memo(function CanvasBoard({
   describedKey,
   popoverId,
   picking,
+  replay = null,
   resolveImageUrl,
   onHoverCard,
   onLeaveCard,
   onSelectCard,
 }: CanvasBoardProps) {
+  const fadeOf = (key: string): NodeFade => {
+    if (replay) return key === currentKey ? 'none' : replay.stops.has(key) ? 'replay-stop' : 'replay-other'
+    return isSpotlit && currentKey !== key ? 'spotlight' : 'none'
+  }
+  const isOnRoute = ({ flowId, from, to }: PositionedEdge) =>
+    replay !== null && [from, to].every((cardId) => replay.stops.has(cardKey(flowId, cardId)))
   return (
     <>
-      <div className={cn(SPOTLIGHT_FADE, isSpotlit && DIMMED)}>
+      <div className={replay ? REPLAY_BACKDROP : cn(SPOTLIGHT_FADE, isSpotlit && DIMMED)}>
         {layout.lanes.map((lane) => (
           <div
             key={lane.flowId}
@@ -95,7 +118,10 @@ export const CanvasBoard = memo(function CanvasBoard({
           </div>
         ))}
         <CanvasEdges layout={layout} />
+        <CanvasEdgeLabels edges={layout.edges.filter((edge) => !isOnRoute(edge))} />
       </div>
+      {replay?.trail}
+      <CanvasEdgeLabels edges={layout.edges.filter(isOnRoute)} />
       {layout.nodes.map((node) => {
         const key = cardKey(node.flowId, node.card.id)
         return (
@@ -106,7 +132,7 @@ export const CanvasBoard = memo(function CanvasBoard({
             node={node}
             changeType={cardChangesByKey.get(key)?.type}
             isCurrent={currentKey === key}
-            isDimmed={isSpotlit && currentKey !== key}
+            fade={fadeOf(key)}
             picking={picking}
             describedBy={describedKey === key ? popoverId : undefined}
             resolveImageUrl={resolveImageUrl}
@@ -122,47 +148,48 @@ export const CanvasBoard = memo(function CanvasBoard({
 
 function CanvasEdges({ layout }: { layout: CanvasLayout }) {
   return (
-    <>
-      <svg
-        width={layout.width}
-        height={layout.height}
-        viewBox={`0 0 ${layout.width} ${layout.height}`}
-        className="pointer-events-none absolute inset-0 overflow-visible"
-      >
-        <defs>
-          {(Object.keys(EDGE_ARROW) as EdgeTone[]).map((tone) => (
-            <marker
-              key={tone}
-              id={`fm-arrow-${tone}`}
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" className={EDGE_ARROW[tone]} />
-            </marker>
-          ))}
-        </defs>
-        {layout.edges.map((edge) => {
-          const tone = edge.diffType ?? 'neutral'
-          return (
-            <path
-              key={edge.key}
-              d={edge.path}
-              fill="none"
-              strokeWidth={edge.diffType ? 2.2 : 1.75}
-              strokeDasharray={edge.diffType === 'removed' ? '5 4' : undefined}
-              markerEnd={`url(#fm-arrow-${tone})`}
-              className={EDGE_STROKE[tone]}
-            />
-          )
-        })}
-      </svg>
-      {layout.edges.map((edge) => (edge.label ? <CanvasEdgeLabel key={`${edge.key}-label`} edge={edge} /> : null))}
-    </>
+    <svg
+      width={layout.width}
+      height={layout.height}
+      viewBox={`0 0 ${layout.width} ${layout.height}`}
+      className="pointer-events-none absolute inset-0 overflow-visible"
+    >
+      <defs>
+        {(Object.keys(EDGE_ARROW) as EdgeTone[]).map((tone) => (
+          <marker
+            key={tone}
+            id={`fm-arrow-${tone}`}
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" className={EDGE_ARROW[tone]} />
+          </marker>
+        ))}
+      </defs>
+      {layout.edges.map((edge) => {
+        const tone = edge.diffType ?? 'neutral'
+        return (
+          <path
+            key={edge.key}
+            d={edge.path}
+            fill="none"
+            strokeWidth={edge.diffType ? 2.2 : 1.75}
+            strokeDasharray={edge.diffType === 'removed' ? '5 4' : undefined}
+            markerEnd={`url(#fm-arrow-${tone})`}
+            className={EDGE_STROKE[tone]}
+          />
+        )
+      })}
+    </svg>
   )
+}
+
+function CanvasEdgeLabels({ edges }: { edges: readonly PositionedEdge[] }) {
+  return edges.map((edge) => (edge.label ? <CanvasEdgeLabel key={edge.key} edge={edge} /> : null))
 }
 
 function CanvasEdgeLabel({ edge }: { edge: PositionedEdge }) {
@@ -185,7 +212,7 @@ interface CanvasNodeProps {
   node: PositionedCard
   changeType: ChangeType | undefined
   isCurrent: boolean
-  isDimmed: boolean
+  fade: NodeFade
   picking: StoryPicking | null
   describedBy: string | undefined
   resolveImageUrl: CanvasBoardProps['resolveImageUrl']
@@ -200,7 +227,7 @@ const CanvasNode = memo(function CanvasNode({
   node,
   changeType,
   isCurrent,
-  isDimmed,
+  fade,
   picking,
   describedBy,
   resolveImageUrl,
@@ -251,7 +278,7 @@ const CanvasNode = memo(function CanvasNode({
         }}
         className={cn(
           'absolute flex cursor-pointer flex-col justify-between gap-2 rounded-xl border bg-card p-2.5 text-left transition-[border-color,box-shadow,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
-          isDimmed && DIMMED,
+          NODE_FADE[fade],
           NODE_RING[isCurrent ? 'current' : (changeType ?? 'plain')],
         )}
         style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
@@ -290,7 +317,7 @@ const CanvasNode = memo(function CanvasNode({
         <StoryDetailsButton
           title={node.card.title}
           style={{ left: node.x + node.width - 18, top: node.y - 16 }}
-          className={cn('absolute size-9', isDimmed && DIMMED)}
+          className={cn('absolute size-9', NODE_FADE[fade])}
           onClick={() => onSelectCard(node.flowId, node.card.id)}
         />
       )}

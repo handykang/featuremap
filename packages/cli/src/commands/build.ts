@@ -91,9 +91,9 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
   if (values.json) {
     io.stdout(`${JSON.stringify({ built: true, ...summary }, null, 2)}\n`)
   } else {
-    for (const missing of bundle.missingAssets) io.stderr(`! missing image: ${missing}\n`)
+    for (const missing of bundle.missingAssets) io.stderr(`! missing file: ${missing}\n`)
     io.stdout(
-      `✓ built ${bundle.document.meta.name} -> ${path.relative(io.cwd, out) || '.'} (${summary.flows} flows, ${summary.versions} versions, ${summary.assets} images)\n`,
+      `✓ built ${bundle.document.meta.name} -> ${path.relative(io.cwd, out) || '.'} (${summary.flows} flows, ${summary.versions} versions, ${summary.assets} files)\n`,
     )
   }
   return 0

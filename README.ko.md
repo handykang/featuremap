@@ -45,6 +45,7 @@
 | 📁 | **단일/복수 파일 JSON** | `featuremap.json` 하나, 또는 `featuremap.config.json` + `flows/*.json` + `versions/*.json`. 둘 다 같은 문서로 정규화됩니다. |
 | ⏱️ | **버전 관리 & 시각적 Diff** | `featuremap snapshot` / `featuremap diff`, 뷰어의 Before/After 슬라이더와 5W1H 필드별 diff. |
 | 🎞️ | **스토리라인** | 원하는 화면만 순서대로 골라 나란히 보고, PNG 한 장이나 마크다운 표로 PR 에 붙여넣습니다. |
+| ▶️ | **흐름 재생** | 앱을 실제로 조작한 녹화가 카드를 따라 지도 위에서 재생됩니다. 클릭과 입력 값이 보이고 mp4 로 내보낼 수 있습니다. |
 | 🎯 | **5W1H 진입 조건** | `who`, `when`, `where`, `what`, `why`, `how`, `ifBlocked`. 모든 필드는 선택이며 비어 있으면 "확인 못 함"입니다. |
 | ⚛️ | **React 19 + Tailwind CSS v4 + Motion + beUI** | [beUI](https://beui.dev) 로 만든 임베드용 `<FeatureMapViewer />`. `featuremap dev` 가 서빙하고 `featuremap build` 가 정적 사이트로 내보냅니다. |
 
@@ -169,6 +170,8 @@ featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
+featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
+featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 ```
 
@@ -179,6 +182,7 @@ featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force
 - **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다.
 - **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다.
 - **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
+- **record**, **video**: 흐름을 지도 위에서 재생합니다. [흐름 재생하기](#흐름-재생하기)를 보세요.
 - **migrate**: [`flow-docs`](https://github.com/handykang/handy-skills) 의 `flows.json` 을 엄격한 featuremap 문서로 변환합니다. 기본 출력은 `featuremap.json` 하나이고 `--split` 이면 디렉터리(`featuremap.config.json`, `flows/*.json`, `versions/<v>.json`)를 씁니다. 변환 뒤 다시 검증하며, 손으로 확인할 항목을 리포트로 출력합니다. `--force` 없이는 기존 출력을 덮어쓰지 않습니다.
 
 ```sh
@@ -274,6 +278,54 @@ export default {
 
 CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now` 부터 시작합니다. 초까지 보여 주는 화면은 `mask` 로 가리세요. 글꼴은 운영체제마다 달라서 같은 종류의 컴퓨터에서 찍어야 합니다. 새 이미지는 PNG 이고, 기존 `.webp` 는 무손실 WebP 로 유지합니다. 다만 GitHub 모바일 앱에서는 WebP 가 안 보일 수 있습니다. 설정 파일은 코드로 실행되니 믿을 수 없는 브랜치에서는 이 명령을 돌리지 마세요.
 
+## 흐름 재생하기
+
+`featuremap record` 는 적어 둔 단계대로 앱을 조작하면서 녹화합니다. 녹화가 있으면 뷰어에 **Replay** 버튼이 생깁니다. 점이 연결선을 따라 움직이고, 현재 카드가 밝아지고, 그 위에서 녹화가 클릭과 입력 값과 함께 재생됩니다.
+
+```sh
+npm i -D playwright && npx playwright install chromium
+featuremap record featuremap --base-url http://localhost:3000
+featuremap dev featuremap --open
+featuremap video featuremap --replay signup --out signup.mp4
+```
+
+단계는 `featuremap.capture.mjs` 의 `replays` 에 적습니다.
+
+```js
+export default {
+  baseUrl: 'http://localhost:3000',
+  replays: {
+    signup: {
+      title: 'Sign up',
+      path: '/signup',
+      steps: [
+        { card: 'signup', title: '이메일 쓰기', type: (page) => page.getByLabel('Email'), value: 'kim@example.com' },
+        { card: 'signup', title: '사진 넣기', chooseFiles: (page) => page.getByText('Add photo'), files: ['fixtures/me.png'] },
+        { card: 'home', title: '시작하기', click: (page) => page.getByRole('button', { name: 'Start' }) },
+      ],
+    },
+  },
+}
+```
+
+단계마다 카드 하나와 `click`, `type`(+`value`), `chooseFiles`(+`files`) 중 하나를 적습니다. `after` 는 동작이 끝난 뒤 실행되며 스크롤 같은 데 씁니다. `viewport`, `theme`, `hide` 같은 촬영 설정도 그대로 쓸 수 있습니다. 이어지는 두 카드 사이에 연결선이 없으면 `record` 가 알려 줍니다.
+
+결과는 `replays/<id>.webm` 과 `replays/<id>.json` 입니다. JSON 에는 단계별 카드, 시각, 위치, 값이 들어갑니다. 화면에 보이는 것과 입력한 값이 모두 파일에 남으니 예시 데이터를 쓰세요. 비밀번호 칸에 입력한 값은 점으로 저장합니다.
+
+| 키 | 재생 중 동작 |
+| --- | --- |
+| `Space` 또는 `K` | 재생 / 일시정지 |
+| `←` `→` | 이전 / 다음 단계 |
+| `Home` | 처음부터 |
+| `<` `>` | 느리게 / 빠르게 |
+| `Esc` | 닫기 |
+
+움직임 줄이기를 켜면 화면과 점이 미끄러지지 않고 바로 옮겨 갑니다. 주소에 `?replay=<id>` 를 넣으면 재생 화면이 열립니다.
+
+`featuremap video` 는 재생되는 지도를 찍어 H.264 mp4 로 저장합니다. X, 인스타그램, 링크드인, GitHub 에 올릴 수 있는 형식입니다. 기본은 1920×1080, 30fps 이고 세로 영상은 `--size 1080x1920`, 다크는 `--theme dark` 를 씁니다.
+
+녹화에는 Playwright 1.64 이상이, 내보내기에는 libx264 가 든 [ffmpeg](https://ffmpeg.org) 도 필요합니다(`brew install ffmpeg`, `apt install ffmpeg`). 브라우저는 WebM 과 AV1 만 만들 수 있기 때문입니다. 둘 다 무료이고 선택 설치입니다. featuremap 은 설치된 ffmpeg 를 실행만 하고 함께 배포하지 않습니다. libx264 가 든 빌드는 GPL 입니다.
+
 ## PR 에 붙이는 스토리라인
 
 `S` 나 **Canvas** 옆 스토리라인 버튼을 누르고 원하는 순서로 카드를 누르세요. 캔버스와 목록 모두에서, 다른 흐름의 카드도 고를 수 있습니다. 순서는 작은 그림을 끌거나 그림 위에서 화살표 키로 바꿉니다.
@@ -336,7 +388,7 @@ jobs:
 
 데모는 상태를 URL 에 담습니다. 상단 바의 **링크 복사** 버튼을 쓰거나 직접 만드세요.
 
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1`
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1&replay=<replayId>`
 
 `story` 는 고른 카드마다 순서대로 반복하고, `storyview=1` 은 미리보기를 엽니다. 다른 앱에 넣은 뷰어에서는 `defaultStory` 와 `defaultStoryOpen` 으로 같은 값을 줍니다.
 
@@ -433,14 +485,14 @@ pnpm install
 pnpm build       # schema -> react -> viewer -> cli (CLI 가 apps/viewer/dist 를 내장)
 pnpm typecheck
 pnpm test
-pnpm test:e2e    # 실제 브라우저로 촬영 확인: npx playwright install chromium
+pnpm test:e2e    # 실제 브라우저로 촬영과 재생 확인: npx playwright install chromium
 ```
 
 데모를 하위 경로로 서빙하려면 `VITE_BASE_PATH=/featuremap/ pnpm build` 로 빌드하세요(기본 `/`).
 
 ## 로드맵
 
-완료: 스키마와 로더, 버전 diff, CLI(`dev`, `build`, `capture`, `migrate`), React 뷰어, 실제 스크린샷 라이브 데모. 예정: Figma 동기화, 에이전트용 MCP 서버, 이후 `schemaVersion` 마이그레이션 도구.
+완료: 스키마와 로더, 버전 diff, CLI(`dev`, `build`, `capture`, `record`, `video`, `migrate`), React 뷰어, 실제 스크린샷 라이브 데모. 예정: Figma 동기화, 에이전트용 MCP 서버, 이후 `schemaVersion` 마이그레이션 도구.
 
 ## 라이선스
 

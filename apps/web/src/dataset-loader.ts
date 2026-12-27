@@ -2,10 +2,12 @@ import {
   FeatureMapConfigSchema,
   FlowFileSchema,
   parseWith,
+  ReplayFileSchema,
   safeParseFeatureMap,
   SnapshotFileSchema,
   type FeatureMapDocument,
   type Flow,
+  type Replay,
   type ValidationIssue,
   type VersionEntry,
 } from '@featuremap/schema/browser'
@@ -78,6 +80,7 @@ function parseMultiFiles(files: UploadedJsonFile[]): DatasetParseResult {
 
   const issues: ValidationIssue[] = []
   const flows: Flow[] = []
+  const replays: Replay[] = []
   const snapshots = new Map<string, Flow[]>()
 
   const otherFiles = [...files]
@@ -103,6 +106,19 @@ function parseMultiFiles(files: UploadedJsonFile[]): DatasetParseResult {
       continue
     }
 
+    const maybeReplay =
+      typeof json.value === 'object' && json.value !== null && 'video' in json.value && 'steps' in json.value
+    if (maybeReplay) {
+      const parsed = parseWith(ReplayFileSchema, json.value, file.name)
+      if (!parsed.ok) {
+        issues.push(...parsed.issues)
+        continue
+      }
+      const { $schema: _ignoredSchema, ...replay } = parsed.value
+      replays.push(replay)
+      continue
+    }
+
     const parsedFlow = parseWith(FlowFileSchema, json.value, file.name)
     if (!parsedFlow.ok) {
       issues.push(...parsedFlow.issues)
@@ -120,7 +136,7 @@ function parseMultiFiles(files: UploadedJsonFile[]): DatasetParseResult {
   })
 
   const { versions: _rawVersions, ...rest } = configParsed.value
-  const assembled = safeParseFeatureMap({ ...rest, versions, flows })
+  const assembled = safeParseFeatureMap({ ...rest, versions, flows, ...(replays.length > 0 ? { replays } : {}) })
   if (!assembled.ok) return { ok: false, issues: assembled.issues }
 
   return {

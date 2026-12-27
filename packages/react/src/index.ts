@@ -48,3 +48,4 @@ export {
   type ViewerLinkDefaults,
   type ViewerLinkState,
 } from './model/deep-link'
+export type { ReplayControls } from './lib/hooks/use-replay-session'

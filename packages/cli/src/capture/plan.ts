@@ -31,10 +31,15 @@ const ABSOLUTE_URL = /^[a-z][a-z0-9+.-]*:/i
 const HTTP_URL = /^https?:\/\//i
 const DYNAMIC_ROUTE = /[:*[\]{}]/
 
-function assertKnown(option: string, requested: readonly string[], known: readonly string[]): void {
+export function assertKnown(
+  option: string,
+  requested: readonly string[],
+  known: readonly string[],
+  command = 'capture',
+): void {
   const unknown = requested.filter((value) => !known.includes(value))
   if (unknown.length > 0) {
-    throw new UsageError(`featuremap capture: unknown ${option} "${unknown.join('", "')}" (known: ${known.join(', ') || 'none'})`)
+    throw new UsageError(`featuremap ${command}: unknown ${option} "${unknown.join('", "')}" (known: ${known.join(', ') || 'none'})`)
   }
 }
 
@@ -99,7 +104,7 @@ export function planCaptures(
       if (!trustedAddress && new URL(url).origin !== new URL(baseUrl).origin) {
         return skip(`on another site: put this path in the capture config to allow it: ${address}`)
       }
-      const settings = resolveSettings(config, document.meta, column, card.id)
+      const settings = resolveSettings(config, document.meta, column, cardSettings)
       return [{ kind: 'shot', ...target, url, baseUrl, settings }]
     }),
   )
