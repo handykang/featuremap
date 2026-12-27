@@ -20,6 +20,10 @@ const PAGES: Record<string, string> = {
   ),
   '/restless': page(`<p id="count">0</p><script>setInterval(() => { count.textContent = Number(count.textContent) + 1 }, 50)</script>`),
   '/slow': page(`<p id="late">불러오는 중</p><script>fetch('/data').then((r) => r.text()).then((t) => { late.textContent = t })</script>`),
+  '/join': page(
+    `<label>name <input></label><label>secret <input type="password"></label>
+    <label>photo <input type="file" onchange="finish.hidden = false"></label><button id="finish" hidden>Finish</button>`,
+  ),
   '/login': page('<h1>로그인</h1>'),
 }
 

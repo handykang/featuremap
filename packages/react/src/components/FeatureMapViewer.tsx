@@ -1,4 +1,4 @@
-import type { FeatureMapDocument } from '@featuremap/schema/browser'
+import type { FeatureMapDocument, Flow, Replay } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { buildSearchEntries, filterFlowsForView, withRemovedCards } from '../model/filter'
 import {
@@ -13,6 +13,7 @@ import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
 import type { StoryStep } from '../model/storyline'
 import { acceptsCanvasShortcut, isStorylineShortcut } from '../model/canvas-shortcuts'
 import { useStoryline, type StoryPicking } from '../lib/hooks/use-storyline'
+import { useReplaySession, type ReplayControls } from '../lib/hooks/use-replay-session'
 import { ThemeProvider, type ThemeMode } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { Tooltip, TooltipProvider } from '../ui/tooltip'
@@ -40,12 +41,15 @@ export interface FeatureMapViewerProps {
   defaultCommandPaletteOpen?: boolean
   defaultStory?: readonly string[]
   defaultStoryOpen?: boolean
+  defaultReplayId?: string
+  isPresenting?: boolean
   resolveImageUrl?: (path: string) => string
   now?: Date
   headerExtra?: ReactNode
   className?: string
   onLinkStateChange?: (state: ViewerLinkState) => void
   buildShareUrl?: (state: ViewerLinkState) => string
+  onReplayReady?: (controls: ReplayControls) => void
   keyboardShortcuts?: boolean
   edgeStyle?: EdgeStyle
 }
@@ -70,6 +74,11 @@ function findCardSelection(
   return null
 }
 
+function hasEveryCard(flows: readonly Flow[], { steps }: Replay): boolean {
+  const cardIds = new Set(flows.flatMap(({ cards }) => cards.map(({ id }) => id)))
+  return steps.every(({ card }) => cardIds.has(card))
+}
+
 function ViewerShell({
   document,
   defaultView = 'canvas',
@@ -81,12 +90,15 @@ function ViewerShell({
   defaultCommandPaletteOpen = false,
   defaultStory = NO_STORY,
   defaultStoryOpen = false,
+  defaultReplayId,
+  isPresenting = false,
   resolveImageUrl,
   now,
   headerExtra,
   className,
   onLinkStateChange,
   buildShareUrl,
+  onReplayReady,
   keyboardShortcuts = true,
   edgeStyle = 'orthogonal',
 }: Omit<FeatureMapViewerProps, 'defaultTheme'>) {
@@ -164,6 +176,27 @@ function ViewerShell({
     [viewModel, flowFilter],
   )
 
+  const replays = useMemo(
+    () => (document.replays ?? []).filter((replay) => hasEveryCard(viewModel.targetFlows, replay)),
+    [document, viewModel.targetFlows],
+  )
+  const {
+    session: replaySession,
+    open: openReplay,
+    close: closeReplay,
+  } = useReplaySession(replays.find(({ id }) => id === defaultReplayId) ?? null, !isPresenting)
+  const isReplaying = replaySession !== null && viewMode === 'canvas'
+  const hasLostReplayCards = replaySession !== null && !hasEveryCard(canvasFlows, replaySession.replay)
+  if (hasLostReplayCards) closeReplay()
+
+  const handleOpenReplay = (replay: Replay) => {
+    setSelectedFlowId(ALL_FLOWS)
+    setSelectedAudience(null)
+    setOnlyChanged(false)
+    setViewMode('canvas')
+    openReplay(replay)
+  }
+
   const searchEntries = useMemo(
     () => buildSearchEntries(document, viewModel),
     [document, viewModel],
@@ -177,6 +210,7 @@ function ViewerShell({
       version: viewModel.targetVersion,
       diffBase: viewModel.isDiffEnabled ? viewModel.baseVersion : null,
       ...(steps.length > 0 ? { story: steps.map(({ id }) => id), isStoryOpen: isPreviewOpen } : {}),
+      ...(replaySession ? { replayId: replaySession.replay.id } : {}),
     }),
     [
       selectedFlowId,
@@ -187,6 +221,7 @@ function ViewerShell({
       viewModel.baseVersion,
       steps,
       isPreviewOpen,
+      replaySession,
     ],
   )
 
@@ -215,8 +250,9 @@ function ViewerShell({
   )
 
   const handleSelectCard = useCallback((flowId: string, cardId: string) => {
+    replaySession?.player.pause()
     setSelection({ flowId, cardId })
-  }, [])
+  }, [replaySession])
 
   const handleJumpToCard = useCallback((flowId: string, cardId: string) => {
     setSelectedFlowId(flowId)
@@ -265,7 +301,7 @@ function ViewerShell({
   const hasOverlay = isDrawerOpen || isSearchOpen || isSidebarOpen || isPreviewOpen
 
   useEffect(() => {
-    if (!keyboardShortcuts || hasOverlay) return
+    if (!keyboardShortcuts || hasOverlay || isReplaying) return
     const handleKeyDown = (event: KeyboardEvent) => {
       const shell = shellRef.current
       if (!shell || !isStorylineShortcut(event) || !acceptsCanvasShortcut(event.target, shell)) return
@@ -274,7 +310,7 @@ function ViewerShell({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [keyboardShortcuts, hasOverlay, isPicking, setPicking])
+  }, [keyboardShortcuts, hasOverlay, isReplaying, isPicking, setPicking])
 
   const sidebarProps: ComponentProps<typeof SidebarNav> = {
     meta: document.meta,
@@ -302,27 +338,29 @@ function ViewerShell({
         className,
       )}
     >
-      <TopControlBar
-        meta={document.meta}
-        activeGroupLabel={activeFlow?.group ?? 'Workspace'}
-        activeFlowLabel={activeFlow?.title ?? 'All Flows'}
-        versions={versionOptions}
-        comparableBaseVersions={comparableBaseVersions}
-        targetVersion={viewModel.targetVersion}
-        baseVersion={viewModel.baseVersion ?? baseVersion}
-        isDiffEnabled={viewModel.isDiffEnabled}
-        diffSummary={viewModel.diffSummary}
-        onTargetVersionChange={handleTargetVersionChange}
-        onBaseVersionChange={setBaseVersion}
-        onDiffToggle={setIsDiffEnabled}
-        onOpenSearch={() => setIsSearchOpen(true)}
-        onOpenSidebar={() => setIsSidebarOpen(true)}
-        headerExtra={headerExtra}
-        shareAction={shareAction}
-      />
+      {!isPresenting && (
+        <TopControlBar
+          meta={document.meta}
+          activeGroupLabel={activeFlow?.group ?? 'Workspace'}
+          activeFlowLabel={activeFlow?.title ?? 'All Flows'}
+          versions={versionOptions}
+          comparableBaseVersions={comparableBaseVersions}
+          targetVersion={viewModel.targetVersion}
+          baseVersion={viewModel.baseVersion ?? baseVersion}
+          isDiffEnabled={viewModel.isDiffEnabled}
+          diffSummary={viewModel.diffSummary}
+          onTargetVersionChange={handleTargetVersionChange}
+          onBaseVersionChange={setBaseVersion}
+          onDiffToggle={setIsDiffEnabled}
+          onOpenSearch={() => setIsSearchOpen(true)}
+          onOpenSidebar={() => setIsSidebarOpen(true)}
+          headerExtra={headerExtra}
+          shareAction={shareAction}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <SidebarNav {...sidebarProps} className="max-md:hidden" />
+        {!isPresenting && <SidebarNav {...sidebarProps} className="max-md:hidden" />}
 
         <div className="@container relative flex min-w-0 flex-1">
           {viewMode === 'list' ? (
@@ -347,10 +385,12 @@ function ViewerShell({
               meta={document.meta}
               flows={canvasFlows}
               edgeStyle={edgeStyle}
+              replaySession={replaySession}
+              isPresenting={isPresenting}
               allFlows={viewModel.targetFlows}
               selectedFlowId={selectedFlowId}
               selectedCardId={selection?.cardId ?? null}
-              picking={picking}
+              picking={isReplaying ? null : picking}
               cardRequest={cardRequest}
               isDiffEnabled={viewModel.isDiffEnabled}
               diffSummary={viewModel.diffSummary}
@@ -361,9 +401,11 @@ function ViewerShell({
               resolveImageUrl={resolveImageUrl}
               onSelectFlow={setSelectedFlowId}
               onSelectCard={handleSelectCard}
+              onCloseReplay={closeReplay}
+              onReplayReady={onReplayReady}
             />
           )}
-          {isPicking && (
+          {isPicking && !isReplaying && (
             <div
               className={cn(
                 'pointer-events-none absolute inset-x-4 z-20 flex justify-center @min-[900px]:inset-x-[232px]',
@@ -380,13 +422,17 @@ function ViewerShell({
               />
             </div>
           )}
-          <ViewModeToggle
-            viewMode={viewMode}
-            storyCount={steps.length}
-            isPicking={isPicking}
-            onViewModeChange={setViewMode}
-            onTogglePicking={() => setPicking(!isPicking)}
-          />
+          {!isReplaying && (
+            <ViewModeToggle
+              viewMode={viewMode}
+              storyCount={steps.length}
+              isPicking={isPicking}
+              onViewModeChange={setViewMode}
+              onTogglePicking={() => setPicking(!isPicking)}
+              replays={replays}
+              onOpenReplay={handleOpenReplay}
+            />
+          )}
         </div>
       </div>
 

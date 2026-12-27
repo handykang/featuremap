@@ -5,7 +5,7 @@
     "name": "PhotoSorter",
     "lang": "ko",
     "frame": "desktop",
-    "currentVersion": "1.1.0",
+    "currentVersion": "1.2.0",
     "columns": [
       {
         "key": "web",
@@ -38,6 +38,13 @@
       "title": "날짜별 정리 모드 (PR #18)",
       "summary": "AI 모델 없이 촬영일로 바로 폴더를 정리하는 「날짜별(빠름)」 모드를 추가했다.",
       "snapshot": "versions/1.1.0.json"
+    },
+    {
+      "version": "1.2.0",
+      "releasedAt": "2026-12-25",
+      "title": "화면과 분류 엔진 새로 짜기 (PR #25)",
+      "summary": "첫 화면과 결과 화면을 새로 그리고, 정리하기를 창으로 옮기고, 분류를 4배 이상 빠르게 했다.",
+      "snapshot": "versions/1.2.0.json"
     }
   ]
 }

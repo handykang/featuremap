@@ -6,6 +6,7 @@ import {
   type FeatureMapDocument,
   type Flow,
   type Meta,
+  type Replay,
 } from './schema.js'
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; issues: ValidationIssue[] }
@@ -131,8 +132,40 @@ export function validateFlows(flows: Flow[], meta: Meta | null): ValidationIssue
   return issues
 }
 
+function timesInOrder({ steps }: Replay): number[] {
+  return steps.flatMap(({ startsAt, action, endsAt }) => [
+    startsAt,
+    action.at,
+    ...(action.type === 'type' ? [action.until] : []),
+    endsAt,
+  ])
+}
+
+export function validateReplays(replays: Replay[], flows: Flow[]): ValidationIssue[] {
+  const cardIds = new Set(flows.flatMap((flow) => flow.cards.map((card) => card.id)))
+  const repeated = duplicates(replays.map(({ id }) => id)).map((id) => ({
+    path: 'replays',
+    message: `duplicate replay id "${id}"`,
+  }))
+  return replays.reduce<ValidationIssue[]>((issues, replay, index) => {
+    const unknown = replay.steps.flatMap(({ card }, step) =>
+      cardIds.has(card)
+        ? []
+        : [{ path: `replays[${index}].steps[${step}].card`, message: `card "${card}" does not exist in any flow` }],
+    )
+    const times = timesInOrder(replay)
+    const isInOrder = times.every((time, position) => position === 0 || time >= times[position - 1]!)
+    const disorder = { path: `replays[${index}].steps`, message: 'step times must not go backwards' }
+    return [...issues, ...unknown, ...(isInOrder ? [] : [disorder])]
+  }, repeated)
+}
+
 export function validateDocument(doc: FeatureMapDocument): ValidationIssue[] {
-  const issues = [...validateMeta(doc.meta), ...validateFlows(doc.flows, doc.meta)]
+  const issues = [
+    ...validateMeta(doc.meta),
+    ...validateFlows(doc.flows, doc.meta),
+    ...validateReplays(doc.replays ?? [], doc.flows),
+  ]
 
   for (const version of duplicates(doc.versions.map((entry) => entry.version))) {
     issues.push({ path: 'versions', message: `duplicate version "${version}"` })

@@ -1,7 +1,7 @@
 {
   "name": "@featuremap/cli",
   "version": "0.1.0",
-  "description": "featuremap command line: validate, snapshot, diff, query, dev, build",
+  "description": "featuremap command line: validate, snapshot, diff, query, dev, build, capture, record, video",
   "license": "MIT",
   "type": "module",
   "bin": {

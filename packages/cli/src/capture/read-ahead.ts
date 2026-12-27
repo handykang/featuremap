@@ -3,18 +3,16 @@ export async function* readAhead<T, R>(
   limit: number,
   work: (item: T) => Promise<R>,
 ): AsyncGenerator<[T, R]> {
-  const started: Array<Promise<R>> = []
-  const start = () => {
-    const item = items[started.length]
-    if (item === undefined) return
+  const inProgress: Array<Promise<R>> = []
+  const start = (item: T) => {
     const result = work(item)
     result.catch(() => undefined)
-    started.push(result)
+    inProgress.push(result)
   }
-  for (let count = 0; count < limit; count += 1) start()
+  items.slice(0, limit).forEach(start)
   for (const [index, item] of items.entries()) {
-    const result = await started[index]!
-    start()
+    const result = await inProgress.shift()!
+    if (index + limit < items.length) start(items[index + limit]!)
     yield [item, result]
   }
 }

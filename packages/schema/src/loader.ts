@@ -5,9 +5,11 @@ import {
   FeatureMapConfigSchema,
   FeatureMapDocumentSchema,
   FlowFileSchema,
+  ReplayFileSchema,
   SnapshotFileSchema,
   type FeatureMapDocument,
   type Flow,
+  type Replay,
   type VersionEntry,
 } from './schema.js'
 import { parseFeatureMap, parseWith } from './validate.js'
@@ -15,6 +17,7 @@ import { parseFeatureMap, parseWith } from './validate.js'
 export const CONFIG_FILE_NAME = 'featuremap.config.json'
 export const FLOWS_DIR_NAME = 'flows'
 export const VERSIONS_DIR_NAME = 'versions'
+export const REPLAYS_DIR_NAME = 'replays'
 
 export type TargetKind = 'file' | 'directory'
 
@@ -153,6 +156,26 @@ async function discoverSnapshotReference(root: string, version: string): Promise
   }
 }
 
+async function loadReplays(root: string, issues: ValidationIssue[]): Promise<Replay[]> {
+  const replays: Replay[] = []
+  for (const name of await listJsonFiles(path.join(root, REPLAYS_DIR_NAME))) {
+    const displayName = `${REPLAYS_DIR_NAME}/${name}`
+    const json = await readJson(path.join(root, REPLAYS_DIR_NAME, name), displayName)
+    if (!json.ok) {
+      issues.push(json.issue)
+      continue
+    }
+    const parsed = parseWith(ReplayFileSchema, json.value, displayName)
+    if (!parsed.ok) {
+      issues.push(...parsed.issues)
+      continue
+    }
+    const { $schema: _ignored, ...replay } = parsed.value
+    replays.push(replay)
+  }
+  return replays
+}
+
 async function loadDirectory(target: ResolvedTarget): Promise<FeatureMapDocument> {
   const issues: ValidationIssue[] = []
 
@@ -178,11 +201,12 @@ async function loadDirectory(target: ResolvedTarget): Promise<FeatureMapDocument
     flows.push(flow)
   }
 
+  const replays = await loadReplays(target.root, issues)
   const versions = await resolveSnapshots(target.root, config.value.versions, issues)
   if (issues.length > 0) throw new FeatureMapValidationError(issues)
 
   const { versions: _rawVersions, ...rest } = config.value
-  return parseFeatureMap({ ...rest, versions, flows })
+  return parseFeatureMap({ ...rest, versions, flows, ...(replays.length > 0 ? { replays } : {}) })
 }
 
 async function loadFile(target: ResolvedTarget): Promise<FeatureMapDocument> {

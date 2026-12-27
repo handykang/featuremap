@@ -3,11 +3,24 @@ import {
   applyViewerLink,
   parseViewerLink,
   toViewerDefaults,
+  type ReplayControls,
   type ViewerLinkState,
 } from '@featuremap/react'
 import { formatIssue } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DEV_EVENTS_URL, isDevMode, loadBundle, makeImageResolver, type BundlePayload } from './bundle'
+
+const present = window.__FEATUREMAP_PRESENT__
+const presentation = present
+  ? {
+      defaultReplayId: present.replayId,
+      defaultTheme: present.theme,
+      isPresenting: true,
+      onReplayReady: (controls: ReplayControls) => {
+        window.__FEATUREMAP_REPLAY__ = controls
+      },
+    }
+  : undefined
 
 export function App() {
   const [payload, setPayload] = useState<BundlePayload | null>(null)
@@ -75,6 +88,7 @@ export function App() {
           document={shown.document}
           resolveImageUrl={resolveImageUrl}
           {...viewerDefaults}
+          {...presentation}
           onLinkStateChange={syncUrl}
           buildShareUrl={buildShareUrl}
         />

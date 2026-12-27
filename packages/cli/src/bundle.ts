@@ -40,8 +40,9 @@ export function listLocalImages(flows: Iterable<Flow>): string[] {
   )
 }
 
-export function collectImageReferences(document: FeatureMapDocument): string[] {
-  return [...new Set(listLocalImages(flowsOf(document)))].sort()
+export function collectAssetReferences(document: FeatureMapDocument): string[] {
+  const videos = (document.replays ?? []).map(({ video }) => video).filter(isLocalImage)
+  return [...new Set([...listLocalImages(flowsOf(document)), ...videos])].sort()
 }
 
 export function resolveAssetPath(root: string, reference: string): string | null {
@@ -56,7 +57,7 @@ export async function loadBundle(targetPath: string): Promise<LoadedBundle> {
   const { root } = await resolveTarget(targetPath)
   const assets: string[] = []
   const missingAssets: string[] = []
-  for (const reference of collectImageReferences(document)) {
+  for (const reference of collectAssetReferences(document)) {
     const absolute = resolveAssetPath(root, reference)
     const exists = absolute ? await stat(absolute).then((info) => info.isFile(), () => false) : false
     if (exists) assets.push(reference.replace(/^\/+/, ''))

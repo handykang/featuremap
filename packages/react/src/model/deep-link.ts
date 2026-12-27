@@ -17,6 +17,7 @@ export interface ViewerLinkState {
   diffBase: string | null
   story?: readonly string[]
   isStoryOpen?: boolean
+  replayId?: string | null
 }
 
 export interface ViewerLinkDefaults {
@@ -28,9 +29,10 @@ export interface ViewerLinkDefaults {
   defaultDiffEnabled: boolean
   defaultStory?: readonly string[]
   defaultStoryOpen?: boolean
+  defaultReplayId?: string
 }
 
-const OWNED_PARAMS = ['flow', 'card', 'view', 'v', 'diff', 'version', 'base', 'story', 'storyview'] as const
+const OWNED_PARAMS = ['flow', 'card', 'view', 'v', 'diff', 'version', 'base', 'story', 'storyview', 'replay'] as const
 const TRUTHY_FLAGS = new Set(['1', 'true'])
 
 function resolveVersion(document: FeatureMapDocument, requested: string | null): string {
@@ -81,6 +83,7 @@ export function parseViewerLink(search: string, document: FeatureMapDocument): V
   const version = resolveVersion(document, params.get('v') ?? params.get('version'))
   const diffBase = resolveDiffBase(document, version, params.get('diff'), params.get('base'))
   const story = resolveStoryIds(document, params.getAll('story'), [version, diffBase])
+  const replayId = document.replays?.find(({ id }) => id === params.get('replay'))?.id
   return {
     flowId,
     cardId: resolveCardId(document, params.get('card')),
@@ -88,6 +91,7 @@ export function parseViewerLink(search: string, document: FeatureMapDocument): V
     version,
     diffBase,
     ...(story.length > 0 ? { story, isStoryOpen: params.get('storyview') === '1' } : {}),
+    ...(replayId !== undefined ? { replayId } : {}),
   }
 }
 
@@ -100,6 +104,7 @@ export function toViewerDefaults(state: ViewerLinkState): ViewerLinkDefaults {
     defaultBaseVersion: state.diffBase ?? undefined,
     defaultDiffEnabled: state.diffBase !== null,
     ...(state.story ? { defaultStory: state.story, defaultStoryOpen: state.isStoryOpen ?? false } : {}),
+    ...(state.replayId ? { defaultReplayId: state.replayId } : {}),
   }
 }
 
@@ -124,6 +129,7 @@ export function applyViewerLink(
   else if (options.keepExplicitDiffOff) url.searchParams.set('diff', 'off')
   for (const cardId of story) url.searchParams.append('story', cardId)
   if (story.length > 0 && state.isStoryOpen) url.searchParams.set('storyview', '1')
+  if (state.replayId) url.searchParams.set('replay', state.replayId)
   return url.toString()
 }
 
@@ -135,6 +141,7 @@ export function isSameLinkState(a: ViewerLinkState, b: ViewerLinkState): boolean
     a.version === b.version &&
     a.diffBase === b.diffBase &&
     (a.story ?? []).join('\u0000') === (b.story ?? []).join('\u0000') &&
-    (a.isStoryOpen ?? false) === (b.isStoryOpen ?? false)
+    (a.isStoryOpen ?? false) === (b.isStoryOpen ?? false) &&
+    (a.replayId ?? null) === (b.replayId ?? null)
   )
 }

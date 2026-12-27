@@ -1,11 +1,9 @@
-import { createRequire } from 'node:module'
-import path from 'node:path'
-import type { Browser, BrowserContext, LaunchOptions, Page } from 'playwright'
-import { UsageError } from '../io.js'
+import type { Browser, BrowserContext, Page } from 'playwright'
 import type { ResolvedSettings } from './config.js'
 import type { ImageFormat } from './image-format.js'
 import { areFontsAndImagesReady, decodeInPage, seedRandom } from './in-page.js'
 import type { CaptureShot } from './plan.js'
+import { firstLine, launchChromium, messageLines, type BrowserSource } from './launch.js'
 import { isSamePage } from './same-page.js'
 import { hasSamePixels } from './same-pixels.js'
 
@@ -22,13 +20,8 @@ export interface CaptureBrowser {
   close: () => Promise<void>
 }
 
-export type OpenCaptureBrowser = (options: {
-  searchFrom: string[]
-  launchOptions: LaunchOptions | undefined
-}) => Promise<CaptureBrowser>
+export type OpenCaptureBrowser = (source: BrowserSource) => Promise<CaptureBrowser>
 
-const PLAYWRIGHT_PACKAGES = ['playwright', '@playwright/test', 'playwright-core']
-const INSTALL_HINT = 'npm i -D playwright && npx playwright install chromium'
 const OPEN_TIMEOUT_MS = 30_000
 const STEP_TIMEOUT_MS = 10_000
 const NETWORK_QUIET_TIMEOUT_MS = 10_000
@@ -36,48 +29,10 @@ const SETTLE_INTERVAL_MS = 250
 const SETTLE_UNCHANGED_SHOTS = 4
 const SETTLE_MAX_SHOTS = 24
 const MASK_COLOR = '#d4d4d8'
-const ANSI_CODES = /\u001b\[[0-9;]*m/g
 
 class ShotError extends Error {}
 
-function loadChromium(searchFrom: readonly string[]): typeof import('playwright').chromium {
-  for (const directory of searchFrom) {
-    const require = createRequire(path.join(directory, 'noop.js'))
-    for (const name of PLAYWRIGHT_PACKAGES) {
-      let entry: string
-      try {
-        entry = require.resolve(name)
-      } catch {
-        continue
-      }
-      return (require(entry) as typeof import('playwright')).chromium
-    }
-  }
-  throw new UsageError(`featuremap capture needs Playwright, which is not installed by default.\nRun: ${INSTALL_HINT}`)
-}
-
-async function launch(searchFrom: readonly string[], launchOptions: LaunchOptions | undefined): Promise<Browser> {
-  const chromium = loadChromium(searchFrom)
-  try {
-    return await chromium.launch(launchOptions)
-  } catch (error) {
-    if (firstLine(error).includes("Executable doesn't exist")) {
-      throw new UsageError('featuremap capture: the browser is not installed.\nRun: npx playwright install chromium')
-    }
-    throw new UsageError(`featuremap capture: could not start the browser: ${firstLine(error)}`)
-  }
-}
-
-function messageLines(error: unknown): string[] {
-  const message = error instanceof Error ? error.message : String(error)
-  return message.replace(ANSI_CODES, '').split('\n').map((line) => line.trim())
-}
-
-function firstLine(error: unknown): string {
-  return messageLines(error)[0]!
-}
-
-function describeFailure(error: unknown, url: string): string {
+export function describeFailure(error: unknown, url: string): string {
   const message = firstLine(error)
   if (error instanceof ShotError) return message
   if (message.includes('ERR_CONNECTION_REFUSED')) return `nothing is running at ${new URL(url).origin}`
@@ -85,7 +40,11 @@ function describeFailure(error: unknown, url: string): string {
   return waitedFor ? `${message} (${waitedFor.slice(2)})` : message
 }
 
-function openContext(browser: Browser, settings: ResolvedSettings): Promise<BrowserContext> {
+export function openContext(
+  browser: Browser,
+  settings: ResolvedSettings,
+  reducedMotion: 'reduce' | 'no-preference' = 'reduce',
+): Promise<BrowserContext> {
   return browser.newContext({
     viewport: settings.viewport,
     deviceScaleFactor: settings.deviceScaleFactor,
@@ -94,16 +53,16 @@ function openContext(browser: Browser, settings: ResolvedSettings): Promise<Brow
     locale: settings.locale,
     timezoneId: settings.timezone,
     colorScheme: settings.theme,
-    reducedMotion: 'reduce',
+    reducedMotion,
     serviceWorkers: 'block',
   })
 }
 
-async function waitForQuietNetwork(page: Page): Promise<void> {
+export async function waitForQuietNetwork(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle', { timeout: NETWORK_QUIET_TIMEOUT_MS }).catch(() => undefined)
 }
 
-async function waitForFontsAndImages(page: Page): Promise<void> {
+export async function waitForFontsAndImages(page: Page): Promise<void> {
   await page.waitForFunction(areFontsAndImagesReady, undefined, { timeout: OPEN_TIMEOUT_MS })
 }
 
@@ -161,7 +120,7 @@ async function openAndShoot(browser: Browser, shot: CaptureShot): Promise<Buffer
 }
 
 export const openPlaywrightBrowser: OpenCaptureBrowser = async ({ searchFrom, launchOptions }) => {
-  const browser = await launch(searchFrom, launchOptions)
+  const browser = await launchChromium('capture', { searchFrom, launchOptions })
   const encoder = await browser.newPage().catch(async (error: unknown) => {
     await browser.close()
     throw error

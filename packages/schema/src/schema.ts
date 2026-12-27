@@ -155,6 +155,37 @@ export const VersionEntrySchema = z
   })
   .strict()
 
+const SecondsSchema = z.number().nonnegative()
+const ScreenFractionSchema = z.number().min(0).max(1)
+const actionPlace = { at: SecondsSchema, x: ScreenFractionSchema, y: ScreenFractionSchema }
+
+export const ReplayActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('click'), ...actionPlace }).strict(),
+  z.object({ type: z.literal('type'), ...actionPlace, until: SecondsSchema, value: z.string() }).strict(),
+  z.object({ type: z.literal('choose-files'), ...actionPlace, files: z.array(TextSchema).min(1) }).strict(),
+])
+
+export const ReplayStepSchema = z
+  .object({
+    card: KeySchema,
+    title: TextSchema,
+    startsAt: SecondsSchema,
+    endsAt: SecondsSchema,
+    action: ReplayActionSchema,
+  })
+  .strict()
+
+export const ReplaySchema = z
+  .object({
+    id: KeySchema,
+    title: TextSchema,
+    video: TextSchema,
+    size: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).strict(),
+    recordedAt: z.string().regex(datePattern, 'must be YYYY-MM-DD').optional(),
+    steps: z.array(ReplayStepSchema).min(1),
+  })
+  .strict()
+
 export const FeatureMapDocumentSchema = z
   .object({
     $schema: SchemaRefSchema,
@@ -162,6 +193,7 @@ export const FeatureMapDocumentSchema = z
     meta: MetaSchema,
     versions: z.array(VersionEntrySchema).default([]),
     flows: z.array(FlowSchema),
+    replays: z.array(ReplaySchema).optional(),
   })
   .strict()
 
@@ -175,6 +207,8 @@ export const FeatureMapConfigSchema = z
   .strict()
 
 export const FlowFileSchema = FlowSchema.extend({ $schema: SchemaRefSchema }).strict()
+
+export const ReplayFileSchema = ReplaySchema.extend({ $schema: SchemaRefSchema }).strict()
 
 export const SnapshotFileSchema = z
   .object({
@@ -194,6 +228,9 @@ export type Agent = z.infer<typeof AgentSchema>
 export type Card = z.infer<typeof CardSchema>
 export type Edge = z.infer<typeof EdgeSchema>
 export type Flow = z.infer<typeof FlowSchema>
+export type ReplayAction = z.infer<typeof ReplayActionSchema>
+export type ReplayStep = z.infer<typeof ReplayStepSchema>
+export type Replay = z.infer<typeof ReplaySchema>
 export type VersionEntry = z.infer<typeof VersionEntrySchema>
 export type FeatureMapDocument = z.infer<typeof FeatureMapDocumentSchema>
 export type FeatureMapConfig = z.infer<typeof FeatureMapConfigSchema>

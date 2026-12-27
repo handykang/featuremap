@@ -1,0 +1,88 @@
+{
+  "id": "date-organize",
+  "title": "날짜별로 나누기",
+  "video": "replays/date-organize.webm",
+  "size": {
+    "width": 1400,
+    "height": 870
+  },
+  "recordedAt": "2026-12-27",
+  "steps": [
+    {
+      "card": "landing",
+      "title": "날짜별 고르기",
+      "startsAt": 0.029,
+      "endsAt": 2.291,
+      "action": {
+        "type": "click",
+        "at": 1.359,
+        "x": 0.5395,
+        "y": 0.8193
+      }
+    },
+    {
+      "card": "landing",
+      "title": "사진 고르기",
+      "startsAt": 2.293,
+      "endsAt": 4.931,
+      "action": {
+        "type": "choose-files",
+        "at": 3.623,
+        "x": 0.5062,
+        "y": 0.6423,
+        "files": [
+          "IMG_0001.jpg",
+          "IMG_0002.jpg",
+          "IMG_0003.jpg",
+          "IMG_0004.jpg",
+          "IMG_0005.jpg",
+          "IMG_0006.jpg",
+          "IMG_0007.jpg",
+          "IMG_0008.jpg",
+          "IMG_0009.jpg",
+          "IMG_0010.jpg",
+          "IMG_0011.jpg",
+          "IMG_0012.jpg"
+        ]
+      }
+    },
+    {
+      "card": "date-result",
+      "title": "묶음 이름 쓰기",
+      "startsAt": 5.437,
+      "endsAt": 8.578,
+      "action": {
+        "type": "type",
+        "at": 6.805,
+        "x": 0.0857,
+        "y": 0.1802,
+        "until": 7.677,
+        "value": "여름 여행"
+      }
+    },
+    {
+      "card": "date-result",
+      "title": "정리하기 누르기",
+      "startsAt": 8.583,
+      "endsAt": 10.29,
+      "action": {
+        "type": "click",
+        "at": 9.898,
+        "x": 0.5659,
+        "y": 0.9328
+      }
+    },
+    {
+      "card": "date-folders",
+      "title": "하루마다 한 폴더로 바꾸기",
+      "startsAt": 10.798,
+      "endsAt": 15.565,
+      "action": {
+        "type": "click",
+        "at": 12.16,
+        "x": 0.5346,
+        "y": 0.3478
+      }
+    }
+  ]
+}

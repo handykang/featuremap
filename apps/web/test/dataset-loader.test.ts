@@ -21,6 +21,20 @@ async function loadDirFiles(dir: string, prefix = ''): Promise<Array<{ name: str
   return results
 }
 
+const REPLAY = {
+  id: 'buy',
+  title: 'Buy',
+  video: 'replays/buy.webm',
+  size: { width: 1280, height: 800 },
+  steps: [{ card: 'home', title: 'Open', startsAt: 0, endsAt: 2, action: { type: 'click', at: 1, x: 0.5, y: 0.5 } }],
+}
+
+const MAP = {
+  schemaVersion: '1.0',
+  meta: { name: 'Shop', frame: 'desktop', currentVersion: '1.0.0', columns: [{ key: 'web', label: 'Web', kind: 'web' }] },
+  flows: [{ id: 'main', title: 'Main', cards: [{ id: 'home', title: 'Home' }], edges: [] }],
+}
+
 describe('parseUploadedDataset', () => {
   it('parses a single-file featuremap.json document', async () => {
     const content = await readFile(path.join(examplesRoot, 'single-file/featuremap.json'), 'utf8')
@@ -64,5 +78,17 @@ describe('parseUploadedDataset', () => {
     if (!missingConfig.ok) {
       expect(missingConfig.issues[0]?.message).toContain('featuremap.config.json')
     }
+  })
+
+  it('keeps the replays of an uploaded map', () => {
+    const { flows, ...config } = MAP
+
+    const result = parseUploadedDataset([
+      { name: 'featuremap.config.json', content: JSON.stringify(config) },
+      { name: 'flow.json', content: JSON.stringify(flows[0]) },
+      { name: 'buy.json', content: JSON.stringify(REPLAY) },
+    ])
+
+    expect(result.ok && result.document.replays).toEqual([REPLAY])
   })
 })

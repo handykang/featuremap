@@ -1,4 +1,6 @@
-import { GalleryHorizontalEnd, LayoutGrid, List } from 'lucide-react'
+import type { Replay } from '@featuremap/schema/browser'
+import { GalleryHorizontalEnd, LayoutGrid, List, Play } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
 import { Tooltip } from '../ui/tooltip'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
 import { cn } from '../lib/utils'
@@ -8,14 +10,18 @@ export function ViewModeToggle({
   viewMode,
   storyCount,
   isPicking,
+  replays,
   onViewModeChange,
   onTogglePicking,
+  onOpenReplay,
 }: {
   viewMode: ViewerMode
   storyCount: number
   isPicking: boolean
+  replays: readonly Replay[]
   onViewModeChange: (mode: ViewerMode) => void
   onTogglePicking: () => void
+  onOpenReplay: (replay: Replay) => void
 }) {
   return (
     <div
@@ -55,6 +61,46 @@ export function ViewModeToggle({
           )}
         </button>
       </Tooltip>
+      <ReplayMenu replays={replays} onOpenReplay={onOpenReplay} />
     </div>
+  )
+}
+
+const REPLAY_BUTTON =
+  'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-secondary-foreground outline-none transition-[background-color,color,scale] duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none data-[state=open]:bg-muted'
+
+function ReplayMenu({ replays, onOpenReplay }: { replays: readonly Replay[]; onOpenReplay: (replay: Replay) => void }) {
+  const [only] = replays
+  if (!only) return null
+  const label = (
+    <>
+      <Play className="size-3.5 fill-current" />
+      Replay
+    </>
+  )
+  if (replays.length === 1) {
+    return (
+      <Tooltip content={only.title} side="top">
+        <button type="button" onClick={() => onOpenReplay(only)} className={REPLAY_BUTTON}>
+          {label}
+        </button>
+      </Tooltip>
+    )
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger>
+        <button type="button" className={REPLAY_BUTTON}>
+          {label}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" sideOffset={12} className="min-w-44 bg-popover">
+        {replays.map((replay) => (
+          <DropdownMenuItem key={replay.id} onSelect={() => onOpenReplay(replay)}>
+            {replay.title}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

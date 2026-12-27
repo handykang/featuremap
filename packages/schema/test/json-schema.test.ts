@@ -21,7 +21,7 @@ describe('generated JSON Schema', () => {
     expect(schema.$schema).toBe('http://json-schema.org/draft-07/schema#')
     expect(schema.type).toBe('object')
     expect(schema.additionalProperties).toBe(false)
-    expect(Object.keys(schema.properties as object)).toEqual(['$schema', 'schemaVersion', 'meta', 'versions', 'flows'])
+    expect(Object.keys(schema.properties as object)).toEqual(['$schema', 'schemaVersion', 'meta', 'versions', 'flows', 'replays'])
   })
 
   it('describes the 5W1H conditions block', () => {

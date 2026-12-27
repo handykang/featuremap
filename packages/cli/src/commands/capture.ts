@@ -8,7 +8,7 @@ import { imageFormatOf } from '../capture/image-format.js'
 import { planCaptures, type CaptureShot, type CaptureSkip, type CaptureTarget } from '../capture/plan.js'
 import { readAhead } from '../capture/read-ahead.js'
 import { chooseImagePath, readCurrentImage, saveShot } from '../capture/store.js'
-import { formatDate, requirePath, UsageError, type CliIo } from '../io.js'
+import { assertHttpUrl, formatDate, requirePath, type CliIo } from '../io.js'
 
 export type CaptureResult = { card: string; column: string } & (
   | { status: 'saved'; image: string }
@@ -32,11 +32,6 @@ function describe(result: CaptureResult): string {
     case 'failed':
       return `✗ ${name}: ${result.reason}`
   }
-}
-
-function assertHttpUrl(value: string | undefined): void {
-  if (value === undefined || (URL.canParse(value) && /^https?:$/.test(new URL(value).protocol))) return
-  throw new UsageError(`featuremap capture: --base-url must be an http(s) URL (got "${value}")`)
 }
 
 type Attempt = ShotOutcome | { skipped: string }
@@ -98,7 +93,7 @@ export async function captureCommand(
     },
   })
   const target = path.resolve(io.cwd, requirePath(positionals, 'capture'))
-  assertHttpUrl(values['base-url'])
+  assertHttpUrl(values['base-url'], 'capture')
 
   const document = await loadFeatureMap(target)
   const { root } = await resolveTarget(target)

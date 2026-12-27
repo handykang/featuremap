@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Column, Meta } from '@featuremap/schema'
-import type { BrowserContext, LaunchOptions, Page } from 'playwright'
+import type { BrowserContext, LaunchOptions, Locator, Page } from 'playwright'
 import { z } from 'zod'
 import { UsageError } from '../io.js'
 
@@ -43,11 +43,33 @@ export interface CardCaptureSettings extends CaptureSettings {
   skip?: string
 }
 
+export type ReplayTarget = (page: Page) => Locator
+
+export type ReplayFiles = string[] | Array<{ name: string; mimeType: string; buffer: Buffer }>
+
+export type ReplayStepPlan = {
+  card: string
+  title: string
+  after?: (page: Page) => unknown
+} & (
+  | { click: ReplayTarget }
+  | { type: ReplayTarget; value: string }
+  | { chooseFiles: ReplayTarget; files: ReplayFiles | ((page: Page) => ReplayFiles | Promise<ReplayFiles>) }
+)
+
+export interface ReplayPlan extends CaptureSettings {
+  title: string
+  path?: string
+  column?: string
+  steps: ReplayStepPlan[]
+}
+
 export interface CaptureConfig extends CaptureSettings {
   baseUrl?: string
   launchOptions?: LaunchOptions
   columns?: Record<string, ColumnCaptureSettings>
   cards?: Record<string, CardCaptureSettings>
+  replays?: Record<string, ReplayPlan>
 }
 
 export interface ResolvedSettings {
@@ -87,6 +109,31 @@ const SettingsSchema = z
   })
   .partial()
 
+const TargetSchema = z.custom<ReplayTarget>((value) => typeof value === 'function', 'must be a function')
+const stepBase = {
+  card: z.string().min(1),
+  title: z.string().min(1),
+  after: z.custom<(page: Page) => unknown>((value) => typeof value === 'function', 'must be a function').optional(),
+}
+const FilesSchema = z.custom<Extract<ReplayStepPlan, { files: unknown }>['files']>(
+  (value) => typeof value === 'function' || (Array.isArray(value) && value.length > 0),
+  'must be a list of files or a function that returns one',
+)
+const ReplayStepPlanSchema = z.union(
+  [
+    z.object({ ...stepBase, click: TargetSchema }).strict(),
+    z.object({ ...stepBase, type: TargetSchema, value: z.string().min(1) }).strict(),
+    z.object({ ...stepBase, chooseFiles: TargetSchema, files: FilesSchema }).strict(),
+  ],
+  { error: 'must have card, title and one of: click · type with value · chooseFiles with files' },
+)
+const ReplayPlanSchema = SettingsSchema.extend({
+  title: z.string().min(1),
+  path: z.string().min(1).optional(),
+  column: z.string().min(1).optional(),
+  steps: z.array(ReplayStepPlanSchema).min(1),
+}).strict()
+
 const CaptureConfigSchema = SettingsSchema.extend({
   baseUrl: HttpUrlSchema.optional(),
   launchOptions: z.custom<LaunchOptions>((value) => typeof value === 'object' && value !== null).optional(),
@@ -94,6 +141,7 @@ const CaptureConfigSchema = SettingsSchema.extend({
   cards: z
     .record(z.string(), SettingsSchema.extend({ path: z.string().min(1), skip: z.string().min(1) }).partial().strict())
     .optional(),
+  replays: z.record(z.string().regex(/^[\p{L}\p{N}_-]+$/u, 'may only use letters, digits, "-" and "_"'), ReplayPlanSchema).optional(),
 }).strict()
 
 const DESKTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, isMobile: false }
@@ -113,11 +161,11 @@ export function parseCaptureConfig(raw: unknown, displayName: string): CaptureCo
   throw new UsageError(`${displayName} is not a valid capture config\n${issues.join('\n')}`)
 }
 
-export async function loadCaptureConfig(root: string, explicitFile: string | undefined): Promise<CaptureConfig> {
+export async function loadCaptureConfig(root: string, explicitFile: string | undefined, command = 'capture'): Promise<CaptureConfig> {
   const file = explicitFile ?? path.join(root, CAPTURE_CONFIG_FILE)
   const exists = await stat(file).then((info) => info.isFile(), () => false)
   if (!exists) {
-    if (explicitFile) throw new UsageError(`featuremap capture: config not found: ${explicitFile}`)
+    if (explicitFile) throw new UsageError(`featuremap ${command}: config not found: ${explicitFile}`)
     return {}
   }
   const module = (await import(pathToFileURL(file).href)) as { default?: unknown }
@@ -128,8 +176,13 @@ export function ownValue<T>(record: Record<string, T> | undefined, key: string):
   return record && Object.hasOwn(record, key) ? record[key] : undefined
 }
 
-export function resolveSettings(config: CaptureConfig, meta: Meta, column: Column, cardId: string): ResolvedSettings {
-  const layers = [config, ownValue(config.columns, column.key) ?? {}, ownValue(config.cards, cardId) ?? {}]
+export function resolveSettings(
+  config: CaptureConfig,
+  meta: Meta,
+  column: Column,
+  specific: CaptureSettings = {},
+): ResolvedSettings {
+  const layers: CaptureSettings[] = [config, ownValue(config.columns, column.key) ?? {}, specific]
   const pick = <K extends keyof CaptureSettings>(key: K) =>
     layers.reduce<CaptureSettings[K] | undefined>((value, layer) => layer[key] ?? value, undefined)
   const steps = (key: 'beforeOpen' | 'afterOpen') => layers.flatMap((layer) => layer[key] ?? [])
