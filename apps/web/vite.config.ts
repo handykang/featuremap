@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { loadFeatureMap } from '@featuremap/schema'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { build, defineConfig, type Plugin } from 'vite'
 
 const appRoot = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(appRoot, '../..')
@@ -41,6 +41,33 @@ function featuremapExamplesPlugin(): Plugin {
   }
 }
 
+async function bundleBootScript(): Promise<string> {
+  const result = await build({
+    configFile: false,
+    logLevel: 'error',
+    build: {
+      write: false,
+      lib: { entry: path.join(appRoot, 'src/home/boot.ts'), formats: ['iife'], name: 'featuremapHome' },
+    },
+  })
+  const [output] = Array.isArray(result) ? result : [result]
+  if (!output || !('output' in output)) throw new Error('The home page boot script was not built')
+  return output.output[0].code
+}
+
+function homeBootPlugin(): Plugin {
+  return {
+    name: 'featuremap-home-boot',
+    transformIndexHtml: {
+      order: 'pre',
+      async handler(_html, { path: page }) {
+        if (page !== '/index.html' && page !== '/ko/index.html') return
+        return [{ tag: 'script', children: await bundleBootScript(), injectTo: 'head-prepend' }]
+      },
+    },
+  }
+}
+
 function normalizeBasePath(raw: string | undefined): string {
   const trimmed = (raw ?? '').trim()
   if (!trimmed || trimmed === '/') return '/'
@@ -48,8 +75,14 @@ function normalizeBasePath(raw: string | undefined): string {
 }
 
 export default defineConfig({
+  appType: 'mpa',
   base: normalizeBasePath(process.env.VITE_BASE_PATH),
-  plugins: [react(), tailwindcss(), featuremapExamplesPlugin()],
+  plugins: [react(), tailwindcss(), featuremapExamplesPlugin(), homeBootPlugin()],
+  build: {
+    rollupOptions: {
+      input: ['index.html', 'ko/index.html', 'demo/index.html'].map((page) => path.join(appRoot, page)),
+    },
+  },
   resolve: {
     alias: [
       {
@@ -59,6 +92,10 @@ export default defineConfig({
       {
         find: /^@featuremap\/react$/,
         replacement: path.join(repoRoot, 'packages/react/src/index.ts'),
+      },
+      {
+        find: /^@featuremap\/react\/(lib|ui)\//,
+        replacement: `${path.join(repoRoot, 'packages/react/src')}/$1/`,
       },
     ],
   },

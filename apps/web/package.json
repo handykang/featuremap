@@ -2,12 +2,13 @@
   "name": "@featuremap/web",
   "private": true,
   "version": "0.1.0",
-  "description": "Interactive demo and static viewer app for featuremap documents",
+  "description": "Home page and interactive demo for featuremap documents",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/prerender.mjs",
+    "home:media": "node home-media/make.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

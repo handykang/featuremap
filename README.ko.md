@@ -6,10 +6,10 @@
 
 [![CI](https://github.com/handykang/featuremap/actions/workflows/ci.yml/badge.svg)](https://github.com/handykang/featuremap/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Live Demo](https://img.shields.io/badge/live%20demo-handykang.github.io%2Ffeaturemap-6366f1)](https://handykang.github.io/featuremap/)
+[![Live Demo](https://img.shields.io/badge/live%20demo-handykang.github.io%2Ffeaturemap-6366f1)](https://handykang.github.io/featuremap/demo/)
 [![English README](https://img.shields.io/badge/README-English-lightgrey)](README.md)
 
-[**라이브 데모**](https://handykang.github.io/featuremap/) · [빠른 시작](#빠른-시작-60초) · [CLI](#cli-레퍼런스) · [커스터마이징](#설정--커스터마이징-가이드) · [AI 에이전트용](#ai-에이전트용) · [English](README.md)
+[**소개**](https://handykang.github.io/featuremap/ko/) · [**라이브 데모**](https://handykang.github.io/featuremap/demo/) · [빠른 시작](#빠른-시작-60초) · [CLI](#cli-레퍼런스) · [커스터마이징](#설정--커스터마이징-가이드) · [AI 에이전트용](#ai-에이전트용) · [English](README.md)
 
 <img src="docs/assets/viewer-canvas-dark.webp" alt="featuremap 뷰어: PhotoSorter 화면 카드 캔버스와 1.0.0 → 1.1.0 버전 diff (다크 테마)" width="900">
 
@@ -394,7 +394,7 @@ jobs:
 
 값을 넣지 않으면 현재 버전을 캔버스로, Diff 는 끈 상태로 엽니다.
 
-예: <https://handykang.github.io/featuremap/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>. 데모의 JSON 업로드는 파일당 5MB, 50개, 총 15MB 로 제한됩니다.
+예: <https://handykang.github.io/featuremap/demo/?dataset=photosorter&view=canvas&v=1.1.0&diff=1.0.0>. 데모의 JSON 업로드는 파일당 5MB, 50개, 총 15MB 로 제한됩니다.
 
 ## 설정 & 커스터마이징 가이드
 
@@ -438,7 +438,7 @@ jobs:
 
 ## 데모 앱 vs 내 프로젝트
 
-<https://handykang.github.io/featuremap/> 라이브 데모는 [`apps/web`](apps/web) 앱입니다. 프로젝트에 featuremap 을 붙여 쓸 때 보이는 화면과는 다릅니다.
+<https://handykang.github.io/featuremap/demo/> 라이브 데모는 [`apps/web`](apps/web) 앱입니다. 프로젝트에 featuremap 을 붙여 쓸 때 보이는 화면과는 다릅니다.
 
 | | 라이브 데모 (`apps/web`) | 내 프로젝트 (`<FeatureMapViewer />`, `featuremap dev`, `featuremap build`) |
 | --- | --- | --- |
@@ -458,7 +458,7 @@ jobs:
 | [`packages/cli`](packages/cli) | `@featuremap/cli`: `featuremap` 바이너리. `dev`/`build` 를 위해 빌드된 뷰어를 내장 |
 | [`packages/react`](packages/react) | `@featuremap/react`: 임베드용 `<FeatureMapViewer />` (React 19, Tailwind CSS v4, Motion, beUI) |
 | [`packages/pr-comment`](packages/pr-comment) | [`actions/pr-comment`](actions/pr-comment) GitHub Action 의 소스. `pnpm build` 가 커밋된 `index.mjs` 를 다시 만듭니다 |
-| [`apps/web`](apps/web) | <https://handykang.github.io/featuremap/> 라이브 데모. [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) 로 배포 |
+| [`apps/web`](apps/web) | <https://handykang.github.io/featuremap/> 소개 페이지와 <https://handykang.github.io/featuremap/demo/> 라이브 데모. [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) 로 배포 |
 | [`apps/viewer`](apps/viewer) | CLI 가 내장해 서빙하는 독립 실행형 뷰어 번들 |
 
 ## 예제 데이터셋
@@ -488,7 +488,9 @@ pnpm test
 pnpm test:e2e    # 실제 브라우저로 촬영과 재생 확인: npx playwright install chromium
 ```
 
-데모를 하위 경로로 서빙하려면 `VITE_BASE_PATH=/featuremap/ pnpm build` 로 빌드하세요(기본 `/`).
+소개 페이지와 데모를 하위 경로로 서빙하려면 `VITE_BASE_PATH=/featuremap/ pnpm build` 로 빌드하세요(기본 `/`).
+
+소개 페이지의 그림과 영상은 CLI 로 만듭니다. `pnpm --filter @featuremap/web run home:media` 로 다시 만들 수 있습니다(먼저 빌드해야 하고 Chrome, ffmpeg, cwebp 가 필요합니다).
 
 ## 로드맵
 

@@ -18,6 +18,10 @@ export default defineConfig({
         find: /^@featuremap\/react$/,
         replacement: fileURLToPath(new URL('./packages/react/src/index.ts', import.meta.url)),
       },
+      {
+        find: /^@featuremap\/react\/(lib|ui)\//,
+        replacement: `${fileURLToPath(new URL('./packages/react/src', import.meta.url))}/$1/`,
+      },
     ],
   },
   test: {

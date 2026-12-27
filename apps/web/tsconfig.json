@@ -1,7 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": ".",
+    "rootDir": "../..",
+    "paths": {
+      "@featuremap/react/lib/*": ["../../packages/react/src/lib/*"],
+      "@featuremap/react/ui/*": ["../../packages/react/src/ui/*"]
+    },
     "noEmit": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
