@@ -1,6 +1,7 @@
 import type { CardChange } from '@featuremap/schema/browser'
 import { useMemo, useState, type PointerEvent } from 'react'
 import { useCameraValue, type CameraController } from '../lib/hooks/use-canvas-camera'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import type { CanvasLayout } from '../model/canvas-layout'
 import {
   clampToSize,
@@ -35,6 +36,7 @@ export function CanvasMinimap({
   stageSize,
   onDragChange,
 }: CanvasMinimapProps) {
+  const t = useViewerText()
   const { x, y, zoom } = useCameraValue(camera, (current) => current)
   const panTo = (pan: { x: number; y: number }) => camera.moveTo({ zoom, ...pan })
   const [minimapDrag, setMinimapDrag] = useState<{
@@ -117,7 +119,7 @@ export function CanvasMinimap({
       className="glass absolute bottom-[120px] left-4 z-20 flex w-[176px] flex-col gap-1.5 rounded-xl p-2.5 @min-[900px]:bottom-[68px]"
     >
       <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-        <span>Overview</span>
+        <span>{t('minimap')}</span>
         <span className="font-mono tabular-nums">{layout.nodes.length}</span>
       </div>
       <div

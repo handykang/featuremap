@@ -5,8 +5,10 @@ import { copyPngOrSave, copyTextOrSave, isImageOpenToEveryone, savePng, type Del
 import { useStoryCanvas, type StoryCanvasInput } from '../lib/hooks/use-story-canvas'
 import { canvasToPng } from '../lib/story-image'
 import { useTheme } from '../lib/theme'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { isPublicUrl } from '../model/public-url'
+import type { ViewerTextKey } from '../model/viewer-text'
 import { formatStoryMarkdown } from '../model/story-markdown'
 import {
   buildStoryPanels,
@@ -40,11 +42,12 @@ export interface StoryPreviewProps {
 }
 
 export function StoryPreview({ open, onOpenChange, ...content }: StoryPreviewProps) {
+  const t = useViewerText()
   return (
     <Drawer
       open={open}
       onOpenChange={onOpenChange}
-      ariaLabel="Storyline preview"
+      ariaLabel={t('storylinePreview')}
       className="w-full max-w-[1080px] bg-card pb-[env(safe-area-inset-bottom)] text-card-foreground max-sm:rounded-none"
     >
       <StoryPreviewContent {...content} onClose={() => onOpenChange(false)} />
@@ -54,10 +57,10 @@ export function StoryPreview({ open, onOpenChange, ...content }: StoryPreviewPro
 
 type MarkdownAccess = 'open' | 'local' | 'private'
 
-const MARKDOWN_NOTICE: Record<Exclude<MarkdownAccess, 'open'>, string> = {
-  local: 'Local images. Use the PNG.',
-  private: 'Images need sign-in. Use the PNG.',
-}
+const MARKDOWN_NOTICE = {
+  local: 'localImages',
+  private: 'privateImages',
+} as const satisfies Record<Exclude<MarkdownAccess, 'open'>, ViewerTextKey>
 
 const subscribeToNothing = () => () => {}
 
@@ -101,11 +104,11 @@ function describePanels(panels: readonly StoryPanel[]): string {
     .join(' → ')
 }
 
-const DELIVERY_TEXT: Record<Delivery, string> = {
-  copied: 'Copied',
-  saved: 'Saved to downloads',
-  failed: 'Could not export. Try another browser.',
-}
+const DELIVERY_TEXT = {
+  copied: 'copied',
+  saved: 'savedToDownloads',
+  failed: 'exportFailed',
+} as const satisfies Record<Delivery, ViewerTextKey>
 
 function StoryPreviewContent({
   meta,
@@ -115,6 +118,7 @@ function StoryPreviewContent({
   resolveImageUrl,
   onClose,
 }: Omit<StoryPreviewProps, 'open' | 'onOpenChange'> & { onClose: () => void }) {
+  const t = useViewerText()
   const { resolvedTheme } = useTheme()
   const columns = useMemo(() => listStoryColumns(steps, meta), [steps, meta])
   const [columnKey, setColumnKey] = useState<string | null>(null)
@@ -138,8 +142,9 @@ function StoryPreviewContent({
         steps,
         storyEdges(viewModel),
         { column, isShowingChanges, isShowingBefore, targetVersion, baseVersion },
+        t,
       ),
-    [steps, viewModel, column, isShowingChanges, isShowingBefore, targetVersion, baseVersion],
+    [steps, viewModel, column, isShowingChanges, isShowingBefore, targetVersion, baseVersion, t],
   )
   const canvasInput = useMemo<StoryCanvasInput>(
     () => ({
@@ -149,8 +154,9 @@ function StoryPreviewContent({
       fallbackAspect: FALLBACK_ASPECT[frame],
       mode: resolvedTheme,
       resolveImageUrl,
+      label: t,
     }),
-    [meta.name, versionLabel, panels, frame, resolvedTheme, resolveImageUrl],
+    [meta.name, versionLabel, panels, frame, resolvedTheme, resolveImageUrl, t],
   )
   const { canvasRef, state } = useStoryCanvas(canvasInput)
 
@@ -162,7 +168,7 @@ function StoryPreviewContent({
   const fileName = `${meta.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-v${targetVersion}-storyline`
   const readPng = () =>
     canvasRef.current ? canvasToPng(canvasRef.current) : Promise.reject(new Error('Nothing is drawn yet'))
-  const report = async (delivery: Promise<Delivery>) => setMessage(DELIVERY_TEXT[await delivery])
+  const report = async (delivery: Promise<Delivery>) => setMessage(t(DELIVERY_TEXT[await delivery]))
 
   const copyMarkdown = () => {
     const markdown = formatStoryMarkdown({
@@ -172,17 +178,18 @@ function StoryPreviewContent({
       panels,
       imageUrl,
       storyUrl: storyUrl && isPublicUrl(storyUrl) ? new URL(storyUrl).href : null,
+      text: t,
     })
     void report(copyTextOrSave(markdown, `${fileName}.md`))
   }
 
   const isReady = state.status === 'ready'
   const notice = [
-    state.status === 'failed' ? DELIVERY_TEXT.failed : '',
+    state.status === 'failed' ? t(DELIVERY_TEXT.failed) : '',
     isReady && state.unreadableCount > 0
-      ? `${state.unreadableCount} ${state.unreadableCount === 1 ? 'image' : 'images'} left out: the site blocks copying.`
+      ? t(state.unreadableCount === 1 ? 'oneImageLeftOut' : 'imagesLeftOut', { count: state.unreadableCount })
       : '',
-    markdownAccess === 'open' ? '' : MARKDOWN_NOTICE[markdownAccess],
+    markdownAccess === 'open' ? '' : t(MARKDOWN_NOTICE[markdownAccess]),
   ]
     .filter(Boolean)
     .join(' ')
@@ -190,10 +197,10 @@ function StoryPreviewContent({
   return (
     <>
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
-        <h2 className="text-[16px] font-bold tracking-tight">Storyline</h2>
+        <h2 className="text-[16px] font-bold tracking-tight">{t('storyline')}</h2>
         {columns.length > 1 && column && (
           <Tabs value={column.key} onValueChange={setColumnKey} variant="segment">
-            <TabsList aria-label="Screen" className="h-8 rounded-lg bg-muted p-0.5">
+            <TabsList aria-label={t('screen')} className="h-8 rounded-lg bg-muted p-0.5">
               {columns.map(({ key, label }) => (
                 <TabsTrigger key={key} value={key} className="h-7 rounded-md px-2.5 text-xs font-medium">
                   {label}
@@ -204,13 +211,13 @@ function StoryPreviewContent({
         )}
         {hasChanges && (
           <>
-            <Option label="Changes" isOn={isShowingChanges} onChange={setIsShowingChanges} />
-            <Option label="Before / after" isOn={isShowingBefore} onChange={setIsShowingBefore} />
+            <Option label={t('changes')} isOn={isShowingChanges} onChange={setIsShowingChanges} />
+            <Option label={t('beforeAndAfter')} isOn={isShowingBefore} onChange={setIsShowingBefore} />
           </>
         )}
         <button
           type="button"
-          aria-label="Close preview"
+          aria-label={t('closePreview')}
           onClick={onClose}
           className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -221,7 +228,7 @@ function StoryPreviewContent({
       <div
         tabIndex={0}
         role="group"
-        aria-label="Preview"
+        aria-label={t('preview')}
         data-drawer-no-drag
         className="min-h-0 flex-1 overflow-auto bg-muted/50 p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-sm:p-3"
       >
@@ -241,20 +248,20 @@ function StoryPreviewContent({
       <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-5 py-3">
         <ExportButton
           icon={Copy}
-          label="Copy PNG"
+          label={t('copyPng')}
           isPrimary
           isDisabled={!isReady}
           onClick={() => void report(copyPngOrSave(readPng(), `${fileName}.png`))}
         />
         <ExportButton
           icon={Download}
-          label="Save PNG"
+          label={t('savePng')}
           isDisabled={!isReady}
           onClick={() => void report(savePng(readPng(), `${fileName}.png`))}
         />
         <ExportButton
           icon={FileText}
-          label="Copy Markdown"
+          label={t('copyMarkdown')}
           isDisabled={markdownAccess !== 'open'}
           onClick={copyMarkdown}
         />

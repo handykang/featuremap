@@ -1,5 +1,6 @@
 import type { Card, CardChange, Column, Edge, Flow, Meta } from '@featuremap/schema/browser'
 import { cardKey, type VersionViewModel } from './versions'
+import { VIEWER_TEXT, type ViewerText } from './viewer-text'
 
 export interface StoryStep {
   id: string
@@ -111,19 +112,19 @@ export function listStoryColumns(steps: readonly StoryStep[], meta: Meta): Colum
   )
 }
 
-function frameOf(card: Card, column: Column | undefined, caption?: string): StoryFrame {
+function frameOf(card: Card, column: Column | undefined, text: ViewerText): StoryFrame {
   const view = column ? card.views?.[column.key] : undefined
   return {
     image: view?.image,
-    caption,
-    emptyText: view === null && column ? `Not on ${column.label}` : (view?.path ?? 'No image'),
+    caption: undefined,
+    emptyText: view === null && column ? text('notOn', { surface: column.label }) : (view?.path ?? text('noImage')),
   }
 }
 
-function framesOf({ card, baseCard, changeType }: StoryStep, options: StoryPanelOptions): StoryFrame[] {
-  const after = frameOf(card, options.column)
+function framesOf({ card, baseCard, changeType }: StoryStep, options: StoryPanelOptions, text: ViewerText): StoryFrame[] {
+  const after = frameOf(card, options.column, text)
   if (!options.isShowingBefore || changeType !== 'changed' || !baseCard) return [after]
-  const before = frameOf(baseCard, options.column)
+  const before = frameOf(baseCard, options.column, text)
   if (!before.image || !after.image || before.image === after.image) return [after]
   return [
     { ...before, caption: `v${options.baseVersion}` },
@@ -135,6 +136,7 @@ export function buildStoryPanels(
   steps: readonly StoryStep[],
   edges: readonly Edge[],
   options: StoryPanelOptions,
+  text: ViewerText = VIEWER_TEXT.en,
 ): StoryPanel[] {
   return steps.map((step, index) => {
     const next = steps[index + 1]
@@ -143,7 +145,7 @@ export function buildStoryPanels(
       title: step.card.title,
       code: step.card.code,
       status: options.isShowingChanges ? step.changeType : undefined,
-      frames: framesOf(step, options),
+      frames: framesOf(step, options, text),
       next: next ? linkBetween(step.id, next.id, edges) : null,
     }
   })

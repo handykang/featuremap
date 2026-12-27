@@ -12,6 +12,7 @@ import {
   tickIndexAt,
   tickScale,
 } from '../src/model/card-navigator'
+import { VIEWER_TEXT } from '../src/model/viewer-text'
 import { withRemovedCards } from '../src/model/filter'
 import { cardKey } from '../src/model/versions'
 
@@ -95,7 +96,7 @@ describe('listNavigatorCards', () => {
   it('follows flow order and names the diff status of every card', () => {
     const cards = listNavigatorCards(layout, new Map([change('a', '1', 'added')]), true)
 
-    expect(cards.map(describeCard)).toEqual(['A1 Title 1, Added', 'Title 2, Unchanged', 'Title 3, Unchanged'])
+    expect(cards.map((card) => describeCard(card, VIEWER_TEXT.en))).toEqual(['A1 Title 1, Added', 'Title 2, Unchanged', 'Title 3, Unchanged'])
   })
 
   it('shows only a notable lifecycle while diff is off', () => {

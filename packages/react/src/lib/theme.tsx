@@ -14,12 +14,14 @@ export type ThemeMode = 'light' | 'dark'
 export interface ThemeContextValue {
   theme: ThemeMode
   resolvedTheme: ThemeMode
+  isFixed: boolean
   setTheme: (theme: ThemeMode) => void
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: 'light',
   resolvedTheme: 'light',
+  isFixed: false,
   setTheme: () => {},
 })
 
@@ -91,9 +93,10 @@ export function ThemeProvider({
     [controlledTheme, onThemeChange, storageKey],
   )
 
+  const isFixed = controlledTheme !== undefined && onThemeChange === undefined
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme: activeTheme, resolvedTheme: activeTheme, setTheme }),
-    [activeTheme, setTheme],
+    () => ({ theme: activeTheme, resolvedTheme: activeTheme, isFixed, setTheme }),
+    [activeTheme, isFixed, setTheme],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

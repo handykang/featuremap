@@ -33,6 +33,8 @@ import { usePlayerCardKey, useReplayFocus } from '../lib/hooks/use-replay-focus'
 import { useReplayCamera } from '../lib/hooks/use-replay-camera'
 import type { ReplayControls, ReplaySession } from '../lib/hooks/use-replay-session'
 import { useCameraValue, useCanvasCamera, type CameraController } from '../lib/hooks/use-canvas-camera'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { CanvasBoard } from './CanvasBoard'
 import { CanvasLocation } from './CanvasLocation'
@@ -64,6 +66,7 @@ export interface CanvasViewProps {
   edgeStyle: EdgeStyle
   replaySession?: ReplaySession | null
   isPresenting?: boolean
+  coveredWidth?: number
   resolveImageUrl?: (path: string) => string
   onSelectFlow: (flowId: string) => void
   onSelectCard: (flowId: string, cardId: string) => void
@@ -98,24 +101,27 @@ const MINIMAP_COLUMN_WIDTH = 208
 const STACKED_MAX_STAGE_WIDTH = 900
 const STORY_TRAY_HEIGHT = 84
 const STACKED_TOGGLE_HEIGHT = 48
+const CARD_MIN_ROOM = 320
 
-function hasMinimap({ width }: Size, isPicking: boolean): boolean {
+function hasRoomForMinimap({ width }: Size, isPicking: boolean): boolean {
   return width >= (isPicking ? STACKED_MAX_STAGE_WIDTH : MINIMAP_MIN_STAGE_WIDTH)
 }
 
-function stageInsets(stage: Size, hasLegend: boolean, isPicking: boolean): Insets {
+function stageInsets(stage: Size, hasLegend: boolean, isPicking: boolean, hasMinimap: boolean): Insets {
   const isStacked = stage.width < STACKED_MAX_STAGE_WIDTH
   const isLegendStacked = hasLegend && isStacked
   const trayRoom = isPicking ? STORY_TRAY_HEIGHT + (isStacked ? STACKED_TOGGLE_HEIGHT : 0) : 0
   return {
     top: isLegendStacked ? 100 : 64,
     bottom: 76 + trayRoom,
-    left: hasMinimap(stage, isPicking) ? MINIMAP_COLUMN_WIDTH : 16,
+    left: hasMinimap ? MINIMAP_COLUMN_WIDTH : 16,
     right: stage.width >= MINIMAP_MIN_STAGE_WIDTH ? 24 : 16,
   }
 }
 
-function cardInsets(insets: Insets): Insets {
+function cardInsets(insets: Insets, stage: Size, coveredWidth: number): Insets {
+  const isCardVisibleBeside = coveredWidth > 0 && stage.width - coveredWidth >= CARD_MIN_ROOM
+  if (isCardVisibleBeside) return { ...insets, right: coveredWidth + insets.left }
   const side = Math.max(insets.left, insets.right)
   return { ...insets, left: side, right: side }
 }
@@ -171,16 +177,19 @@ export function CanvasView({
   edgeStyle,
   replaySession = null,
   isPresenting = false,
+  coveredWidth = 0,
   resolveImageUrl,
   onSelectFlow,
   onSelectCard,
   onCloseReplay = doNothing,
   onReplayReady,
 }: CanvasViewProps) {
+  const t = useViewerText()
   const camera = useCanvasCamera(DEFAULT_CAMERA)
   const shouldReduceMotion = useReducedMotion() ?? false
   const { stageRef, stageSize, isMeasured } = useStageSize()
   const popoverId = useId()
+  const isReader = useIsReader()
   const [hoveredKey, setHoveredKey] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [isMinimapDragging, setIsMinimapDragging] = useState(false)
@@ -202,8 +211,8 @@ export function CanvasView({
     [layout, visibleChanges, isDiffEnabled],
   )
   const flowSummaries = useMemo(
-    () => summarizeFlows(allFlows, isDiffEnabled ? flowChangesById : NO_CHANGES, meta),
-    [allFlows, isDiffEnabled, flowChangesById, meta],
+    () => summarizeFlows(allFlows, isDiffEnabled ? flowChangesById : NO_CHANGES, meta, t),
+    [allFlows, isDiffEnabled, flowChangesById, meta, t],
   )
 
   const player = replaySession?.player ?? null
@@ -220,7 +229,8 @@ export function CanvasView({
   const currentCard = cards[currentIndex]
   const isFocusMode = focusSession !== null && currentCard !== undefined
   const currentFlowId = place?.flowId ?? (selectedFlowId === ALL_FLOWS ? null : selectedFlowId)
-  const insets = stageInsets(stageSize, isDiffEnabled, picking !== null)
+  const hasMinimap = !isReader && hasRoomForMinimap(stageSize, picking !== null)
+  const insets = stageInsets(stageSize, isDiffEnabled, picking !== null, hasMinimap)
 
   const travelTo = (target: CanvasCamera) => {
     if (shouldReduceMotion || !isMeasured) camera.moveTo(target)
@@ -231,7 +241,7 @@ export function CanvasView({
     computeVisibleWorldRect({ container: stageSize, panX: at.x, panY: at.y, zoom: at.zoom })
 
   const frameCard = (node: PositionedCard) =>
-    frameRect(node, { stage: stageSize, insets: cardInsets(insets), maxZoom: CARD_ZOOM })
+    frameRect(node, { stage: stageSize, insets: cardInsets(insets, stageSize, coveredWidth), maxZoom: CARD_ZOOM })
 
   const frameArea = (area: Rect) => frameRect(area, { stage: stageSize, insets, maxZoom: FIT_ZOOM })
 
@@ -239,7 +249,7 @@ export function CanvasView({
 
   const openingCamera = (): CanvasCamera => {
     const whole = frameAll()
-    if (whole.zoom >= READABLE_ZOOM) return whole
+    if (isReader || whole.zoom >= READABLE_ZOOM) return whole
     const bounds = computeContentBounds(layout.lanes, layout)
     return {
       zoom: READABLE_ZOOM,
@@ -455,21 +465,34 @@ export function CanvasView({
     return () => stage.removeEventListener('wheel', handleWheel)
   }, [camera, stageRef, releaseReplayCamera])
 
+  const startDragging = ({ currentTarget, pointerId }: PointerEvent<HTMLElement>) => {
+    setIsDragging(true)
+    currentTarget.setPointerCapture(pointerId)
+  }
+
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
     const target = event.target as Element
     if (dragOrigin.current || event.button !== 0 || !event.currentTarget.contains(target)) return
-    if (target.closest('[data-canvas-node="true"], [data-canvas-ui="true"]')) return
+    const isOnCard = target.closest('[data-canvas-node="true"]') !== null
+    if ((isOnCard && !isReader) || target.closest('[data-canvas-ui="true"]')) return
     camera.stop()
     releaseReplayCamera()
     const { x, y } = camera.get()
     dragOrigin.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: x, panY: y }
-    setIsDragging(true)
-    event.currentTarget.setPointerCapture(event.pointerId)
+    if (!isOnCard) startDragging(event)
   }
 
   const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
     const start = dragOrigin.current
     if (!start || start.pointerId !== event.pointerId) return
+    if (!isDragging) {
+      if (event.buttons === 0) {
+        dragOrigin.current = null
+        return
+      }
+      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < CLICK_SLOP) return
+      startDragging(event)
+    }
     camera.moveTo({
       ...camera.get(),
       x: start.panX + (event.clientX - start.x),
@@ -482,12 +505,14 @@ export function CanvasView({
     if (!start || start.pointerId !== event.pointerId) return
     dragOrigin.current = null
     setIsDragging(false)
+    if (!isDragging) return
     if (isFocusMode || event.type === 'pointercancel') return
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < CLICK_SLOP) setPlace(null)
   }
 
+  const hasFlowChoice = !isReader || allFlows.length > 1
   const hoveredNode =
-    hoveredKey && !replaySession && !selectedCardId && !isDragging && !isMinimapDragging
+    hoveredKey && !isReader && !replaySession && !selectedCardId && !isDragging && !isMinimapDragging
       ? cards.find((card) => card.key === hoveredKey)?.node
       : undefined
 
@@ -548,19 +573,21 @@ export function CanvasView({
             data-canvas-ui="true"
             className="pointer-events-none absolute inset-x-4 top-3.5 z-20 flex justify-center @min-[900px]:inset-x-[330px]"
           >
-            <CanvasLocation
-              meta={meta}
-              flows={flowSummaries}
-              totalCards={allFlows.reduce((sum, flow) => sum + flow.cards.length, 0)}
-              currentFlowId={currentFlowId}
-              currentCard={currentCard?.node.card}
-              resolveImageUrl={resolveImageUrl}
-              onSelectFlow={selectFlow}
-            />
+            {hasFlowChoice && (
+              <CanvasLocation
+                meta={meta}
+                flows={flowSummaries}
+                totalCards={allFlows.reduce((sum, flow) => sum + flow.cards.length, 0)}
+                currentFlowId={currentFlowId}
+                currentCard={currentCard?.node.card}
+                resolveImageUrl={resolveImageUrl}
+                onSelectFlow={selectFlow}
+              />
+            )}
           </div>
           {isDiffEnabled && <DiffLegend summary={diffSummary} />}
 
-          {hasMinimap(stageSize, picking !== null) && (
+          {hasMinimap && (
             <CanvasMinimap
               layout={layout}
               cardChangesByKey={visibleChanges}
@@ -640,22 +667,23 @@ function CanvasWorld({
 }
 
 const LEGEND_ITEMS = [
-  { type: 'added', label: 'Added', dot: 'bg-emerald-500' },
-  { type: 'changed', label: 'Changed', dot: 'bg-amber-500' },
-  { type: 'removed', label: 'Removed', dot: 'bg-rose-500' },
+  { type: 'added', dot: 'bg-emerald-500' },
+  { type: 'changed', dot: 'bg-amber-500' },
+  { type: 'removed', dot: 'bg-rose-500' },
 ] as const
 
 function DiffLegend({ summary }: { summary: DiffSummary }) {
+  const t = useViewerText()
   return (
     <div
       data-canvas-ui="true"
       className="pointer-events-none absolute inset-x-4 top-[58px] z-10 flex justify-center @min-[900px]:top-3.5 @min-[900px]:right-auto"
     >
       <div className="glass inline-flex h-9 items-center gap-3 rounded-xl px-3 text-xs font-medium whitespace-nowrap text-secondary-foreground tabular-nums">
-        {LEGEND_ITEMS.map(({ type, label, dot }) => (
+        {LEGEND_ITEMS.map(({ type, dot }) => (
           <span key={type} className="inline-flex items-center gap-1.5">
             <span className={cn('size-2 rounded-full', dot)} />
-            {label} ({summary.cards[type]})
+            {t(type)} ({summary.cards[type]})
           </span>
         ))}
       </div>

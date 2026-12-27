@@ -7,6 +7,7 @@ import {
   type QueryMatch,
 } from '@featuremap/schema/browser'
 import { cardKey, type VersionViewModel } from './versions'
+import { VIEWER_TEXT, type ViewerText } from './viewer-text'
 
 export interface FlowFilterOptions {
   selectedFlowId: string
@@ -36,10 +37,10 @@ export interface FlowGroupSection {
   flows: Flow[]
 }
 
-export function groupFlows(flows: Flow[]): FlowGroupSection[] {
+export function groupFlows(flows: Flow[], text: ViewerText = VIEWER_TEXT.en): FlowGroupSection[] {
   const grouped = new Map<string, Flow[]>()
   for (const flow of flows) {
-    const group = flow.group ?? 'General'
+    const group = flow.group ?? text('generalGroup')
     const bucket = grouped.get(group) ?? []
     bucket.push(flow)
     grouped.set(group, bucket)

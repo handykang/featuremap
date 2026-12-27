@@ -2,6 +2,7 @@ import type { Card, CardChange, Flow, FlowChange, Meta } from '@featuremap/schem
 import type { CanvasLayout, PositionedCard } from './canvas-layout'
 import type { Rect } from './minimap'
 import { cardKey } from './versions'
+import { VIEWER_TEXT, type ViewerText } from './viewer-text'
 
 export type CardStatus = CardChange['type'] | 'unchanged' | 'draft' | 'deprecated'
 
@@ -14,15 +15,6 @@ export interface NavigatorCard {
 export interface CanvasPlace {
   flowId: string
   cardKey: string | null
-}
-
-export const CARD_STATUS_LABEL: Record<CardStatus, string> = {
-  added: 'Added',
-  changed: 'Changed',
-  removed: 'Removed',
-  unchanged: 'Unchanged',
-  draft: 'Draft',
-  deprecated: 'Deprecated',
 }
 
 function resolveCardStatus(
@@ -46,9 +38,9 @@ export function listNavigatorCards(
   })
 }
 
-export function describeCard({ node, status }: NavigatorCard): string {
+export function describeCard({ node, status }: NavigatorCard, text: ViewerText): string {
   const name = node.card.code ? `${node.card.code} ${node.card.title}` : node.card.title
-  return status ? `${name}, ${CARD_STATUS_LABEL[status]}` : name
+  return status ? `${name}, ${text(status)}` : name
 }
 
 export function stepIndex(current: number, step: 1 | -1, count: number): number {
@@ -114,22 +106,23 @@ export function summarizeFlows(
   flows: Flow[],
   flowChangesById: ReadonlyMap<string, FlowChange>,
   meta: Meta,
+  text: ViewerText = VIEWER_TEXT.en,
 ): FlowSummary[] {
   return flows.map((flow) => {
     const changes = flowChangesById.get(flow.id)?.cards ?? []
     const changeCounts = (['added', 'changed', 'removed'] as const).flatMap((type) => {
       const count = changes.filter((change) => change.type === type).length
-      return count > 0 ? [`${count} ${type}`] : []
+      return count > 0 ? [text(`${type}Count`, { count })] : []
     })
     return {
       id: flow.id,
       title: flow.title,
-      detail: [formatCardCount(flow.cards.length), ...changeCounts].join(' · '),
+      detail: [formatCardCount(flow.cards.length, text), ...changeCounts].join(' · '),
       cover: flow.cards.find((card) => primaryViewImage(card, meta)) ?? flow.cards[0],
     }
   })
 }
 
-export function formatCardCount(count: number): string {
-  return count === 1 ? '1 card' : `${count} cards`
+export function formatCardCount(count: number, text: ViewerText): string {
+  return count === 1 ? text('oneCard') : text('cardCount', { count })
 }

@@ -1,6 +1,8 @@
 export { FeatureMapViewer, type FeatureMapViewerProps } from './components/FeatureMapViewer'
 export type { ViewerMode } from './components/TopControlBar'
 export type { BrandLink } from './components/Brand'
+export type { ThemeSetting } from './lib/hooks/use-theme-setting'
+export type { Language } from './model/viewer-text'
 export { ThemeProvider, useTheme, type ThemeMode, type ThemeProviderProps } from './lib/theme'
 export { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle, AlertClose } from './ui/alert'
 export {

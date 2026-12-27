@@ -2,9 +2,9 @@ import type { Meta } from '@featuremap/schema/browser'
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { EASE_OUT, SPRING_GLIDE } from '../lib/ease'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import {
-  CARD_STATUS_LABEL,
   describeCard,
   tickIndexAt,
   tickScale,
@@ -53,6 +53,7 @@ export function CardTickRail({
   resolveImageUrl,
   onPick,
 }: CardTickRailProps) {
+  const t = useViewerText()
   const shouldReduceMotion = useReducedMotion() ?? false
   const railRef = useRef<HTMLDivElement>(null)
   const pointerX = useRef<number | null>(null)
@@ -150,12 +151,12 @@ export function CardTickRail({
         ref={railRef}
         role="slider"
         tabIndex={0}
-        aria-label="Cards"
+        aria-label={t('cards')}
         aria-orientation="horizontal"
         aria-valuemin={current ? 1 : 0}
         aria-valuemax={cards.length}
         aria-valuenow={currentIndex + 1}
-        aria-valuetext={current ? describeCard(current) : 'No card selected'}
+        aria-valuetext={current ? describeCard(current, t) : t('noCardSelected')}
         onMouseDown={(event) => event.preventDefault()}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -211,7 +212,7 @@ export function CardTickRail({
                   {CHANGED_STATUSES.has(preview.status) && (
                     <span className={cn('size-1.5 rounded-full', STATUS_COLOR[preview.status])} />
                   )}
-                  {CARD_STATUS_LABEL[preview.status]}
+                  {t(preview.status)}
                 </span>
               )}
             </div>

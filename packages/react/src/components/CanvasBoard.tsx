@@ -5,6 +5,7 @@ import type { StoryPicking } from '../lib/hooks/use-storyline'
 import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
+import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import { CardThumbnail } from './CardThumbnail'
@@ -240,6 +241,7 @@ const CanvasNode = memo(function CanvasNode({
     [meta.columns],
   )
   const view = primaryColumn ? node.card.views?.[primaryColumn.key] : undefined
+  const isReader = useIsReader()
   const primaryRoute = node.card.agent?.routes?.[0] ?? view?.path ?? MISSING_FIELD_LABEL
 
   const storyNumber = picking?.numberByKey.get(nodeKey)
@@ -299,16 +301,18 @@ const CanvasNode = memo(function CanvasNode({
           )}
         </div>
 
-        <CardThumbnail meta={meta} card={node.card} resolveImageUrl={resolveImageUrl} className="h-[82px]" />
+        <CardThumbnail meta={meta} card={node.card} resolveImageUrl={resolveImageUrl} className={isReader ? 'min-h-0 flex-1' : 'h-[82px]'} />
 
-        <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
-          <div className="flex min-w-0 items-center gap-1 overflow-hidden">
-            {(node.card.conditions?.who ?? []).slice(0, 2).map((key) => (
-              <AudienceBadge key={key} meta={meta} audienceKey={key} />
-            ))}
+        {!isReader && (
+          <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
+            <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+              {(node.card.conditions?.who ?? []).slice(0, 2).map((key) => (
+                <AudienceBadge key={key} meta={meta} audienceKey={key} />
+              ))}
+            </div>
+            <span className="truncate font-mono text-[10px] text-muted-foreground">{primaryRoute}</span>
           </div>
-          <span className="truncate font-mono text-[10px] text-muted-foreground">{primaryRoute}</span>
-        </div>
+        )}
         {picking && (
           <StoryPickMark number={storyNumber} className="absolute -top-5 -left-5 size-9 text-[16px]" />
         )}

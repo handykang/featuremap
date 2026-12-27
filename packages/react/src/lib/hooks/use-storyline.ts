@@ -7,6 +7,7 @@ import {
   type StoryStep,
 } from '../../model/storyline'
 import type { VersionViewModel } from '../../model/versions'
+import { useViewerText } from './use-viewer-text'
 
 export type PickMode = 'one' | 'path'
 
@@ -33,6 +34,7 @@ export interface StorylineDefaults {
 }
 
 export function useStoryline(viewModel: VersionViewModel, defaults: StorylineDefaults): Storyline {
+  const t = useViewerText()
   const [story, setStory] = useState<readonly string[]>(defaults.story)
   const [isPicking, setPicking] = useState(defaults.story.length > 0)
   const [isPreviewOpen, setPreviewOpen] = useState(defaults.isPreviewOpen)
@@ -50,9 +52,9 @@ export function useStoryline(viewModel: VersionViewModel, defaults: StorylineDef
       const added = next.length - shown.length
       setStory(next)
       setNextPick('one')
-      setAnnouncement(`${added < 0 ? 'Removed' : `Added ${added}`}, ${next.length} in storyline`)
+      setAnnouncement(t(added < 0 ? 'storyRemoved' : 'storyAdded', { added, total: next.length }))
     },
-    [steps, edges, nextPick],
+    [steps, edges, nextPick, t],
   )
 
   const storyRef = useRef(story)

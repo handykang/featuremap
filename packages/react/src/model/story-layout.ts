@@ -1,6 +1,7 @@
 import type { CardChange } from '@featuremap/schema/browser'
 import type { Rect, Size } from './minimap'
 import type { StoryLink, StoryPanel } from './storyline'
+import { VIEWER_TEXT, type ViewerText } from './viewer-text'
 
 export type StoryFont = 'heading' | 'title' | 'meta' | 'label' | 'number'
 export type StoryInk = 'strong' | 'muted' | 'onNumber' | CardChange['type']
@@ -40,6 +41,7 @@ export interface StoryLayoutInput {
   imageSizes: ReadonlyMap<string, Size>
   fallbackAspect: number
   measure: MeasureText
+  label?: ViewerText
 }
 
 export const LINE_HEIGHT: Record<StoryFont, number> = { heading: 24, title: 19, meta: 16, label: 14, number: 14 }
@@ -137,8 +139,6 @@ function splitRows(panels: readonly StoryPanel[], perRow: number): StoryPanel[][
   return rows
 }
 
-const STATUS_TEXT = { added: 'Added', changed: 'Changed', removed: 'Removed' } as const
-
 interface PlacedPanel {
   panel: StoryPanel
   rowIndex: number
@@ -203,7 +203,7 @@ function placePanels({ panels, measure }: StoryLayoutInput, frame: FrameSize): P
   })
 }
 
-function headerTexts({ panel, titleLines, x, top, metaY }: PlacedPanel, measure: MeasureText): StoryText[] {
+function headerTexts({ panel, titleLines, x, top, metaY }: PlacedPanel, measure: MeasureText, label: ViewerText): StoryText[] {
   const textX = x + NUMBER_SPACE
   const texts: StoryText[] = [
     {
@@ -226,7 +226,7 @@ function headerTexts({ panel, titleLines, x, top, metaY }: PlacedPanel, measure:
   if (panel.code) texts.push({ text: panel.code, x: textX, y: metaY, font: 'meta', ink: 'muted', align: 'left' })
   if (panel.status) {
     const statusX = panel.code ? textX + measure(panel.code, 'meta') + 8 : textX
-    const text = STATUS_TEXT[panel.status]
+    const text = label(panel.status)
     texts.push({ text, x: statusX, y: metaY, font: 'meta', ink: panel.status, align: 'left' })
   }
   return texts
@@ -234,7 +234,7 @@ function headerTexts({ panel, titleLines, x, top, metaY }: PlacedPanel, measure:
 
 function drawFrames(
   { panel, x, captionY, frameTop, middleY }: PlacedPanel,
-  { imageSizes, measure }: StoryLayoutInput,
+  { imageSizes, measure, label = VIEWER_TEXT.en }: StoryLayoutInput,
   frame: FrameSize,
 ): { frames: StoryFrameBox[]; texts: StoryText[] } {
   const texts: StoryText[] = []
@@ -243,7 +243,7 @@ function drawFrames(
     const size = image ? imageSizes.get(image) : undefined
     if (caption) texts.push({ text: caption, x: box.x, y: captionY, font: 'meta', ink: 'muted', align: 'left' })
     if (!size) {
-      const lines = wrapText(image ? 'Image unavailable' : emptyText, frame.width - 24, 2, (text) =>
+      const lines = wrapText(image ? label('imageUnavailable') : emptyText, frame.width - 24, 2, (text) =>
         measure(text, 'meta'),
       )
       texts.push(
@@ -343,7 +343,7 @@ export function layoutStory(input: StoryLayoutInput): StoryDrawing {
     texts: [
       { text: heading, x: MARGIN, y: headingY, font: 'heading', ink: 'strong', align: 'left' },
       { text: versionLabel, x: versionX, y: headingY + 1, font: 'meta', ink: 'muted', align: 'left' },
-      ...placed.flatMap((panel) => headerTexts(panel, measure)),
+      ...placed.flatMap((panel) => headerTexts(panel, measure, input.label ?? VIEWER_TEXT.en)),
       ...drawnFrames.flatMap(({ texts }) => texts),
       ...links.flatMap(({ texts }) => texts),
     ],

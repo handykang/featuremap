@@ -6,6 +6,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Switch } from '../ui/switch'
 import { ThemeToggle } from '../ui/theme-toggle'
 import { Tooltip } from '../ui/tooltip'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useTheme } from '../lib/theme'
 import { cn } from '../lib/utils'
 import { Brand, type BrandLink } from './Brand'
 
@@ -50,6 +52,8 @@ export function TopControlBar({
   headerExtra,
   shareAction,
 }: TopControlBarProps) {
+  const t = useViewerText()
+  const { isFixed: isThemeFixed } = useTheme()
   const selectableTargets = versions.filter((option) => option.hasSnapshot)
   const canCompare = comparableBaseVersions.length > 0
 
@@ -57,7 +61,7 @@ export function TopControlBar({
     <header className="relative z-30 flex h-[52px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border bg-card px-3.5 max-md:gap-1.5 max-md:px-2.5 max-md:scrollbar-hide max-md:overflow-x-auto">
       <button
         type="button"
-        aria-label="Open sidebar"
+        aria-label={t('openSidebar')}
         onClick={onOpenSidebar}
         className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/70 text-foreground transition-colors hover:bg-muted active:scale-[0.96] md:hidden"
       >
@@ -66,7 +70,7 @@ export function TopControlBar({
       <div className="hidden min-w-0 shrink-0 items-center gap-2 md:flex">
         <Brand link={brandLink} />
         <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border-strong" />
-        <nav aria-label="Project breadcrumb" className="flex min-w-0 items-center gap-1.5">
+        <nav aria-label={t('breadcrumb')} className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-[13px] font-medium text-muted-foreground whitespace-nowrap" title={meta.name}>
             {meta.name}
           </span>
@@ -84,7 +88,7 @@ export function TopControlBar({
       <div className="flex min-w-0 flex-nowrap items-center gap-1.5 max-md:flex-1 md:shrink-0">
         <Select value={targetVersion} onValueChange={onTargetVersionChange}>
           <SelectTrigger className="h-8 min-w-[96px] gap-1 max-md:min-w-[68px] max-md:gap-0.5 max-md:px-1.5 rounded-lg border-border-strong bg-card px-2 font-mono text-[12px] font-semibold shadow-xs">
-            <SelectValue placeholder="Version" />
+            <SelectValue placeholder={t('version')} />
           </SelectTrigger>
           <SelectContent className="z-50 min-w-[172px] border border-border bg-popover text-popover-foreground shadow-lg">
             {selectableTargets.map((option) => (
@@ -93,7 +97,7 @@ export function TopControlBar({
                   <span>v{option.version}</span>
                   {option.isCurrent && (
                     <span className="rounded bg-accent px-1.5 py-0.5 font-sans text-[10px] font-semibold text-accent-foreground">
-                      latest
+                      {t('latest')}
                     </span>
                   )}
                 </span>
@@ -114,7 +118,7 @@ export function TopControlBar({
             checked={isDiffEnabled && canCompare}
             onCheckedChange={onDiffToggle}
             disabled={!canCompare}
-            ariaLabel="Toggle diff mode"
+            ariaLabel={t('toggleDiff')}
             className="[&_button]:h-4 [&_button]:w-7 [&_button]:px-0.5 [&_button>div]:size-3"
           />
           <span
@@ -124,14 +128,14 @@ export function TopControlBar({
             )}
           >
             <GitCompareArrows className="size-3.5 text-muted-foreground" />
-            Diff
+            {t('diff')}
           </span>
 
           {isDiffEnabled && canCompare && baseVersion && (
             <>
               <Select value={baseVersion} onValueChange={onBaseVersionChange}>
                 <SelectTrigger className="h-6 min-w-[74px] gap-1 max-md:min-w-[60px] max-md:gap-0.5 max-md:px-1 rounded-md border-border bg-muted/80 px-1.5 font-mono text-[11px] font-medium">
-                  <SelectValue placeholder="Base" />
+                  <SelectValue placeholder={t('base')} />
                 </SelectTrigger>
                 <SelectContent className="z-50 min-w-[140px] border border-border bg-popover text-popover-foreground shadow-lg">
                   {comparableBaseVersions.map((option) => (
@@ -143,15 +147,15 @@ export function TopControlBar({
               </Select>
               <div className="hidden items-center gap-1.5 border-l border-border pl-1.5 font-mono text-[11px] font-semibold whitespace-nowrap tabular-nums xl:inline-flex">
                 <span className="text-emerald-700 dark:text-emerald-300">
-                  +{diffSummary.cards.added} Added
+                  +{diffSummary.cards.added} {t('added')}
                 </span>
                 <span className="text-border-strong">·</span>
                 <span className="text-amber-700 dark:text-amber-300">
-                  ~{diffSummary.cards.changed} Changed
+                  ~{diffSummary.cards.changed} {t('changed')}
                 </span>
                 <span className="text-border-strong">·</span>
                 <span className="text-rose-700 dark:text-rose-300">
-                  −{diffSummary.cards.removed} Removed
+                  −{diffSummary.cards.removed} {t('removed')}
                 </span>
               </div>
             </>
@@ -165,26 +169,28 @@ export function TopControlBar({
         <button
           type="button"
           onClick={onOpenSearch}
-          aria-label="Search"
+          aria-label={t('search')}
           className="inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border border-border bg-muted/70 px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-[0.96]"
         >
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <Search className="size-3.5" />
-            <span className="hidden xl:inline">Search…</span>
+            <span className="hidden xl:inline">{t('searchHint')}</span>
           </span>
           <kbd className="hidden rounded border border-border-strong bg-card px-1.5 py-px font-mono text-[10px] font-medium text-foreground md:inline">
             ⌘K
           </kbd>
         </button>
 
-        <Tooltip content="Toggle light / dark theme" side="bottom">
-          <ThemeToggle
-            variant="circle"
-            start="top-right"
-            className="size-8 shrink-0 rounded-lg border border-border bg-muted/70 text-foreground transition-colors hover:bg-muted active:scale-[0.96]"
-            iconClassName="size-4"
-          />
-        </Tooltip>
+        {!isThemeFixed && (
+          <Tooltip content={t('toggleTheme')} side="bottom">
+            <ThemeToggle
+              variant="circle"
+              start="top-right"
+              className="size-8 shrink-0 rounded-lg border border-border bg-muted/70 text-foreground transition-colors hover:bg-muted active:scale-[0.96]"
+              iconClassName="size-4"
+            />
+          </Tooltip>
+        )}
       </div>
     </header>
   )
