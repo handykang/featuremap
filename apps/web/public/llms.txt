@@ -3,9 +3,9 @@
 > A feature and screen flow map that humans and AI agents read from the same JSON. Every screen is a card with 5W1H conditions, per-column views (Figma / web / app screenshots), lifecycle and agent bindings (routes, code refs, guards, tests). Strict schema: unknown fields are errors.
 
 - Repository: https://github.com/handykang/featuremap
-- Home page: https://handykang.github.io/featuremap/
-- Live demo: https://handykang.github.io/featuremap/demo/
-- This file: https://handykang.github.io/featuremap/llms.txt
+- Home page: https://featuremap.handykang.com/
+- Live demo: https://featuremap.handykang.com/demo/
+- This file: https://featuremap.handykang.com/llms.txt
 - JSON Schemas: packages/schema/schema/v1.json (single file), v1-config.json, v1-flow.json, v1-snapshot.json
 
 ## Layouts (both load into the same document)

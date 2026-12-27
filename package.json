@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "description": "Dual-readable feature and screen flow map for humans and AI agents",
   "license": "MIT",
+  "homepage": "https://featuremap.handykang.com/",
   "type": "module",
   "packageManager": "pnpm@10.18.3",
   "engines": {

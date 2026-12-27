@@ -5,22 +5,6 @@ export const LANGUAGE_KEY = 'featuremap:language'
 export const THEME_KEY = 'featuremap:theme'
 export const CHOSEN_LANGUAGE_PARAM = 'lang'
 
-const VIEWER_PARAMS = [
-  'dataset',
-  'flow',
-  'card',
-  'view',
-  'v',
-  'version',
-  'diff',
-  'base',
-  'story',
-  'storyview',
-  'replay',
-  'theme',
-  'cmdk',
-]
-
 export interface HomeVisit {
   page: Language
   search: string
@@ -59,7 +43,6 @@ export function demoLanguage({ search, browserLanguages, savedLanguage }: DemoVi
 export function resolveRedirect({ page, search, hash, browserLanguages, savedLanguage }: HomeVisit): string | null {
   const root = page === 'ko' ? '../' : './'
   const params = new URLSearchParams(search)
-  if (VIEWER_PARAMS.some((name) => params.has(name))) return `${root}demo/${search}${hash}`
   const chosen = parseLanguage(params.get(CHOSEN_LANGUAGE_PARAM))
   const preferred = page === 'ko' ? page : (parseLanguage(savedLanguage) ?? firstSupportedLanguage(browserLanguages))
   const language = chosen ?? preferred

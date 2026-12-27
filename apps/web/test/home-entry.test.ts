@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { sharedLinks } from './viewer-links'
 import { demoLanguage, parseLanguage, parseTheme, resolveRedirect, type HomeVisit } from '../src/home/entry'
 
 const visit = (overrides: Partial<HomeVisit> = {}): HomeVisit => ({
@@ -9,28 +8,6 @@ const visit = (overrides: Partial<HomeVisit> = {}): HomeVisit => ({
   browserLanguages: ['en-US'],
   savedLanguage: null,
   ...overrides,
-})
-
-describe('links shared before the demo moved', () => {
-  it.each(sharedLinks)('sends %s to the demo unchanged', (search) => {
-    expect(resolveRedirect(visit({ search }))).toBe(`./demo/${search}`)
-  })
-
-  it('keeps the hash and wins over the browser language', () => {
-    expect(resolveRedirect(visit({ search: '?card=landing', hash: '#x', browserLanguages: ['ko-KR'] }))).toBe('./demo/?card=landing#x')
-  })
-
-  it('reaches the demo from the Korean page too', () => {
-    expect(resolveRedirect(visit({ page: 'ko', search: '?view=list' }))).toBe('../demo/?view=list')
-  })
-
-  it.each(sharedLinks)('sends %s to the demo even when a language is named', (search) => {
-    expect(resolveRedirect(visit({ search: `${search}&lang=ko` }))).toBe(`./demo/${search}&lang=ko`)
-  })
-
-  it.each(['?utm_source=x', '?fbclid=1', '?viewer=1'])('leaves %s on the home page', (search) => {
-    expect(resolveRedirect(visit({ search }))).toBeNull()
-  })
 })
 
 describe('home page language', () => {
