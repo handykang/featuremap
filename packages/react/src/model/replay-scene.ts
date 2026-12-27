@@ -43,6 +43,7 @@ export const SCREEN_GAP = 16
 const CARD_ZOOM = 0.85
 const NARROW_CARD_ZOOM = 0.6
 const OVERVIEW_MAX_ZOOM = 1.2
+const SMALLEST_POINTER = 0.65
 
 function boundsOf(rects: readonly Rect[]): Rect {
   const x = Math.min(...rects.map((rect) => rect.x))
@@ -166,6 +167,10 @@ export function sceneAt(
     case 'wait':
       return resting
   }
+}
+
+export function pointerScale(screenWidth: number): number {
+  return Math.min(1, Math.max(SMALLEST_POINTER, screenWidth / WIDEST_SCREEN))
 }
 
 export interface ReplayFocus {

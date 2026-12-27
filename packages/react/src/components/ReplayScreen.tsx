@@ -8,7 +8,7 @@ import type { ReplayControls } from '../lib/hooks/use-replay-session'
 import { useSyncedVideo, useVideoSource, waitForVideoFrame } from '../lib/hooks/use-replay-video'
 import { cn } from '../lib/utils'
 import { pointerAt, type ReplayInput, type ReplayPointer } from '../model/replay-pointer'
-import { placeScreen, sceneAt, SCREEN_HEADER_HEIGHT } from '../model/replay-scene'
+import { placeScreen, pointerScale, sceneAt, SCREEN_HEADER_HEIGHT } from '../model/replay-scene'
 import { momentAt } from '../model/replay-timeline'
 import { CardThumbnail } from './CardThumbnail'
 import type { ReplayLayerProps } from './ReplayTrail'
@@ -73,7 +73,8 @@ export function ReplayScreen({ session, track, framing, ease, meta, camera, reso
               {card.code}
             </span>
           )}
-          <span className="truncate text-[13px] font-semibold tracking-tight text-foreground">{card.title}</span>
+          <span className="min-w-16 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground">{card.title}</span>
+          {pointer.input && <InputChip input={pointer.input} />}
         </div>
         <div className="relative min-h-0 flex-1 overflow-hidden bg-muted">
           {!isLoaded && (
@@ -92,25 +93,27 @@ export function ReplayScreen({ session, track, framing, ease, meta, camera, reso
               className={cn('absolute inset-0 size-full object-cover', !isLoaded && 'opacity-0')}
             />
           )}
-          <PointerMark pointer={pointer} />
         </div>
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ top: SCREEN_HEADER_HEIGHT }}>
+        <PointerMark pointer={pointer} scale={pointerScale(framing.screen.width)} />
       </div>
     </div>
   )
 }
 
-function PointerMark({ pointer: { position, pressProgress, input } }: { pointer: ReplayPointer }) {
+function PointerMark({ pointer: { position, isCursorVisible, pressProgress }, scale }: { pointer: ReplayPointer; scale: number }) {
   return (
     <div
       aria-hidden
       data-replay-pointer=""
-      className="pointer-events-none absolute"
-      style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%` }}
+      className="absolute size-0"
+      style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%`, transform: `scale(${scale})` }}
     >
       {pressProgress !== null && (
         <span
           data-replay-press=""
-          className="absolute -top-6 -left-6 size-12 rounded-full border-[3px] border-primary bg-primary/25"
+          className="absolute -top-6 -left-6 size-12 rounded-full border-[3px] border-primary bg-primary/15"
           style={{ opacity: 1 - pressProgress ** 2, transform: `scale(${0.35 + 0.75 * pressProgress})` }}
         />
       )}
@@ -118,7 +121,7 @@ function PointerMark({ pointer: { position, pressProgress, input } }: { pointer:
         width="22"
         height="26"
         viewBox="0 0 22 26"
-        className={cn('absolute -top-0.5 -left-0.5 drop-shadow-md', input?.kind === 'text' && 'opacity-0')}
+        className={cn('absolute -top-0.5 -left-0.5 max-w-none drop-shadow-md', !isCursorVisible && 'opacity-0')}
       >
         <path
           d="M2 2v18.5l4.9-4.4 3.1 7.3 3.6-1.5-3.1-7.2 6.7-.5z"
@@ -127,24 +130,25 @@ function PointerMark({ pointer: { position, pressProgress, input } }: { pointer:
           className="fill-zinc-950 stroke-white"
         />
       </svg>
-      {input && <InputChip input={input} isOnRight={position.x > 0.6} isNearBottom={position.y > 0.8} />}
     </div>
   )
 }
 
-function InputChip({ input, isOnRight, isNearBottom }: { input: ReplayInput; isOnRight: boolean; isNearBottom: boolean }) {
+function InputChip({ input }: { input: ReplayInput }) {
   const Icon = input.kind === 'text' ? TextCursorInput : Files
   return (
     <span
       data-testid="replay-input"
-      className={cn(
-        'absolute inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[13px] font-semibold whitespace-nowrap text-primary-foreground shadow-lg',
-        isOnRight ? 'right-2' : 'left-4',
-        isNearBottom ? 'bottom-4' : 'top-7',
-      )}
+      className="flex h-7 max-w-[65%] shrink-0 items-center gap-1.5 rounded-full bg-primary px-2.5 text-[13px] font-semibold whitespace-nowrap text-primary-foreground"
     >
       <Icon className="size-3.5 shrink-0" />
-      {input.kind === 'text' ? input.text : input.first}
+      {input.kind === 'text' ? (
+        <span className="flex min-w-0 justify-end overflow-hidden">
+          <span>{input.text}</span>
+        </span>
+      ) : (
+        <span className="truncate">{input.first}</span>
+      )}
       {input.kind === 'files' && input.more > 0 && <span className="opacity-75">+{input.more}</span>}
     </span>
   )

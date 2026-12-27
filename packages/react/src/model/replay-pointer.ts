@@ -6,6 +6,7 @@ export type ReplayInput = { kind: 'text'; text: string } | { kind: 'files'; firs
 
 export interface ReplayPointer {
   position: Point
+  isCursorVisible: boolean
   pressProgress: number | null
   input: ReplayInput | null
 }
@@ -34,13 +35,17 @@ export function pointerAt(
   ease: Easing = easeInOut,
 ): ReplayPointer {
   const current = steps[step]
-  if (!current) return { position: CENTER, pressProgress: null, input: null }
+  if (!current) return { position: CENTER, isCursorVisible: true, pressProgress: null, input: null }
   const { action } = current
-  const from = steps[step - 1]?.action ?? CENTER
+  const previous = steps[step - 1]?.action
+  const from = previous ?? CENTER
   const glide = ease(Math.min(1, Math.max(0, (videoTime - (action.at - GLIDE_SECONDS)) / GLIDE_SECONDS)))
+  const isRestingOnTypedText = previous?.type === 'type' && glide === 0
+  const isTyping = action.type === 'type' && videoTime >= action.at
   const press = (videoTime - action.at) / PRESS_SECONDS
   return {
     position: { x: from.x + (action.x - from.x) * glide, y: from.y + (action.y - from.y) * glide },
+    isCursorVisible: !isTyping && !isRestingOnTypedText,
     pressProgress: press >= 0 && press < 1 ? press : null,
     input: inputOf(action, videoTime),
   }

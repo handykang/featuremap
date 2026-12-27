@@ -473,7 +473,7 @@ So the four sample buttons and the upload button are demo furniture. In your own
 
 | Path | Shows |
 | --- | --- |
-| [`examples/photosorter`](examples/photosorter) | Real screenshots of the public PhotoSorter app, two versions (1.0.0 → 1.1.0) |
+| [`examples/photosorter`](examples/photosorter) | Real screenshots of the public PhotoSorter app, three versions (1.0.0 → 1.2.0) and a replay |
 | [`examples/chulgang`](examples/chulgang) | Korean sample (출강이오) with a branching canvas and 2.0.0 → 2.1.0 diff |
 | [`examples/multi-file`](examples/multi-file) | `featuremap.config.json` + `flows/*.json` + `versions/*.json` |
 | [`examples/single-file`](examples/single-file) | One `featuremap.json` |

@@ -3,7 +3,7 @@ import { computeCanvasLayout } from '../src/model/canvas-layout'
 import { jumpHalfway } from '../src/model/replay-easing'
 import { pointerAt } from '../src/model/replay-pointer'
 import { pointsOfPath, pointsUpTo, routeThroughCards, walkRoute } from '../src/model/replay-route'
-import { buildReplayTrack, focusAt, frameReplay, placeScreen, sceneAt } from '../src/model/replay-scene'
+import { buildReplayTrack, focusAt, frameReplay, placeScreen, pointerScale, sceneAt } from '../src/model/replay-scene'
 import { neighborSpeed, resolveReplayShortcut } from '../src/model/replay-shortcuts'
 import {
   buildReplayTimeline,
@@ -85,6 +85,19 @@ describe('replay pointer', () => {
     [4.8, { kind: 'text', text: '가나다라' }],
   ])('shows the typed text so far at %s seconds', (time, input) => {
     expect(pointerAt(REPLAY.steps, 1, time).input).toEqual(input)
+  })
+
+  it.each([
+    ['before typing', 1, 2.9, true],
+    ['while typing', 1, 3.5, false],
+    ['resting where the typed text is', 2, 9.2, false],
+    ['on the way to the next press', 2, 9.7, true],
+  ])('keeps the cursor off the typed text: %s', (_, step, time, isVisible) => {
+    expect(pointerAt(REPLAY.steps, step, time).isCursorVisible).toBe(isVisible)
+  })
+
+  it.each([[760, 1], [600, 600 / 760], [356, 0.65]])('fits the pointer to a %s px wide screen', (width, scale) => {
+    expect(pointerScale(width)).toBeCloseTo(scale)
   })
 
   it('counts the chosen files and then hides them', () => {

@@ -76,7 +76,7 @@ describe('replay on the map', () => {
     expect(fades).toEqual([null, '--fm-replay-stops', '--fm-replay-others'])
   })
 
-  it('shows what is typed next to the pointer', () => {
+  it('shows what is typed in the title bar, off the recorded screen', () => {
     show()
     open()
     key({ key: ' ' })
@@ -85,7 +85,10 @@ describe('replay on the map', () => {
     key({ key: ' ' })
     advance(1500)
 
-    expect(screen.getByTestId('replay-input').textContent).toMatch(/^가/)
+    const input = screen.getByTestId('replay-input')
+    expect(input.textContent).toMatch(/^가/)
+    expect(input.parentElement).toHaveTextContent('Login')
+    expect(document.querySelector('[data-replay-pointer]')).not.toContainElement(input)
   })
 
   it('leaves the camera to the person who drags the map until the next step', () => {

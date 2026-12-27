@@ -465,7 +465,7 @@ jobs:
 
 | 경로 | 내용 |
 | --- | --- |
-| [`examples/photosorter`](examples/photosorter) | 공개 앱 PhotoSorter 의 실제 스크린샷, 두 버전(1.0.0 → 1.1.0) |
+| [`examples/photosorter`](examples/photosorter) | 공개 앱 PhotoSorter 의 실제 스크린샷, 세 버전(1.0.0 → 1.2.0)과 재생 하나 |
 | [`examples/chulgang`](examples/chulgang) | 한국어 샘플(출강이오): 분기 캔버스, 2.0.0 → 2.1.0 diff |
 | [`examples/multi-file`](examples/multi-file) | `featuremap.config.json` + `flows/*.json` + `versions/*.json` |
 | [`examples/single-file`](examples/single-file) | `featuremap.json` 하나 |
