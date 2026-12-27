@@ -1,0 +1,177 @@
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { run } from '../src/cli.js'
+import { startDevServer, type DevServer } from '../src/dev-server.js'
+
+const SECRET = 'zq-secret'
+const DEVELOPER_TEXT = {
+  agent: { routes: [`/${SECRET}`], codeRefs: [`src/${SECRET}.ts`], guards: [SECRET], testRefs: [`${SECRET}.test.ts`] },
+  note: SECRET,
+  keywords: [SECRET],
+  code: SECRET,
+}
+
+function makeMap(lang: 'ko' | 'en') {
+  const card = {
+    id: 'home',
+    title: '첫 화면',
+    ...DEVELOPER_TEXT,
+    conditions: { who: ['guest'], what: '시작한다', when: '처음 왔을 때', where: SECRET, why: SECRET, how: SECRET, ifBlocked: SECRET },
+    views: { web: { image: 'shots/home.svg', path: `/${SECRET}` }, design: { node: SECRET, image: `shots/${SECRET}-design.svg` } },
+  }
+  const oldCard = { ...card, views: { web: { image: `shots/${SECRET}-old.svg` } } }
+  const flow = { id: 'main', title: '시작', edges: [] }
+  return {
+    schemaVersion: '1.0',
+    meta: {
+      name: '사진 정리',
+      lang,
+      frame: 'desktop',
+      currentVersion: '1.1.0',
+      columns: [
+        { key: 'web', label: '웹', kind: 'web' },
+        { key: 'design', label: 'Design', kind: 'figma' },
+      ],
+      audiences: { guest: { label: `${SECRET} guest` } },
+    },
+    versions: [
+      { version: '1.1.0', summary: SECRET },
+      { version: '1.0.0', summary: SECRET, snapshot: { flows: [{ ...flow, cards: [oldCard] }] } },
+    ],
+    flows: [{ ...flow, cards: [card] }],
+  }
+}
+
+async function makeSource(lang: 'ko' | 'en' = 'ko'): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'featuremap-reader-'))
+  await mkdir(path.join(root, 'shots'))
+  const image = '<svg xmlns="http://www.w3.org/2000/svg" />'
+  const images = ['shots/home.svg', `shots/${SECRET}-design.svg`, `shots/${SECRET}-old.svg`, 'logo.svg']
+  await Promise.all(images.map((file) => writeFile(path.join(root, file), image)))
+  await writeFile(path.join(root, 'featuremap.json'), JSON.stringify(makeMap(lang)))
+  return root
+}
+
+async function cli(cwd: string, ...argv: string[]) {
+  let stderr = ''
+  const code = await run(argv, { stdout: () => {}, stderr: (text) => (stderr += text), now: () => new Date('2026-12-22T00:00:00Z'), cwd })
+  return { code, stderr }
+}
+
+async function findLeaks(directory: string, words: readonly string[]): Promise<string[]> {
+  const files = (await readdir(directory, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
+  const leaks = await Promise.all(
+    files.map(async ({ parentPath, name }) => {
+      const file = path.join(parentPath, name)
+      const published = `${path.relative(directory, file)}\n${await readFile(file, 'utf8')}`
+      return words.some((word) => published.includes(word)) ? [path.relative(directory, file)] : []
+    }),
+  )
+  return leaks.flat()
+}
+
+describe('build --reader', () => {
+  let source: string
+  let out: string
+
+  beforeEach(async () => {
+    source = await makeSource()
+    out = path.join(source, 'site')
+  })
+
+  const build = (...options: string[]) => cli(source, 'build', 'featuremap.json', '-o', 'site', ...options)
+  const readIndex = () => readFile(path.join(out, 'index.html'), 'utf8')
+  const readBundle = async () => JSON.parse(await readFile(path.join(out, 'featuremap-bundle.json'), 'utf8'))
+
+  it('writes developer information only without --reader', async () => {
+    await build()
+    expect(await findLeaks(out, [SECRET])).toContain('featuremap-bundle.json')
+
+    await build('--reader')
+    expect(await findLeaks(out, [SECRET, source])).toEqual([])
+  })
+
+  it('copies only the images a reader sees', async () => {
+    await build('--reader')
+
+    expect(await readdir(path.join(out, 'featuremap-assets/shots'))).toEqual(['home.svg'])
+  })
+
+  it('passes home, logo and theme to the viewer', async () => {
+    const result = await build('--reader', '--home', '/', '--logo', 'logo.svg', '--theme', 'dark', '--base', '/featuremap/')
+
+    expect(result).toEqual({ code: 0, stderr: '' })
+    expect((await readBundle()).reader).toEqual({ theme: 'dark', home: '/', logo: './logo.svg' })
+    expect(await readdir(out)).toContain('logo.svg')
+    const html = await readIndex()
+    expect(html).toContain('<html lang="ko" class="dark">')
+    expect(html).toContain('<base href="/featuremap/" />')
+    expect(html).not.toContain('prefers-color-scheme')
+  })
+
+  it('follows the device theme by default', async () => {
+    await build('--reader')
+
+    expect((await readBundle()).reader).toEqual({ theme: 'system' })
+    expect(await readIndex()).toContain('prefers-color-scheme: dark')
+  })
+
+  it.each([
+    [['--theme', 'dark'], '--theme works only with --reader'],
+    [['--home', '/'], '--home works only with --reader'],
+    [['--reader', '--theme', 'blue'], '--theme must be'],
+    [['--reader', '--home', 'javascript:alert(1)'], '--home must be'],
+    [['--reader', '--home', ' javascript:alert(1)'], '--home must be'],
+    [['--reader', '--logo', 'missing.svg'], '--logo does not exist'],
+    [['--reader', '--logo', 'featuremap.json'], '--logo must be an image'],
+  ])('rejects %j', async (options, message) => {
+    const result = await build(...options)
+
+    expect(result.code).not.toBe(0)
+    expect(result.stderr).toContain(message)
+  })
+})
+
+describe('dev --reader', () => {
+  let server: DevServer | undefined
+  afterEach(async () => {
+    await server?.close()
+    server = undefined
+  })
+
+  async function start(theme: 'light' | 'dark'): Promise<string> {
+    const source = await makeSource()
+    server = await startDevServer({
+      target: path.join(source, 'featuremap.json'),
+      port: 0,
+      portExplicit: true,
+      host: '127.0.0.1',
+      reader: { theme, home: '/', logoFile: path.join(source, 'logo.svg') },
+    })
+    return server.url
+  }
+
+  it('serves only the files a reader sees', async () => {
+    const url = await start('dark')
+    const statusOf = async (file: string) => (await fetch(`${url}/__featuremap/assets/${file}`)).status
+
+    expect(await statusOf('shots/home.svg')).toBe(200)
+    expect(await statusOf('featuremap.json')).toBe(403)
+    expect(await statusOf(`shots/${SECRET}-old.svg`)).toBe(403)
+    expect(await (await fetch(`${url}/`)).text()).toContain('class="dark"')
+  })
+
+  it('serves the same public data and the logo', async () => {
+    const url = await start('light')
+    const data = await (await fetch(`${url}/__featuremap/data.json`)).text()
+
+    expect(data).not.toContain(SECRET)
+    const { reader } = JSON.parse(data) as { reader: { theme: string; home: string; logo: string } }
+    expect(reader).toMatchObject({ theme: 'light', home: '/' })
+    const logo = await fetch(new URL(reader.logo, `${url}/`))
+    expect(logo.status).toBe(200)
+    expect(logo.headers.get('content-type')).toContain('image/svg+xml')
+  })
+})

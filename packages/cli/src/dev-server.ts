@@ -4,7 +4,9 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { FeatureMapValidationError, formatIssue, resolveTarget, type ValidationIssue } from '@featuremap/schema'
-import { loadBundle, resolveAssetPath, toPayload, type BundlePayload } from './bundle.js'
+import { renderIndexHtml } from './index-html.js'
+import { collectAssetReferences, loadBundle, resolveAssetPath, toPayload, type BundlePayload } from './bundle.js'
+import { logoName, toReaderPayload, type ReaderOptions } from './reader-options.js'
 import { createSettledReload } from './settled-reload.js'
 import { resolveViewerDir } from './viewer-dir.js'
 
@@ -36,6 +38,7 @@ export interface DevServerOptions {
   port: number
   portExplicit: boolean
   host: string
+  reader?: ReaderOptions
   pollIntervalMs?: number
   onReload?: (payload: BundlePayload) => void
 }
@@ -58,9 +61,11 @@ function toIssues(error: unknown): ValidationIssue[] {
   return [{ path: '', message: error instanceof Error ? error.message : String(error) }]
 }
 
-async function loadPayload(target: string): Promise<BundlePayload> {
+async function loadPayload(target: string, reader: ReaderOptions | undefined): Promise<BundlePayload> {
   try {
-    return toPayload(await loadBundle(target), `${ASSET_PREFIX}`)
+    return toPayload(await loadBundle(target, reader !== undefined), ASSET_PREFIX, {
+      ...(reader ? { reader: toReaderPayload(reader, `${DEV_PREFIX}/`) } : {}),
+    })
   } catch (error) {
     return { ok: false, issues: toIssues(error) }
   }
@@ -126,12 +131,21 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const viewerDir = await resolveViewerDir()
   const { root } = await resolveTarget(options.target).catch(() => ({ root: path.resolve(options.target) }))
   const indexTemplate = await readFile(path.join(viewerDir, 'index.html'), 'utf8')
-  const indexHtml = indexTemplate.replace('<head>', '<head>\n    <script>window.__FEATUREMAP_DEV__ = true</script>')
+  const indexHtml = renderIndexHtml(indexTemplate, { theme: options.reader?.theme }).replace(
+    '<head>',
+    '<head>\n    <script>window.__FEATUREMAP_DEV__ = true</script>',
+  )
 
   const clients = new Set<http.ServerResponse>()
+  let readerFiles: ReadonlySet<string | null> = new Set()
+  const load = async () => {
+    const payload = await loadPayload(options.target, options.reader)
+    if (payload.ok) readerFiles = new Set(collectAssetReferences(payload.document).map((file) => resolveAssetPath(root, file)))
+    return payload
+  }
   const reload = await createSettledReload<BundlePayload>({
     readSignature: () => signature(options.target),
-    load: () => loadPayload(options.target),
+    load,
     onReload: (payload) => {
       options.onReload?.(payload)
       for (const client of clients) client.write(`event: update\ndata: ${payload.ok ? 'ok' : 'error'}\n\n`)
@@ -171,9 +185,15 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
       req.on('close', () => clients.delete(res))
       return
     }
+    const logoFile = options.reader?.logoFile
+    if (logoFile && pathname === `${DEV_PREFIX}/${logoName(logoFile)}`) {
+      await sendFile(res, logoFile, method === 'HEAD')
+      return
+    }
     if (pathname.startsWith(ASSET_PREFIX)) {
       const absolute = resolveAssetPath(root, pathname.slice(ASSET_PREFIX.length))
-      if (!absolute) res.writeHead(403).end('forbidden')
+      const isPrivate = options.reader !== undefined && !readerFiles.has(absolute)
+      if (!absolute || isPrivate) res.writeHead(403).end('forbidden')
       else await sendFile(res, absolute, method === 'HEAD')
       return
     }
