@@ -169,7 +169,7 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
-featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--concurrency <n>] [--config <file>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
@@ -226,7 +226,7 @@ featuremap build featuremap --reader --home / --theme dark --base /featuremap/ -
 | `--accent <#hex>` | Uses your product color for the buttons and highlights. The text on it becomes white or black, whichever is readable (4.5:1). Lines and focus rings get a darker or lighter shade when the color is too faint on the background (3:1), and `build` tells you. |
 | `--theme light\|dark\|system` | Fixes the theme, or follows the device (default `system`). |
 
-A card shows its image, `conditions.what` ("What you do here"), `conditions.when` ("When you see it"), `conditions.where` ("Where to open it") and the screens it leads to. A heading without text is left out. `build` lists the fields you filled in that readers do not see.
+A card shows its image, `conditions.what` ("What you do here"), `conditions.when` ("When you see it"), `conditions.where` ("Where to open it") and the screens it leads to. A heading without text is left out. `build` lists the fields you filled in that readers do not see. When the map records [where a screenshot came from](#where-a-screenshot-came-from), it also counts the ones on the page that are `rejected` or not `verified`; it does not stop the build.
 
 On a phone the page starts with the list, because a whole map is too small to read there, and a card shows the image of a `phone` column first. The Map tab starts at the first card. `view=list` or `view=canvas` in the address overrides the start.
 
@@ -321,6 +321,7 @@ export default {
 | --- | --- |
 | `baseUrl`, `viewport`, `deviceScaleFactor`, `isMobile`, `locale`, `timezone`, `theme` | How the page is opened. `locale` and `timezone` default to `meta.lang`. |
 | `now` | The time the page sees. Default `2026-01-01T03:00:00Z`. |
+| `environment`, `build` | What to write in `shot`. See [Where a screenshot came from](#where-a-screenshot-came-from). `environment` for everything or per column, `build` only for the whole config. |
 | `beforeOpen`, `afterOpen` | Steps before and after the address opens, with Playwright's `page` and `context`: mock an API, sign in, pick a file. |
 | `waitFor` | A selector that must be visible first. |
 | `mask`, `hide` | Selectors to cover with gray, or to leave out. Use them for maps, ads, toasts and carousels. |
@@ -336,6 +337,24 @@ You can run several `capture` commands on one map at the same time; they take tu
 Set them for everything, per `columns.<key>` or per `cards.<id>`; the most specific wins, while steps, `mask` and `hide` add up. `cards.<id>` also takes `path` and `skip`. An address on another site opens only when it is written here, not in the map.
 
 CSS animations, `Math.random` and the text cursor are held still, and the clock starts at `now`. If a page prints seconds, `mask` them. Fonts differ between operating systems, so retake on the same kind of machine. New images are PNG; an existing `.webp` stays WebP (lossless), but the GitHub mobile app may not show WebP. The config file runs as code, so do not run this command on a branch you do not trust.
+
+### Where a screenshot came from
+
+Every new image gets a fresh `views.<column>.shot`. It replaces the old one as a whole, so nothing about the previous image stays behind. An unchanged screen keeps what is there.
+
+| Field | What `capture` writes |
+| --- | --- |
+| `source`, `capturedAt` | `capture` and today |
+| `environment`, `build` | `--environment staging` and `--build 1.4.0-rc2`, or `environment` and `build` in the config (`environment` also per column). Left out when you do not set them; they are never guessed from Git. |
+| `verification` | `unchecked`. Change it to `verified` or `rejected` after you look at the image. |
+| `masked` | `true` only when a `mask` or `hide` selector found something visible on the screen, not counting iframes. It says that a part is covered, **not that the image is safe to publish**. |
+| `fingerprint` | A hash of the pixels before compression |
+
+**Update the [pull request comment action](#comment-changed-screens-on-a-pull-request) and other copies of featuremap before you retake.** Versions that do not know `shot` reject the whole map.
+
+**Smaller images:** convert an image that `capture` saved to lossy WebP, AVIF or JPG, change its `image` path in the map and leave `shot` alone. While the screen has the same fingerprint, `capture` reports it as unchanged. An older image without a fingerprint is saved once more first. When the screen does change, WebP is replaced by a lossless WebP, and AVIF or JPG by a new PNG; `capture` names the old file it no longer uses but does not delete it.
+
+**If you replace an image by hand with another picture, delete its `shot`.** Otherwise the old fingerprint can make `capture` treat a lossy image as unchanged.
 
 ## Before you open a pull request
 
@@ -545,7 +564,7 @@ These fields are optional. They are checked, and `featuremap query --story` read
 }
 ```
 
-`featuremap diff` ignores `shot`, so retaking a screenshot is not a change by itself. Older versions reject maps that use these fields. Update the CLI, the viewer and the commit SHA of the [pull request comment action](#comment-changed-screens-on-a-pull-request) before you use them.
+`featuremap capture` fills in `shot` for [every new image](#where-a-screenshot-came-from). `featuremap diff` ignores `shot`, so retaking a screenshot is not a change by itself. Older versions reject maps that use these fields. Update the CLI, the viewer and the commit SHA of the [pull request comment action](#comment-changed-screens-on-a-pull-request) before you use them.
 
 ### Versioning and diff
 

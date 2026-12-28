@@ -169,7 +169,7 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
-featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--concurrency <n>] [--config <file>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
@@ -218,7 +218,7 @@ featuremap build featuremap --reader --home / --theme dark --base /featuremap/ -
 | `--accent <#hex>` | 버튼과 강조 표시에 제품 색을 씁니다. 그 위의 글자는 흰색과 검은색 중 잘 읽히는 쪽(4.5:1)이 됩니다. 색이 배경에서 흐리면 선과 포커스 테두리는 더 진하거나 밝은 색(3:1)으로 바꾸고 `build` 가 알려 줍니다. |
 | `--theme light\|dark\|system` | 테마를 고정하거나 기기 설정을 따릅니다(기본값 `system`). |
 
-카드에는 이미지, `conditions.what`("이 화면에서 하는 일"), `conditions.when`("언제 보이나요"), `conditions.where`("어디서 여나요"), 여기서 갈 수 있는 화면이 나옵니다. 내용이 없는 항목은 제목도 나오지 않습니다. 적어 두었지만 읽기 모드에 나오지 않는 필드는 `build` 가 알려 줍니다.
+카드에는 이미지, `conditions.what`("이 화면에서 하는 일"), `conditions.when`("언제 보이나요"), `conditions.where`("어디서 여나요"), 여기서 갈 수 있는 화면이 나옵니다. 내용이 없는 항목은 제목도 나오지 않습니다. 적어 두었지만 읽기 모드에 나오지 않는 필드는 `build` 가 알려 줍니다. 지도에 [스크린샷의 출처](#스크린샷의-출처)가 적혀 있으면, 공개되는 이미지 중 `rejected` 이거나 `verified` 가 아닌 것의 수도 알려 줍니다. 빌드를 막지는 않습니다.
 
 휴대폰에서는 지도 전체가 너무 작아 읽을 수 없어서 목록으로 시작하고, 카드를 열면 `phone` 컬럼의 이미지를 먼저 보여 줍니다. 지도 탭은 첫 카드부터 보여 줍니다. 주소에 `view=list` 나 `view=canvas` 를 붙이면 시작 화면을 정할 수 있습니다.
 
@@ -313,6 +313,7 @@ export default {
 | --- | --- |
 | `baseUrl`, `viewport`, `deviceScaleFactor`, `isMobile`, `locale`, `timezone`, `theme` | 화면을 여는 방법. `locale` 과 `timezone` 의 기본값은 `meta.lang` 을 따릅니다. |
 | `now` | 화면이 보는 현재 시각. 기본값 `2026-01-01T03:00:00Z` |
+| `environment`, `build` | `shot` 에 적을 값. [스크린샷의 출처](#스크린샷의-출처)를 보세요. `environment` 는 전체나 열마다, `build` 는 설정 맨 위에만 적습니다. |
 | `beforeOpen`, `afterOpen` | 주소를 열기 전후의 준비 단계. Playwright 의 `page`, `context` 로 API 흉내, 로그인, 파일 고르기를 합니다. |
 | `waitFor` | 먼저 보여야 하는 요소 |
 | `mask`, `hide` | 회색으로 덮거나 숨길 요소. 지도, 광고, 알림, 자동으로 넘어가는 배너에 씁니다. |
@@ -328,6 +329,24 @@ export default {
 전체, `columns.<key>`, `cards.<id>` 에 적을 수 있고 더 자세한 쪽이 이깁니다. 준비 단계와 `mask`, `hide` 는 더해집니다. `cards.<id>` 에는 `path` 와 `skip` 도 쓸 수 있습니다. 다른 사이트 주소는 맵이 아니라 여기에 적었을 때만 엽니다.
 
 CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now` 부터 시작합니다. 초까지 보여 주는 화면은 `mask` 로 가리세요. 글꼴은 운영체제마다 달라서 같은 종류의 컴퓨터에서 찍어야 합니다. 새 이미지는 PNG 이고, 기존 `.webp` 는 무손실 WebP 로 유지합니다. 다만 GitHub 모바일 앱에서는 WebP 가 안 보일 수 있습니다. 설정 파일은 코드로 실행되니 믿을 수 없는 브랜치에서는 이 명령을 돌리지 마세요.
+
+### 스크린샷의 출처
+
+새 이미지를 저장할 때마다 `views.<column>.shot` 을 새로 적습니다. 통째로 바꾸므로 예전 이미지의 정보가 남지 않습니다. 그대로인 화면은 적힌 내용을 건드리지 않습니다.
+
+| 필드 | `capture` 가 적는 것 |
+| --- | --- |
+| `source`, `capturedAt` | `capture` 와 오늘 날짜 |
+| `environment`, `build` | `--environment staging`, `--build 1.4.0-rc2` 또는 설정 파일의 `environment`, `build`(`environment` 는 열마다 다르게 적을 수 있습니다). 정하지 않으면 적지 않고, Git 에서 추측하지도 않습니다. |
+| `verification` | `unchecked`. 이미지를 직접 본 뒤 `verified` 나 `rejected` 로 고치세요. |
+| `masked` | `mask` 나 `hide` 선택자가 화면에 보이는 것을 실제로 찾았을 때만 `true`. iframe 안은 세지 않습니다. 가린 부분이 있다는 뜻이지 **공개해도 안전하다는 보증이 아닙니다**. |
+| `fingerprint` | 압축하기 전 픽셀의 지문(해시) |
+
+**다시 찍기 전에 [PR 댓글 액션](#pr-에-바뀐-화면-댓글-달기)과 다른 곳에 설치한 featuremap 을 먼저 올리세요.** `shot` 을 모르는 버전은 지도 전체를 거부합니다.
+
+**용량 줄이기:** `capture` 가 저장한 이미지를 손실 WebP, AVIF, JPG 로 바꾸고 지도의 `image` 경로만 고치세요. `shot` 은 그대로 둡니다. 화면의 지문이 같으면 `capture` 가 바뀌지 않은 화면으로 봅니다. 지문이 없는 예전 이미지는 처음 한 번 다시 저장합니다. 화면이 정말 바뀌면 WebP 는 무손실 WebP 로, AVIF 와 JPG 는 새 PNG 로 저장합니다. 더는 쓰지 않는 예전 파일은 이름을 알려 주고 지우지는 않습니다.
+
+**이미지를 직접 다른 그림으로 바꿨다면 `shot` 을 지우세요.** 남겨 두면 손실 이미지는 예전 지문 때문에 바뀌지 않은 화면으로 볼 수 있습니다.
 
 ## PR 을 열기 전에
 
@@ -537,7 +556,7 @@ jobs:
 }
 ```
 
-`featuremap diff` 는 `shot` 을 보지 않으므로 다시 찍은 것만으로는 변경이 되지 않습니다. 예전 버전은 이 필드를 쓴 지도를 거부합니다. 쓰기 전에 CLI, 뷰어, [PR 댓글 액션](#pr-에-바뀐-화면-댓글-달기)의 커밋 SHA 를 먼저 올리세요.
+`shot` 은 `featuremap capture` 가 [새 이미지마다](#스크린샷의-출처) 채웁니다. `featuremap diff` 는 `shot` 을 보지 않으므로 다시 찍은 것만으로는 변경이 되지 않습니다. 예전 버전은 이 필드를 쓴 지도를 거부합니다. 쓰기 전에 CLI, 뷰어, [PR 댓글 액션](#pr-에-바뀐-화면-댓글-달기)의 커밋 SHA 를 먼저 올리세요.
 
 ### 버전 관리와 diff
 

@@ -43,6 +43,12 @@ const PAGES: Record<string, string> = {
     <div role="textbox" aria-label="rich" contenteditable="true"><p>문단 하나</p><p>문단 둘</p></div>
     <label>one line <input value="안녕"></label><button onclick="document.title = [...document.querySelectorAll('textarea,input')].map((field) => field.value).concat(document.querySelector('[contenteditable]').innerText).join('|')">Done</button>`,
   ),
+  '/colors': page('<div style="height:300px;background:linear-gradient(90deg,tomato,gold,teal)"></div>'),
+  '/profile': page(
+    `<p id="email">user@example.com</p><p id="unseen" style="visibility:hidden">hidden</p>
+    <p id="below" style="position:absolute;top:3000px">below</p><user-badge></user-badge>
+    <script>document.querySelector('user-badge').attachShadow({ mode: 'open' }).innerHTML = '<b class="nickname">sample</b>'</script>`,
+  ),
   '/login': page('<h1>로그인</h1>'),
 }
 

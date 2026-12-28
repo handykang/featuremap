@@ -20,6 +20,14 @@ export interface CaptureShot extends CaptureTarget {
   url: string
   baseUrl: string
   settings: ResolvedSettings
+  environment: string | undefined
+  build: string | undefined
+}
+
+export interface CaptureOverrides {
+  baseUrl?: string
+  environment?: string
+  build?: string
 }
 
 export interface CaptureSkip extends CaptureTarget {
@@ -65,7 +73,7 @@ export function planCaptures(
   document: FeatureMapDocument,
   config: CaptureConfig,
   selection: CaptureSelection,
-  baseUrlOverride: string | undefined,
+  overrides: CaptureOverrides,
   affectedCards?: ReadonlySet<string>,
 ): Array<CaptureShot | CaptureSkip> {
   const cardIds = document.flows.flatMap(({ cards }) => cards.map(({ id }) => id))
@@ -97,7 +105,8 @@ export function planCaptures(
       if (!address) return skip(`no address: set views.${column.key}.path or a path in the capture config`)
       if (ABSOLUTE_URL.test(address) && !HTTP_URL.test(address)) return skip(`not a web address: ${address}`)
 
-      const baseUrl = baseUrlOverride ?? ownValue(config.columns, column.key)?.baseUrl ?? config.baseUrl
+      const columnSettings = ownValue(config.columns, column.key)
+      const baseUrl = overrides.baseUrl ?? columnSettings?.baseUrl ?? config.baseUrl
       if (!baseUrl) {
         throw new UsageError('featuremap capture: pass --base-url <url> or set baseUrl in the capture config')
       }
@@ -107,7 +116,9 @@ export function planCaptures(
         return skip(`on another site: put this path in the capture config to allow it: ${address}`)
       }
       const settings = resolveSettings(config, document.meta, column, cardSettings)
-      return [{ kind: 'shot', ...target, url, baseUrl, settings }]
+      const environment = overrides.environment ?? columnSettings?.environment ?? config.environment
+      const build = overrides.build ?? config.build
+      return [{ kind: 'shot', ...target, url, baseUrl, settings, environment, build }]
     }),
   )
 }

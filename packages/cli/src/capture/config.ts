@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Column, Meta } from '@featuremap/schema'
+import { ShotSchema, type Column, type Meta } from '@featuremap/schema'
 import type { BrowserContext, LaunchOptions, Locator, Page } from 'playwright'
 import { z } from 'zod'
 import { UsageError } from '../io.js'
@@ -38,6 +38,7 @@ export interface CaptureSettings {
 
 export interface ColumnCaptureSettings extends CaptureSettings {
   baseUrl?: string
+  environment?: string
 }
 
 export interface CardCaptureSettings extends CaptureSettings {
@@ -78,6 +79,8 @@ export interface AffectedSettings {
 
 export interface CaptureConfig extends CaptureSettings {
   baseUrl?: string
+  environment?: string
+  build?: string
   concurrency?: number
   launchOptions?: LaunchOptions
   columns?: Record<string, ColumnCaptureSettings>
@@ -162,11 +165,15 @@ const AffectedSettingsSchema = z
   })
   .strict()
 
+const { environment: EnvironmentSchema, build: BuildSchema } = ShotSchema.shape
+
 const CaptureConfigSchema = SettingsSchema.extend({
   baseUrl: HttpUrlSchema.optional(),
+  environment: EnvironmentSchema,
+  build: BuildSchema,
   concurrency: z.number().int().positive().optional(),
   launchOptions: z.custom<LaunchOptions>((value) => typeof value === 'object' && value !== null).optional(),
-  columns: z.record(z.string(), SettingsSchema.extend({ baseUrl: HttpUrlSchema.optional() }).strict()).optional(),
+  columns: z.record(z.string(), SettingsSchema.extend({ baseUrl: HttpUrlSchema.optional(), environment: EnvironmentSchema }).strict()).optional(),
   cards: z
     .record(z.string(), SettingsSchema.extend({ path: z.string().min(1), skip: z.string().min(1) }).partial().strict())
     .optional(),
@@ -189,6 +196,13 @@ export function parseCaptureConfig(raw: unknown, displayName: string): CaptureCo
   if (parsed.success) return parsed.data
   const issues = parsed.error.issues.map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
   throw new UsageError(`${displayName} is not a valid capture config\n${issues.join('\n')}`)
+}
+
+export function parseShotLabels(labels: { environment?: string; build?: string }): { environment?: string; build?: string } {
+  const parsed = ShotSchema.pick({ environment: true, build: true }).safeParse(labels)
+  if (parsed.success) return parsed.data
+  const [issue] = parsed.error.issues
+  throw new UsageError(`featuremap capture: --${issue!.path.join('.')} ${issue!.message}`)
 }
 
 export async function loadCaptureConfig(root: string, explicitFile: string | undefined, command = 'capture'): Promise<CaptureConfig> {

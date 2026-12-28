@@ -2,7 +2,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import type { HiddenField } from '@featuremap/schema'
-import { loadBundle, resolveAssetPath, toPayload } from '../bundle.js'
+import { loadBundle, resolveAssetPath, toPayload, type LoadedBundle } from '../bundle.js'
 import { nameAssetsByContent } from '../content-names.js'
 import { renderIndexHtml, toReaderPage } from '../index-html.js'
 import { requirePath, UsageError, type CliIo } from '../io.js'
@@ -42,6 +42,12 @@ async function prepareOutDir(out: string, sourceRoot: string): Promise<void> {
 
 function describeHiddenField({ field, cards }: HiddenField): string {
   return `${field} (${cards} card${cards === 1 ? '' : 's'})`
+}
+
+function describeUnconfirmedImages({ hiddenFields, unconfirmedImages: { rejected, unverified } }: LoadedBundle): string[] {
+  const recordsShots = hiddenFields.some(({ field }) => field === 'views.shot')
+  const parts = [...(rejected > 0 ? [`${rejected} rejected`] : []), ...(unverified > 0 ? [`${unverified} not verified`] : [])]
+  return recordsShots && parts.length > 0 ? [`screenshots on the reader page to check: ${parts.join(', ')}`] : []
 }
 
 function describeAccent(reader: ReaderOptions | undefined): string[] {
@@ -102,7 +108,7 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
     versions: bundle.document.versions.length,
     assets: bundle.assets.length,
     missingAssets: bundle.missingAssets,
-    ...(reader ? { hiddenFields: bundle.hiddenFields } : {}),
+    ...(reader ? { hiddenFields: bundle.hiddenFields, unconfirmedImages: bundle.unconfirmedImages } : {}),
   }
   if (values.json) {
     io.stdout(`${JSON.stringify({ built: true, ...summary }, null, 2)}\n`)
@@ -112,7 +118,7 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
       `✓ built ${bundle.document.meta.name} -> ${path.relative(io.cwd, out) || '.'} (${summary.flows} flows, ${summary.versions} versions, ${summary.assets} files)\n`,
     )
     if (bundle.hiddenFields.length > 0) io.stdout(`  not on the reader page: ${bundle.hiddenFields.map(describeHiddenField).join(', ')}\n`)
-    for (const note of describeAccent(reader)) io.stdout(`  ${note}\n`)
+    for (const note of [...describeUnconfirmedImages(bundle), ...describeAccent(reader)]) io.stdout(`  ${note}\n`)
   }
   return 0
 }

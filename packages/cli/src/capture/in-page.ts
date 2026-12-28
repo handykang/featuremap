@@ -42,6 +42,30 @@ export async function decodeInPage(images: Array<string | null>) {
   return Promise.all(images.map((image) => (image === null ? null : decode(image).catch(() => null))))
 }
 
+export function findStyled(selectors: string[]): Element[] {
+  const roots: Array<Document | ShadowRoot> = [document]
+  const found: Element[] = []
+  for (const root of roots) {
+    for (const element of root.querySelectorAll('*')) if (element.shadowRoot) roots.push(element.shadowRoot)
+    for (const selector of selectors) {
+      try {
+        found.push(...root.querySelectorAll(selector))
+      } catch {
+        continue
+      }
+    }
+  }
+  return found
+}
+
+export function isAnyOnScreen(elements: Element[]): boolean {
+  return elements.some((element) => {
+    const { top, bottom, left, right, width, height } = element.getBoundingClientRect()
+    const isInView = width > 0 && height > 0 && bottom > 0 && right > 0 && top < window.innerHeight && left < window.innerWidth
+    return isInView && element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  })
+}
+
 export async function convertInPage({ base64, type }: { base64: string; type: 'image/png' | 'image/webp' }): Promise<string> {
   const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
   const bitmap = await createImageBitmap(new Blob([bytes]))

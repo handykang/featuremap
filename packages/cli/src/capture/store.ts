@@ -1,6 +1,6 @@
 import { access, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { FLOWS_DIR_NAME, type FeatureMapDocument, type Flow, type ResolvedTarget } from '@featuremap/schema'
+import { FLOWS_DIR_NAME, type FeatureMapDocument, type Flow, type ResolvedTarget, type View } from '@featuremap/schema'
 import { isLocalImage, listLocalImages, resolveAssetPath } from '../bundle.js'
 import { UsageError } from '../io.js'
 import { imageFormatOf } from './image-format.js'
@@ -9,9 +9,12 @@ import type { CaptureTarget } from './plan.js'
 export const DEFAULT_SHOTS_DIR = 'shots'
 const DEFAULT_EXTENSION = '.png'
 
+export type Shot = NonNullable<View['shot']>
+
 interface RawView {
   image?: string
   checkedAt?: string
+  shot?: Shot
 }
 
 interface RawFlow {
@@ -20,6 +23,10 @@ interface RawFlow {
 
 async function exists(file: string): Promise<boolean> {
   return access(file).then(() => true, () => false)
+}
+
+async function isFile(file: string): Promise<boolean> {
+  return stat(file).then((info) => info.isFile(), () => false)
 }
 
 export function fileNamePart(text: string): string {
@@ -33,15 +40,29 @@ export async function writeAtomically(file: string, content: string | Uint8Array
   await rename(temporary, file)
 }
 
-function countUses(root: string, flows: Iterable<Flow>, file: string): number {
-  return listLocalImages(flows).filter((reference) => resolveAssetPath(root, reference) === file).length
-}
-
-export async function chooseImagePath(root: string, document: FeatureMapDocument, target: CaptureTarget): Promise<string> {
+function countUses(root: string, document: FeatureMapDocument, file: string): number {
   const releasedFlows = document.versions.flatMap(({ snapshot }) =>
     snapshot && typeof snapshot === 'object' ? snapshot.flows : [],
   )
-  const usesOf = (file: string) => countUses(root, document.flows, file) + countUses(root, releasedFlows, file)
+  const countIn = (flows: Iterable<Flow>) =>
+    listLocalImages(flows).filter((reference) => resolveAssetPath(root, reference) === file).length
+  return countIn(document.flows) + countIn(releasedFlows)
+}
+
+export async function findUnusedImage(
+  root: string,
+  document: FeatureMapDocument,
+  previous: string | undefined,
+  next: string,
+): Promise<string | undefined> {
+  if (!previous || previous === next || !isLocalImage(previous)) return undefined
+  const file = resolveAssetPath(root, previous)
+  const isOnlyUse = file !== null && countUses(root, document, file) === 1
+  return isOnlyUse && (await isFile(file)) ? previous : undefined
+}
+
+export async function chooseImagePath(root: string, document: FeatureMapDocument, target: CaptureTarget): Promise<string> {
+  const usesOf = (file: string) => countUses(root, document, file)
   const current = target.image && isLocalImage(target.image) ? target.image : undefined
   const currentFile = current ? resolveAssetPath(root, current) : null
   const hasSupportedFormat = current !== undefined && imageFormatOf(current) !== undefined
@@ -60,8 +81,7 @@ export async function chooseImagePath(root: string, document: FeatureMapDocument
 
 export async function readCurrentImage(root: string, target: CaptureTarget): Promise<Buffer | null> {
   const file = target.image && isLocalImage(target.image) ? resolveAssetPath(root, target.image) : null
-  const isFile = file !== null && (await stat(file).then((info) => info.isFile(), () => false))
-  return isFile ? readFile(file) : null
+  return file !== null && (await isFile(file)) ? readFile(file) : null
 }
 
 async function flowFiles({ kind, root, entry }: ResolvedTarget): Promise<string[]> {
@@ -97,10 +117,10 @@ export function markChecked(resolved: ResolvedTarget, target: CaptureTarget, che
 export async function saveShot(
   resolved: ResolvedTarget,
   target: CaptureTarget,
-  shot: { image: string; bytes: Uint8Array; checkedAt: string },
+  { bytes, ...view }: { image: string; bytes: Uint8Array; checkedAt: string; shot: Shot },
 ): Promise<void> {
-  const file = resolveAssetPath(resolved.root, shot.image)
-  if (!file) throw new UsageError(`featuremap capture: image path leaves the featuremap directory: ${shot.image}`)
-  await writeAtomically(file, shot.bytes)
-  await updateView(resolved, target, { image: shot.image, checkedAt: shot.checkedAt })
+  const file = resolveAssetPath(resolved.root, view.image)
+  if (!file) throw new UsageError(`featuremap capture: image path leaves the featuremap directory: ${view.image}`)
+  await writeAtomically(file, bytes)
+  await updateView(resolved, target, view)
 }
