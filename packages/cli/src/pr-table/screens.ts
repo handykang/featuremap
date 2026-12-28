@@ -9,6 +9,7 @@ import {
   type ResolvedTarget,
 } from '@featuremap/schema'
 import { isLocalImage, resolveAssetPath } from '../bundle.js'
+import type { IsSameScreen } from '../capture/same-screen.js'
 import { listFilesAt, readFileAt, type Repository } from '../git/repository.js'
 
 export interface ChangedScreen {
@@ -21,7 +22,7 @@ export interface ChangedScreen {
 
 type ReadImage = (reference: string) => Promise<Buffer | null>
 
-interface MapState {
+export interface MapState {
   document: FeatureMapDocument
   readImage: ReadImage
 }
@@ -34,7 +35,15 @@ function withoutVersions(entry: Buffer): string {
   }
 }
 
-async function loadMapAt(repository: Repository, sha: string, { kind, entry }: ResolvedTarget): Promise<MapState | null> {
+export function readMapFiles(document: FeatureMapDocument, { root }: ResolvedTarget): MapState {
+  const readImage: ReadImage = async (reference) => {
+    const file = resolveAssetPath(root, reference)
+    return file ? readFile(file).catch(() => null) : null
+  }
+  return { document, readImage }
+}
+
+export async function loadMapAt(repository: Repository, sha: string, { kind, entry }: ResolvedTarget): Promise<MapState | null> {
   const inRepository = (file: string) => path.posix.join(repository.folder, file)
   const entryName = path.basename(entry)
   const files = new Set(await listFilesAt(repository, sha))
@@ -71,28 +80,28 @@ function listScreens(state: MapState | null) {
   return new Map(screens.map((screen) => [screen.key, screen]))
 }
 
-export async function findChangedScreens(
-  document: FeatureMapDocument,
-  resolved: ResolvedTarget,
-  repository: Repository,
-  sha: string,
-): Promise<ChangedScreen[]> {
-  const readCurrent: ReadImage = async (reference) => {
-    const file = resolveAssetPath(resolved.root, reference)
-    return file ? readFile(file).catch(() => null) : null
-  }
-  const past = await loadMapAt(repository, sha, resolved)
+export async function findChangedScreens(past: MapState | null, current: MapState): Promise<ChangedScreen[]> {
   const before = listScreens(past)
-  const after = listScreens({ document, readImage: readCurrent })
+  const after = listScreens(current)
 
   const changed: ChangedScreen[] = []
   for (const key of new Set([...after.keys(), ...before.keys()])) {
-    const [old, current] = [before.get(key), after.get(key)]
-    const { cardId, title, column } = (current ?? old)!
+    const [old, latest] = [before.get(key), after.get(key)]
+    const { cardId, title, column } = (latest ?? old)!
     const oldImage = old ? await past!.readImage(old.image) : null
-    const currentImage = current ? await readCurrent(current.image) : null
-    const isSame = oldImage === currentImage || (oldImage !== null && currentImage !== null && oldImage.equals(currentImage))
-    if (!isSame) changed.push({ cardId, title, column, before: oldImage, after: currentImage })
+    const latestImage = latest ? await current.readImage(latest.image) : null
+    const isSame = oldImage === latestImage || (oldImage !== null && latestImage !== null && oldImage.equals(latestImage))
+    if (!isSame) changed.push({ cardId, title, column, before: oldImage, after: latestImage })
   }
   return changed
+}
+
+export async function leaveOutSameScreens(changed: readonly ChangedScreen[], isSameScreen: IsSameScreen): Promise<ChangedScreen[]> {
+  const kept: ChangedScreen[] = []
+  for (const screen of changed) {
+    const { before, after } = screen
+    const isSame = before !== null && after !== null && (await isSameScreen(before, after))
+    if (!isSame) kept.push(screen)
+  }
+  return kept
 }
