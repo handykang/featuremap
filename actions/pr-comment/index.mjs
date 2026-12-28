@@ -20175,24 +20175,24 @@ async function discoverSnapshotReference(root, version2) {
     return null;
   }
 }
-async function loadReplays(root, issues) {
-  const replays = [];
-  for (const name of await listJsonFiles(path.join(root, REPLAYS_DIR_NAME))) {
-    const displayName = `${REPLAYS_DIR_NAME}/${name}`;
-    const json2 = await readJson(path.join(root, REPLAYS_DIR_NAME, name), displayName);
+async function loadFolder(root, folder, schema, issues) {
+  const loaded = [];
+  for (const name of await listJsonFiles(path.join(root, folder))) {
+    const displayName = `${folder}/${name}`;
+    const json2 = await readJson(path.join(root, folder, name), displayName);
     if (!json2.ok) {
       issues.push(json2.issue);
       continue;
     }
-    const parsed = parseWith(ReplayFileSchema, json2.value, displayName);
+    const parsed = parseWith(schema, json2.value, displayName);
     if (!parsed.ok) {
       issues.push(...parsed.issues);
       continue;
     }
-    const { $schema: _ignored, ...replay } = parsed.value;
-    replays.push(replay);
+    const { $schema: _ignored, ...content } = parsed.value;
+    loaded.push(content);
   }
-  return replays;
+  return loaded;
 }
 async function loadDirectory(target) {
   const issues = [];
@@ -20202,23 +20202,8 @@ async function loadDirectory(target) {
   const config2 = parseWith(FeatureMapConfigSchema, configJson.value, CONFIG_FILE_NAME);
   if (!config2.ok)
     throw new FeatureMapValidationError(config2.issues);
-  const flows = [];
-  for (const name of await listJsonFiles(path.join(target.root, FLOWS_DIR_NAME))) {
-    const displayName = `${FLOWS_DIR_NAME}/${name}`;
-    const json2 = await readJson(path.join(target.root, FLOWS_DIR_NAME, name), displayName);
-    if (!json2.ok) {
-      issues.push(json2.issue);
-      continue;
-    }
-    const parsed = parseWith(FlowFileSchema, json2.value, displayName);
-    if (!parsed.ok) {
-      issues.push(...parsed.issues);
-      continue;
-    }
-    const { $schema: _ignored, ...flow } = parsed.value;
-    flows.push(flow);
-  }
-  const replays = await loadReplays(target.root, issues);
+  const flows = await loadFolder(target.root, FLOWS_DIR_NAME, FlowFileSchema, issues);
+  const replays = await loadFolder(target.root, REPLAYS_DIR_NAME, ReplayFileSchema, issues);
   const versions = await resolveSnapshots(target.root, config2.value.versions, issues);
   if (issues.length > 0)
     throw new FeatureMapValidationError(issues);

@@ -1,5 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+import type { ZodType } from 'zod'
 import { FeatureMapValidationError, type ValidationIssue } from './errors.js'
 import {
   FeatureMapConfigSchema,
@@ -9,7 +10,6 @@ import {
   SnapshotFileSchema,
   type FeatureMapDocument,
   type Flow,
-  type Replay,
   type VersionEntry,
 } from './schema.js'
 import { parseFeatureMap, parseWith } from './validate.js'
@@ -156,24 +156,29 @@ async function discoverSnapshotReference(root: string, version: string): Promise
   }
 }
 
-async function loadReplays(root: string, issues: ValidationIssue[]): Promise<Replay[]> {
-  const replays: Replay[] = []
-  for (const name of await listJsonFiles(path.join(root, REPLAYS_DIR_NAME))) {
-    const displayName = `${REPLAYS_DIR_NAME}/${name}`
-    const json = await readJson(path.join(root, REPLAYS_DIR_NAME, name), displayName)
+async function loadFolder<T extends { $schema?: string | undefined }>(
+  root: string,
+  folder: string,
+  schema: ZodType<T>,
+  issues: ValidationIssue[],
+): Promise<Array<Omit<T, '$schema'>>> {
+  const loaded: Array<Omit<T, '$schema'>> = []
+  for (const name of await listJsonFiles(path.join(root, folder))) {
+    const displayName = `${folder}/${name}`
+    const json = await readJson(path.join(root, folder, name), displayName)
     if (!json.ok) {
       issues.push(json.issue)
       continue
     }
-    const parsed = parseWith(ReplayFileSchema, json.value, displayName)
+    const parsed = parseWith(schema, json.value, displayName)
     if (!parsed.ok) {
       issues.push(...parsed.issues)
       continue
     }
-    const { $schema: _ignored, ...replay } = parsed.value
-    replays.push(replay)
+    const { $schema: _ignored, ...content } = parsed.value
+    loaded.push(content)
   }
-  return replays
+  return loaded
 }
 
 async function loadDirectory(target: ResolvedTarget): Promise<FeatureMapDocument> {
@@ -184,24 +189,8 @@ async function loadDirectory(target: ResolvedTarget): Promise<FeatureMapDocument
   const config = parseWith(FeatureMapConfigSchema, configJson.value, CONFIG_FILE_NAME)
   if (!config.ok) throw new FeatureMapValidationError(config.issues)
 
-  const flows: Flow[] = []
-  for (const name of await listJsonFiles(path.join(target.root, FLOWS_DIR_NAME))) {
-    const displayName = `${FLOWS_DIR_NAME}/${name}`
-    const json = await readJson(path.join(target.root, FLOWS_DIR_NAME, name), displayName)
-    if (!json.ok) {
-      issues.push(json.issue)
-      continue
-    }
-    const parsed = parseWith(FlowFileSchema, json.value, displayName)
-    if (!parsed.ok) {
-      issues.push(...parsed.issues)
-      continue
-    }
-    const { $schema: _ignored, ...flow } = parsed.value
-    flows.push(flow)
-  }
-
-  const replays = await loadReplays(target.root, issues)
+  const flows = await loadFolder(target.root, FLOWS_DIR_NAME, FlowFileSchema, issues)
+  const replays = await loadFolder(target.root, REPLAYS_DIR_NAME, ReplayFileSchema, issues)
   const versions = await resolveSnapshots(target.root, config.value.versions, issues)
   if (issues.length > 0) throw new FeatureMapValidationError(issues)
 
