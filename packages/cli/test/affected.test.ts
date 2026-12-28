@@ -324,9 +324,11 @@ describe('featuremap capture --affected', () => {
     const browser: CaptureBrowser = {
       shoot: async ({ cardId }) => {
         shot.push(cardId)
-        return { ok: true, png: Buffer.from(cardId) }
+        return { ok: true, png: Buffer.from(cardId), isMasked: false }
       },
-      encode: async (bytes) => ({ bytes, isSameAsBefore: false }),
+      isSameScreen: async () => false,
+      decode: async (image) => ({ width: 1, pixels: image.toString('base64') }),
+      encode: async (bytes) => bytes,
       close: async () => undefined,
     }
     const { io, output } = makeIo(root)

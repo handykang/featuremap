@@ -146,6 +146,33 @@ describe('build --reader', () => {
     expect((await build()).stdout).not.toContain('not on the reader page')
   })
 
+  it('counts the screenshots nobody has confirmed, once the map records where they came from', async () => {
+    const file = path.join(source, 'featuremap.json')
+    const writeShots = async (...shots: Array<Record<string, string> | undefined>) => {
+      const map = makeMap('ko')
+      const [card] = map.flows[0]!.cards
+      const cards = shots.map((shot, index) => ({
+        ...card,
+        id: `card${index}`,
+        views: {
+          web: { image: `https://example.com/${index}.png`, ...(shot ? { shot } : {}) },
+          design: { image: 'shots/home.svg', shot: { verification: 'rejected' } },
+        },
+      }))
+      await writeFile(file, JSON.stringify({ ...map, flows: [{ ...map.flows[0], cards }] }))
+    }
+
+    expect((await build('--reader')).stdout).not.toContain('to check')
+
+    await writeShots({ verification: 'rejected' }, { verification: 'unchecked' }, { source: 'manual' }, undefined, { verification: 'verified' })
+    expect((await build('--reader')).stdout).toContain('screenshots on the reader page to check: 1 rejected, 3 not verified\n')
+    expect(JSON.parse((await build('--reader', '--json')).stdout).unconfirmedImages).toEqual({ rejected: 1, unverified: 3 })
+    expect((await build()).stdout).not.toContain('to check')
+
+    await writeShots({ verification: 'verified' })
+    expect((await build('--reader')).stdout).not.toContain('to check')
+  })
+
   it('leaves out the code highlighter, which only the developer page uses', async () => {
     await build('--reader')
     expect(await readdir(path.join(out, 'assets'))).not.toContain('highlight')

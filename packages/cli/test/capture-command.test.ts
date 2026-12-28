@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadFeatureMap } from '@featuremap/schema'
 import type { CaptureBrowser, ShotOutcome } from '../src/capture/browser.js'
+import { fingerprintOf } from '../src/capture/fingerprint.js'
 import { lockFileOf, withMapLock } from '../src/capture/map-lock.js'
 import { captureCommand } from '../src/commands/capture.js'
 import { formatDate } from '../src/io.js'
@@ -44,13 +45,18 @@ beforeEach(async () => {
   await writeFile(path.join(root, 'shots/cart.png'), 'old cart')
 })
 
-function fakeBrowser(screens: Record<string, string | { fail: string }>): CaptureBrowser {
+const decodeFake = (image: Buffer) => ({ width: 1, pixels: image.toString('base64') })
+const fakeFingerprint = (screen: string) => fingerprintOf(decodeFake(Buffer.from(screen)))
+
+function fakeBrowser(screens: Record<string, string | { fail: string }>, isMasked = false): CaptureBrowser {
   return {
     shoot: async ({ cardId }): Promise<ShotOutcome> => {
       const screen = screens[cardId] ?? { fail: 'not stubbed' }
-      return typeof screen === 'string' ? { ok: true, png: Buffer.from(screen) } : { ok: false, reason: screen.fail }
+      return typeof screen === 'string' ? { ok: true, png: Buffer.from(screen), isMasked } : { ok: false, reason: screen.fail }
     },
-    encode: async (png, _format, previous) => ({ bytes: png, isSameAsBefore: previous?.equals(png) ?? false }),
+    isSameScreen: async (before, after) => before.equals(after),
+    decode: async (image) => decodeFake(image),
+    encode: async (png) => png,
     close: async () => undefined,
   }
 }
@@ -85,7 +91,7 @@ describe('capture', () => {
     expect(await readText('shots/cart.png')).toBe('new cart')
     const [home, cart] = (await loadFeatureMap(root)).flows[0]!.cards
     expect(home!.views!.web!.checkedAt).toBe('2026-01-01')
-    expect(cart!.views!.web).toEqual({ path: '/cart', image: 'shots/cart.png', checkedAt: '2026-12-26' })
+    expect(cart!.views!.web).toMatchObject({ path: '/cart', image: 'shots/cart.png', checkedAt: '2026-12-26' })
   })
 
   it('dates a card the first time it is checked, even when its screen is the same', async () => {
@@ -198,6 +204,120 @@ describe('capture', () => {
   })
 })
 
+describe('where a screenshot came from', () => {
+  const oldShot = { source: 'manual', environment: 'production', build: '0.9', capturedAt: '2026-01-01', verification: 'verified', masked: true }
+
+  async function writeHome(web: Record<string, unknown>): Promise<void> {
+    await writeJson('flows/main.json', { ...flow, cards: [{ id: 'home', title: 'Home', views: { web } }] })
+  }
+
+  const readHome = async () => (await loadFeatureMap(root)).flows[0]!.cards[0]!.views!.web!
+
+  it('replaces everything the map said about the old image', async () => {
+    await writeHome({ ...view('home').web, shot: oldShot })
+
+    await capture({ home: 'new home' })
+
+    expect((await readHome()).shot).toEqual({
+      source: 'capture',
+      capturedAt: '2026-12-26',
+      verification: 'unchecked',
+      masked: false,
+      fingerprint: fakeFingerprint('new home'),
+    })
+  })
+
+  it('keeps what a person wrote while the screen stays the same', async () => {
+    await writeHome({ ...view('home').web, shot: oldShot })
+    const before = await readText('flows/main.json')
+
+    const result = await capture(unchanged, '--environment', 'staging', '--build', '2.0')
+
+    expect(result.stdout).toContain('0 saved, 1 unchanged')
+    expect(await readText('flows/main.json')).toBe(before)
+  })
+
+  it('writes the environment and the build of a new image', async () => {
+    await writeHome(view('home').web)
+    await writeFile(path.join(root, 'featuremap.capture.mjs'), `export default { environment: 'staging', build: '1.0' }`)
+
+    await capture({ home: 'new home' }, '--build', '2.0-rc1')
+
+    expect((await readHome()).shot).toMatchObject({ environment: 'staging', build: '2.0-rc1' })
+  })
+
+  it.each([
+    ['--environment', 'https://staging.example.com'],
+    ['--environment', ''],
+    ['--build', ''],
+  ])('refuses %s "%s" before it opens a browser', async (option, value) => {
+    await expect(capture(unchanged, option, value)).rejects.toThrow(`featuremap capture: ${option} `)
+  })
+
+  it('says when something on the screen was covered', async () => {
+    await writeHome(view('home').web)
+    const io = { stdout: () => undefined, stderr: () => undefined, now: () => CAPTURE_DAY, cwd: root }
+
+    await captureCommand([root, ...BASE], io, async () => fakeBrowser({ home: 'new home' }, true))
+
+    expect((await readHome()).shot!.masked).toBe(true)
+  })
+})
+
+describe('an image that a person compressed', () => {
+  const SCREEN = 'same screen!'
+  const asJpeg = (text: string) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(text)])
+  const sameSizeJpeg = asJpeg('small one')
+
+  async function setImage(image: string, bytes: Buffer, fingerprint?: string): Promise<void> {
+    await writeFile(path.join(root, image), bytes)
+    const shot = fingerprint ? { shot: { source: 'capture', verification: 'verified', fingerprint } } : {}
+    const web = { path: '/', image, checkedAt: '2026-01-01', ...shot }
+    await writeJson('flows/main.json', { ...flow, cards: [{ id: 'home', title: 'Home', views: { web } }] })
+  }
+
+  it('is unchanged while the screen has the recorded fingerprint', async () => {
+    await setImage('shots/home.jpg', sameSizeJpeg, fakeFingerprint(SCREEN))
+    const before = await readText('flows/main.json')
+
+    const result = await capture({ home: SCREEN })
+
+    expect(result.stdout).toBe('= home · web: unchanged\n0 saved, 1 unchanged, 0 skipped, 0 failed\n')
+    expect(await readText('flows/main.json')).toBe(before)
+  })
+
+  it.each([
+    ['the screen changed', 'shots/home.jpg', sameSizeJpeg, fakeFingerprint('other screen')],
+    ['no fingerprint is recorded', 'shots/home.jpg', sameSizeJpeg, undefined],
+    ['the image has another size', 'shots/home.jpg', asJpeg('cut'), fakeFingerprint(SCREEN)],
+    ['the image is not a lossy one', 'shots/home.png', Buffer.from('other  image'), fakeFingerprint(SCREEN)],
+  ])('is taken again when %s', async (_reason, image, bytes, fingerprint) => {
+    await setImage(image, bytes, fingerprint)
+
+    expect((await capture({ home: SCREEN })).stdout).toContain('1 saved, 0 unchanged')
+  })
+
+  it('names the old file it leaves behind', async () => {
+    await setImage('shots/home.jpg', sameSizeJpeg)
+
+    const { stdout } = await capture({ home: SCREEN }, '--json')
+
+    expect(JSON.parse(stdout).results).toEqual([
+      { card: 'home', column: 'web', status: 'saved', image: 'shots/home-web.png', unusedImage: 'shots/home.jpg' },
+    ])
+    expect(await readdir(path.join(root, 'shots'))).toContain('home.jpg')
+  })
+
+  it('does not call a file unused while a released version shows it', async () => {
+    await setImage('shots/home.jpg', sameSizeJpeg)
+    const released = JSON.parse(await readText('flows/main.json'))
+    await writeJson('featuremap.config.json', { ...JSON.parse(await readText('featuremap.config.json')), versions: [{ version: '1.0.0' }] })
+    await writeJson('versions/1.0.0.json', { schemaVersion: '1.0', version: '1.0.0', flows: [released] })
+
+    expect((await capture({ home: SCREEN })).stdout).not.toContain('no longer used')
+  })
+})
+
 describe('capture day', () => {
   const { TZ } = process.env
   afterEach(() => {
@@ -226,7 +346,7 @@ describe('capture concurrency', () => {
         most = Math.max(most, open)
         await new Promise((resolve) => setImmediate(resolve))
         open -= 1
-        return { ok: true, png: Buffer.from('screen') }
+        return { ok: true, png: Buffer.from('screen'), isMasked: false }
       },
     }
     const io = { stdout: () => undefined, stderr: () => undefined, now: () => CAPTURE_DAY, cwd: root }

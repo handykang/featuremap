@@ -3,18 +3,20 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { loadFeatureMap, resolveTarget, type FeatureMapDocument, type ResolvedTarget } from '@featuremap/schema'
 import { openPlaywrightBrowser, type CaptureBrowser, type OpenCaptureBrowser, type ShotOutcome } from '../capture/browser.js'
-import { loadCaptureConfig } from '../capture/config.js'
+import { loadCaptureConfig, parseShotLabels } from '../capture/config.js'
+import { fingerprintOf, isCompressedCopy } from '../capture/fingerprint.js'
 import { imageFormatOf } from '../capture/image-format.js'
 import { withMapLock } from '../capture/map-lock.js'
 import { planCaptures, type CaptureShot, type CaptureSkip, type CaptureTarget } from '../capture/plan.js'
 import { readAhead } from '../capture/read-ahead.js'
-import { chooseImagePath, markChecked, readCurrentImage, saveShot } from '../capture/store.js'
+import { chooseImagePath, findUnusedImage, markChecked, readCurrentImage, saveShot, type Shot } from '../capture/store.js'
 import { AFFECTED_OPTIONS, describeBlindSpots, reportAffectedCards } from '../git/affected.js'
 import { assertHttpUrl, formatDate, requirePath, UsageError, type CliIo } from '../io.js'
 
+type Kept = { status: 'saved'; image: string; unusedImage?: string } | { status: 'unchanged'; image: string }
+
 export type CaptureResult = { card: string; column: string } & (
-  | { status: 'saved'; image: string }
-  | { status: 'unchanged'; image: string }
+  | Kept
   | { status: 'skipped'; reason: string }
   | { status: 'failed'; reason: string }
 )
@@ -26,7 +28,7 @@ function describe(result: CaptureResult): string {
   const name = `${result.card} · ${result.column}`
   switch (result.status) {
     case 'saved':
-      return `✓ ${name}: saved ${result.image}`
+      return `✓ ${name}: saved ${result.image}${result.unusedImage ? ` (${result.unusedImage} is no longer used)` : ''}`
     case 'unchanged':
       return `= ${name}: unchanged`
     case 'skipped':
@@ -36,10 +38,11 @@ function describe(result: CaptureResult): string {
   }
 }
 
-type Attempt = ShotOutcome | { skipped: string }
+type Attempt = { shot: CaptureShot; outcome: ShotOutcome } | { skipped: string }
+type Taken = Extract<ShotOutcome, { ok: true }>
 
-function attempt(browser: CaptureBrowser, item: CaptureShot | CaptureSkip): Promise<Attempt> {
-  return item.kind === 'skip' ? Promise.resolve({ skipped: item.reason }) : browser.shoot(item)
+async function attempt(browser: CaptureBrowser, item: CaptureShot | CaptureSkip): Promise<Attempt> {
+  return item.kind === 'skip' ? { skipped: item.reason } : { shot: item, outcome: await browser.shoot(item) }
 }
 
 async function keepAttempt(
@@ -51,12 +54,12 @@ async function keepAttempt(
 ): Promise<CaptureResult> {
   const identity = { card: item.cardId, column: item.column }
   if ('skipped' in attempted) return { ...identity, status: 'skipped', reason: attempted.skipped }
-  if (!attempted.ok) return { ...identity, status: 'failed', reason: attempted.reason }
+  const { shot, outcome } = attempted
+  if (!outcome.ok) return { ...identity, status: 'failed', reason: outcome.reason }
 
   try {
     const resolved = await resolveTarget(target)
-    const { png } = attempted
-    const kept = await withMapLock(resolved.entry, () => keepShot(resolved, target, item, png, browser, checkedAt))
+    const kept = await withMapLock(resolved.entry, () => keepShot(resolved, target, shot, outcome, browser, checkedAt))
     return { ...identity, ...kept }
   } catch (error) {
     return { ...identity, status: 'failed', reason: `could not save: ${error instanceof Error ? error.message : String(error)}` }
@@ -67,26 +70,53 @@ function findView({ flows }: FeatureMapDocument, { cardId, column }: CaptureTarg
   return flows.flatMap(({ cards }) => cards).find(({ id }) => id === cardId)?.views?.[column]
 }
 
+async function readChange(
+  browser: CaptureBrowser,
+  png: Buffer,
+  previous: Buffer | null,
+  recordedFingerprint: string | undefined,
+): Promise<{ fingerprint: string } | 'unchanged'> {
+  if (previous && (await browser.isSameScreen(previous, png))) return 'unchanged'
+  const decoded = await browser.decode(png)
+  if (!decoded) throw new Error('the browser could not decode its own screenshot')
+  const fingerprint = fingerprintOf(decoded)
+  if (!previous || recordedFingerprint !== fingerprint) return { fingerprint }
+  const before = { bytes: previous, decoded: await browser.decode(previous), fingerprint: recordedFingerprint }
+  return isCompressedCopy(before, { decoded, fingerprint }) ? 'unchanged' : { fingerprint }
+}
+
 async function keepShot(
   resolved: ResolvedTarget,
   target: string,
-  planned: CaptureTarget,
-  png: Buffer,
+  planned: CaptureShot,
+  { png, isMasked }: Taken,
   browser: CaptureBrowser,
   checkedAt: string,
-): Promise<{ status: 'saved' | 'unchanged'; image: string }> {
+): Promise<Kept> {
   const document = await loadFeatureMap(target)
   const view = findView(document, planned)
   const item = { ...planned, image: view?.image }
   const image = await chooseImagePath(resolved.root, document, item)
   const previous = await readCurrentImage(resolved.root, item)
-  const { bytes, isSameAsBefore } = await browser.encode(png, imageFormatOf(image) ?? 'image/png', previous)
-  if (isSameAsBefore) {
+  const change = await readChange(browser, png, previous, view?.shot?.fingerprint)
+  if (change === 'unchanged') {
     if (!view?.checkedAt) await markChecked(resolved, item, checkedAt)
     return { status: 'unchanged', image: item.image ?? image }
   }
-  await saveShot(resolved, item, { image, bytes, checkedAt })
-  return { status: 'saved', image }
+  const { environment, build } = planned
+  const shot: Shot = {
+    source: 'capture',
+    ...(environment !== undefined ? { environment } : {}),
+    ...(build !== undefined ? { build } : {}),
+    capturedAt: checkedAt,
+    verification: 'unchecked',
+    masked: isMasked,
+    fingerprint: change.fingerprint,
+  }
+  const bytes = await browser.encode(png, imageFormatOf(image) ?? 'image/png')
+  const unusedImage = await findUnusedImage(resolved.root, document, item.image, image)
+  await saveShot(resolved, item, { image, bytes, checkedAt, shot })
+  return { status: 'saved', image, ...(unusedImage ? { unusedImage } : {}) }
 }
 
 async function captureAll(
@@ -129,6 +159,8 @@ export async function captureCommand(
       flow: { type: 'string', multiple: true, default: [] },
       column: { type: 'string', multiple: true, default: [] },
       'base-url': { type: 'string' },
+      environment: { type: 'string' },
+      build: { type: 'string' },
       config: { type: 'string' },
       concurrency: { type: 'string' },
       affected: { type: 'boolean', default: false },
@@ -138,6 +170,7 @@ export async function captureCommand(
   })
   const target = path.resolve(io.cwd, requirePath(positionals, 'capture'))
   assertHttpUrl(values['base-url'], 'capture')
+  const labels = parseShotLabels({ environment: values.environment, build: values.build })
 
   const onlyForAffected = { '--since': values.since, '--repo': values.repo, '--ignore': values.ignore[0], '--shared': values.shared[0] }
   const [misplaced] = Object.entries(onlyForAffected).find(([, value]) => value !== undefined) ?? []
@@ -153,7 +186,7 @@ export async function captureCommand(
     ? await reportAffectedCards(document, resolved, values, { command: 'capture', cwd: io.cwd, settings: config.affected })
     : undefined
   const affectedIds = affected && new Set(affected.cards.map(({ id }) => id))
-  const plan = planCaptures(document, config, selection, values['base-url'], affectedIds)
+  const plan = planCaptures(document, config, selection, { baseUrl: values['base-url'], ...labels }, affectedIds)
   if (affected && !values.json) io.stderr(describeBlindSpots(affected))
 
   const report = (result: CaptureResult) => {

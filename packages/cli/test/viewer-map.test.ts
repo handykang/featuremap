@@ -14,7 +14,7 @@ const everything = { cards: [], flows: [], columns: [] }
 describe('the map of the viewer that pnpm viewer:table photographs', () => {
   it('has an address for every screen it lists', async () => {
     const document = await loadFeatureMap(path.join(viewerMap, 'featuremap.json'))
-    const plan = planCaptures(document, await loadCaptureConfig(viewerMap, undefined), everything, 'http://127.0.0.1:1')
+    const plan = planCaptures(document, await loadCaptureConfig(viewerMap, undefined), everything, { baseUrl: 'http://127.0.0.1:1' })
 
     expect(plan.filter(({ kind }) => kind === 'skip')).toEqual([])
     expect(plan.map(({ cardId, column }) => `${cardId} ${column}`)).toEqual([

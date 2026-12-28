@@ -5,6 +5,7 @@ import {
   loadFeatureMap,
   resolveTarget,
   toReaderDocument,
+  type Column,
   type FeatureMapDocument,
   type Flow,
   type HiddenField,
@@ -35,6 +36,12 @@ export interface LoadedBundle {
   assets: string[]
   missingAssets: string[]
   hiddenFields: HiddenField[]
+  unconfirmedImages: UnconfirmedImages
+}
+
+export interface UnconfirmedImages {
+  rejected: number
+  unverified: number
 }
 
 const EXTERNAL_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
@@ -74,6 +81,20 @@ export function resolveAssetPath(root: string, reference: string): string | null
   return absolute
 }
 
+export function countUnconfirmedImages({ flows }: FeatureMapDocument, columns: readonly Column[]): UnconfirmedImages {
+  const verdicts = new Map<string, Set<string | undefined>>()
+  for (const { views } of flows.flatMap(({ cards }) => cards)) {
+    for (const { key } of columns) {
+      const { image, shot } = views?.[key] ?? {}
+      if (image) verdicts.set(image, (verdicts.get(image) ?? new Set()).add(shot?.verification))
+    }
+  }
+  const images = [...verdicts.values()]
+  const rejected = images.filter((found) => found.has('rejected')).length
+  const verified = images.filter((found) => found.size === 1 && found.has('verified')).length
+  return { rejected, unverified: images.length - rejected - verified }
+}
+
 export async function loadBundle(targetPath: string, isReader = false): Promise<LoadedBundle> {
   const loaded = await loadFeatureMap(targetPath)
   const document = isReader ? toReaderDocument(loaded) : loaded
@@ -86,7 +107,14 @@ export async function loadBundle(targetPath: string, isReader = false): Promise<
     if (exists) assets.push(assetName(reference))
     else missingAssets.push(reference)
   }
-  return { document, root, assets, missingAssets, hiddenFields: isReader ? listFieldsHiddenFromReaders(loaded) : [] }
+  return {
+    document,
+    root,
+    assets,
+    missingAssets,
+    hiddenFields: isReader ? listFieldsHiddenFromReaders(loaded) : [],
+    unconfirmedImages: countUnconfirmedImages(loaded, document.meta.columns),
+  }
 }
 
 export function toPayload(bundle: LoadedBundle, assetBase: string, options: { title?: string; reader?: ReaderPayload } = {}): BundlePayload {
