@@ -38,7 +38,9 @@
             "desktop": {
               "path": "/"
             },
-            "phone": null
+            "phone": {
+              "path": "/"
+            }
           },
           "agent": {
             "codeRefs": [
@@ -46,7 +48,9 @@
               "packages/react/src/components/CanvasBoard.tsx",
               "packages/react/src/components/CardThumbnail.tsx",
               "packages/react/src/components/TopControlBar.tsx",
-              "packages/react/src/components/SidebarNav.tsx"
+              "packages/react/src/components/SidebarNav.tsx",
+              "packages/react/src/components/CardImage.tsx",
+              "packages/react/src/components/badges.tsx"
             ]
           }
         },
@@ -68,7 +72,8 @@
           "agent": {
             "codeRefs": [
               "packages/react/src/components/ListView.tsx",
-              "packages/react/src/components/ScreenSurfacePreview.tsx"
+              "packages/react/src/components/ScreenSurfacePreview.tsx",
+              "packages/react/src/components/ShotInfo.tsx"
             ]
           }
         },
@@ -139,6 +144,71 @@
               "packages/react/src/components/ReaderBar.tsx"
             ]
           }
+        },
+        {
+          "id": "column",
+          "code": "V6",
+          "title": "열 고르기",
+          "subtitle": "휴대폰 열만 볼 때",
+          "position": {
+            "col": 0,
+            "row": 2
+          },
+          "views": {
+            "desktop": {
+              "path": "/?column=phone"
+            },
+            "phone": null
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/CoverColumnSelect.tsx",
+              "packages/react/src/components/CardThumbnail.tsx"
+            ]
+          }
+        },
+        {
+          "id": "story-preview",
+          "code": "V7",
+          "title": "스토리라인 미리보기",
+          "subtitle": "열마다 이미지가 다른 카드를 이었을 때",
+          "position": {
+            "col": 1,
+            "row": 2
+          },
+          "views": {
+            "desktop": {
+              "path": "/?story=product-list&story=cart&story=payment&storyview=1"
+            },
+            "phone": null
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/StoryPreview.tsx"
+            ]
+          }
+        },
+        {
+          "id": "reader-broken",
+          "code": "V8",
+          "title": "읽기 모드, 깨진 이미지",
+          "subtitle": "한 열의 이미지를 불러오지 못할 때",
+          "position": {
+            "col": 2,
+            "row": 2
+          },
+          "views": {
+            "desktop": {
+              "path": "/?card=receipt"
+            },
+            "phone": null
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ReaderCard.tsx",
+              "packages/react/src/components/CardImage.tsx"
+            ]
+          }
         }
       ],
       "edges": [
@@ -153,6 +223,18 @@
         {
           "from": "reader",
           "to": "phone-list"
+        },
+        {
+          "from": "canvas",
+          "to": "column"
+        },
+        {
+          "from": "canvas",
+          "to": "story-preview"
+        },
+        {
+          "from": "reader",
+          "to": "reader-broken"
         }
       ]
     }

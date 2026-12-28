@@ -7,6 +7,7 @@ export default {
   cards: readerUrl
     ? {
         reader: { path: `${readerUrl}/?card=product-list` },
+        'reader-broken': { path: `${readerUrl}/?card=receipt` },
         'phone-list': { path: `${readerUrl}/` },
       }
     : {},

@@ -67,12 +67,24 @@
             "web": {
               "path": "/products",
               "image": "shots/list-web.svg",
-              "checkedAt": "2025-12-20"
+              "checkedAt": "2025-12-20",
+              "shot": {
+                "source": "capture",
+                "environment": "staging",
+                "build": "2.0.0-rc1",
+                "capturedAt": "2025-12-20",
+                "verification": "verified"
+              }
             },
             "phone": {
               "path": "/products",
               "image": "shots/list-phone.svg",
-              "checkedAt": "2025-12-20"
+              "checkedAt": "2025-12-20",
+              "shot": {
+                "environment": "staging",
+                "capturedAt": "2025-12-20",
+                "verification": "unchecked"
+              }
             }
           },
           "agent": {
@@ -111,7 +123,12 @@
             "web": {
               "path": "/products/mug",
               "image": "shots/detail-web.svg",
-              "checkedAt": "2025-12-20"
+              "checkedAt": "2025-12-20",
+              "shot": {
+                "source": "manual",
+                "environment": "local",
+                "verification": "rejected"
+              }
             },
             "phone": {
               "path": "/products/mug"
@@ -124,6 +141,32 @@
             "codeRefs": [
               "src/pages/product-detail.tsx"
             ]
+          }
+        },
+        {
+          "id": "wishlist",
+          "code": "A3",
+          "title": "찜한 상품",
+          "subtitle": "대표 이미지는 휴대폰",
+          "cover": "phone",
+          "position": {
+            "col": 2,
+            "row": 0
+          },
+          "conditions": {
+            "who": [
+              "member"
+            ]
+          },
+          "views": {
+            "web": {
+              "path": "/wishlist",
+              "image": "shots/list-web.svg"
+            },
+            "phone": {
+              "path": "/wishlist",
+              "image": "shots/list-phone.svg"
+            }
           }
         }
       ],
@@ -260,6 +303,66 @@
             "codeRefs": [
               "src/pages/order-done.tsx"
             ]
+          }
+        },
+        {
+          "id": "receipt",
+          "code": "B4",
+          "title": "영수증",
+          "subtitle": "웹 이미지 파일이 깨짐",
+          "position": {
+            "col": 0,
+            "row": 1
+          },
+          "conditions": {
+            "who": [
+              "member"
+            ]
+          },
+          "views": {
+            "web": {
+              "path": "/receipt",
+              "image": "shots/unreadable-web.svg"
+            },
+            "phone": {
+              "path": "/receipt",
+              "image": "shots/cart-phone.svg"
+            }
+          }
+        },
+        {
+          "id": "refund-guide",
+          "code": "B5",
+          "title": "환불 안내",
+          "subtitle": "화면 없이 설명만",
+          "kind": "guide",
+          "position": {
+            "col": 1,
+            "row": 1
+          },
+          "conditions": {
+            "who": [
+              "member"
+            ]
+          }
+        },
+        {
+          "id": "staff-notice",
+          "code": "B6",
+          "title": "직원 알림",
+          "subtitle": "어느 화면에도 없음",
+          "position": {
+            "col": 2,
+            "row": 1
+          },
+          "conditions": {
+            "who": [
+              "member"
+            ]
+          },
+          "views": {
+            "web": null,
+            "phone": null
           }
         }
       ],
