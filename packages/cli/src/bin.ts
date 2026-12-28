@@ -10,8 +10,6 @@ const exitCode = await run(process.argv.slice(2), {
   cwd: process.cwd(),
 })
 process.exitCode = exitCode
-process.stdout.write('', () => {
-  process.stderr.write('', () => {
-    setTimeout(() => process.exit(), LEFTOVER_CHILD_GRACE_MS).unref()
-  })
-})
+setInterval(() => {
+  if (process.stdout.writableLength + process.stderr.writableLength === 0) process.exit()
+}, LEFTOVER_CHILD_GRACE_MS).unref()
