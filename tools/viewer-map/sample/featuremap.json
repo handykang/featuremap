@@ -385,5 +385,50 @@
       "version": "1.0.0",
       "title": "첫 버전"
     }
+  ],
+  "stories": [
+    {
+      "id": "first-order",
+      "title": "첫 주문",
+      "subtitle": "목록으로 돌아와 하나 더 담기",
+      "steps": [
+        {
+          "card": "product-list"
+        },
+        {
+          "card": "product-detail"
+        },
+        {
+          "card": "product-list",
+          "column": "phone"
+        },
+        {
+          "card": "cart"
+        },
+        {
+          "card": "payment"
+        },
+        {
+          "card": "order-done"
+        }
+      ]
+    },
+    {
+      "id": "order-again",
+      "title": "다시 주문",
+      "subtitle": "찜한 상품에서 시작",
+      "steps": [
+        {
+          "card": "wishlist",
+          "column": "web"
+        },
+        {
+          "card": "cart"
+        },
+        {
+          "card": "payment"
+        }
+      ]
+    }
   ]
 }

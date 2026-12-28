@@ -209,6 +209,98 @@
               "packages/react/src/components/CardImage.tsx"
             ]
           }
+        },
+        {
+          "id": "saved-story",
+          "code": "V9",
+          "title": "저장된 스토리라인",
+          "subtitle": "같은 카드가 두 번 나오는 여정",
+          "position": {
+            "col": 0,
+            "row": 3
+          },
+          "views": {
+            "desktop": {
+              "path": "/?storyline=first-order"
+            },
+            "phone": {
+              "path": "/?storyline=first-order"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/CanvasView.tsx",
+              "packages/react/src/components/CanvasBoard.tsx",
+              "packages/react/src/components/SidebarStories.tsx",
+              "packages/react/src/components/StepNumber.tsx"
+            ]
+          }
+        },
+        {
+          "id": "saved-story-list",
+          "code": "V10",
+          "title": "저장된 스토리라인, 목록",
+          "subtitle": "단계 순서대로 펼친 화면",
+          "position": {
+            "col": 1,
+            "row": 3
+          },
+          "views": {
+            "desktop": {
+              "path": "/?storyline=first-order&view=list"
+            },
+            "phone": null
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ListView.tsx",
+              "packages/react/src/components/StepNumber.tsx"
+            ]
+          }
+        },
+        {
+          "id": "reader-story",
+          "code": "V11",
+          "title": "읽기 모드, 스토리라인",
+          "subtitle": "순서대로 넘겨 보는 카드",
+          "position": {
+            "col": 2,
+            "row": 3
+          },
+          "views": {
+            "desktop": {
+              "path": "/?storyline=first-order&card=product-list&step=3"
+            },
+            "phone": null
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ReaderShell.tsx",
+              "packages/react/src/components/ReaderCard.tsx"
+            ]
+          }
+        },
+        {
+          "id": "reader-story-list",
+          "code": "V12",
+          "title": "읽기 모드, 스토리라인 목록",
+          "subtitle": "휴대폰에서 스토리라인을 골랐을 때",
+          "position": {
+            "col": 3,
+            "row": 3
+          },
+          "views": {
+            "desktop": null,
+            "phone": {
+              "path": "/?storyline=first-order"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ReaderList.tsx",
+              "packages/react/src/components/ReaderFlowMenu.tsx"
+            ]
+          }
         }
       ],
       "edges": [
@@ -235,6 +327,22 @@
         {
           "from": "reader",
           "to": "reader-broken"
+        },
+        {
+          "from": "canvas",
+          "to": "saved-story"
+        },
+        {
+          "from": "saved-story",
+          "to": "saved-story-list"
+        },
+        {
+          "from": "reader",
+          "to": "reader-story"
+        },
+        {
+          "from": "reader-story",
+          "to": "reader-story-list"
         }
       ]
     }
