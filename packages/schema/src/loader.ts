@@ -8,6 +8,7 @@ import {
   FlowFileSchema,
   ReplayFileSchema,
   SnapshotFileSchema,
+  StoryFileSchema,
   type FeatureMapDocument,
   type Flow,
   type VersionEntry,
@@ -18,6 +19,7 @@ export const CONFIG_FILE_NAME = 'featuremap.config.json'
 export const FLOWS_DIR_NAME = 'flows'
 export const VERSIONS_DIR_NAME = 'versions'
 export const REPLAYS_DIR_NAME = 'replays'
+export const STORIES_DIR_NAME = 'stories'
 
 export type TargetKind = 'file' | 'directory'
 
@@ -191,11 +193,18 @@ async function loadDirectory(target: ResolvedTarget): Promise<FeatureMapDocument
 
   const flows = await loadFolder(target.root, FLOWS_DIR_NAME, FlowFileSchema, issues)
   const replays = await loadFolder(target.root, REPLAYS_DIR_NAME, ReplayFileSchema, issues)
+  const stories = await loadFolder(target.root, STORIES_DIR_NAME, StoryFileSchema, issues)
   const versions = await resolveSnapshots(target.root, config.value.versions, issues)
   if (issues.length > 0) throw new FeatureMapValidationError(issues)
 
   const { versions: _rawVersions, ...rest } = config.value
-  return parseFeatureMap({ ...rest, versions, flows, ...(replays.length > 0 ? { replays } : {}) })
+  return parseFeatureMap({
+    ...rest,
+    versions,
+    flows,
+    ...(replays.length > 0 ? { replays } : {}),
+    ...(stories.length > 0 ? { stories } : {}),
+  })
 }
 
 async function loadFile(target: ResolvedTarget): Promise<FeatureMapDocument> {

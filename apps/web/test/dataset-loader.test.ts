@@ -91,4 +91,17 @@ describe('parseUploadedDataset', () => {
 
     expect(result.ok && result.document.replays).toEqual([REPLAY])
   })
+
+  it('keeps the stories of an uploaded map', () => {
+    const { flows, ...config } = MAP
+    const story = { id: 'order', title: 'Order', steps: REPLAY.steps.map(({ card }) => ({ card })) }
+
+    const result = parseUploadedDataset([
+      { name: 'featuremap.config.json', content: JSON.stringify(config) },
+      { name: 'flow.json', content: JSON.stringify(flows[0]) },
+      { name: 'order.json', content: JSON.stringify(story) },
+    ])
+
+    expect(result.ok && result.document.stories).toEqual([story])
+  })
 })

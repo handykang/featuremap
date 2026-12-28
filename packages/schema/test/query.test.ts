@@ -95,6 +95,32 @@ describe('queryFeatureMap', () => {
   })
 })
 
+describe('queryFeatureMap with a story', () => {
+  const withStory = {
+    ...doc,
+    stories: [{ id: 'visit', title: 'Visit', steps: [{ card: 'product' }, { card: 'login', column: 'web' }, { card: 'product' }] }],
+  }
+  const stepsOf = (filters: Parameters<typeof queryFeatureMap>[1]) =>
+    queryFeatureMap(withStory, filters).matches.map(({ id, step, column }) => [step, id, column])
+
+  it('returns the cards in step order, a repeated card once per step', () => {
+    expect(stepsOf({ story: 'visit' })).toEqual([
+      [1, 'product', undefined],
+      [2, 'login', 'web'],
+      [3, 'product', undefined],
+    ])
+  })
+
+  it('keeps the step numbers when another filter leaves steps out', () => {
+    expect(stepsOf({ story: 'visit', flow: 'auth' })).toEqual([[2, 'login', 'web']])
+  })
+
+  it('finds nothing for an unknown story, like the other filters', () => {
+    expect(stepsOf({ story: 'gone' })).toEqual([])
+    expect(queryFeatureMap(doc, { story: 'visit' }).matches).toEqual([])
+  })
+})
+
 describe('routesMatch', () => {
   it.each([
     ['/a/b', '/a/b/', true],

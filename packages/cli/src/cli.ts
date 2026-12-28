@@ -19,7 +19,7 @@ Commands:
   validate <path> [--json]
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
   diff     <path> --from <v1> --to <v2|current> [--format md|json]
-  query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
+  query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
   dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
   build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
   capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [--since <ref>]]

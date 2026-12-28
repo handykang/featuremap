@@ -12,6 +12,7 @@ export async function queryCommand(args: string[], io: CliIo): Promise<number> {
       route: { type: 'string' },
       flow: { type: 'string' },
       card: { type: 'string' },
+      story: { type: 'string' },
       keyword: { type: 'string' },
       format: { type: 'string' },
     },
@@ -25,6 +26,7 @@ export async function queryCommand(args: string[], io: CliIo): Promise<number> {
     ...(values.route !== undefined ? { route: values.route } : {}),
     ...(values.flow !== undefined ? { flow: values.flow } : {}),
     ...(values.card !== undefined ? { card: values.card } : {}),
+    ...(values.story !== undefined ? { story: values.story } : {}),
     ...(values.keyword !== undefined ? { keyword: values.keyword } : {}),
   })
 

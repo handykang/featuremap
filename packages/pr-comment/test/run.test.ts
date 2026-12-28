@@ -106,8 +106,9 @@ describe('PR comment', () => {
     expect(comments[0]!.body).toContain('### 바뀐 화면 없음')
   })
 
-  it.each([
+  it.each<[string, Parameters<typeof card>[1]]>([
     ['only the check date or canvas position moved', { position: { col: 3, row: 1 }, views: { web: { path: '/home', image: 'shots/home.png', checkedAt: '2026-12-26' } } }],
+    ['only the cover column or how the screenshot was taken changed', { cover: 'web', views: { web: { path: '/home', image: 'shots/home.png', shot: { source: 'capture', build: '2' } } } }],
     ['the same picture got a new file name', { views: { web: { path: '/home', image: 'shots/copy.png' } } }],
   ])('does not call it a change when %s', async (_name, overrides) => {
     const head = mapFiles([card('home', overrides)], { 'featuremap/shots/copy.png': 'picture of home' })

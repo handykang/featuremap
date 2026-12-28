@@ -128,3 +128,44 @@ describe('parseFeatureMap', () => {
     expect(issuesOf(makeRawDocument({ versions }))).toContain('versions: duplicate version "1.0.0"')
   })
 })
+
+describe('card kind, cover and shot', () => {
+  const issuesFor = (card: object) => {
+    const result = safeParseFeatureMap(makeRawDocument({ flows: [{ id: 'f', title: 'F', cards: [{ id: 'c', title: 'C', ...card }] }] }))
+    return result.ok ? [] : result.issues.map(({ path }) => path)
+  }
+  const withShot = (shot: object) => issuesFor({ views: { app: { shot } } })
+  const SHOT = {
+    source: 'capture',
+    environment: 'staging',
+    build: '1.4.0-rc2',
+    capturedAt: '2026-01-01',
+    verification: 'unchecked',
+    masked: true,
+    fingerprint: `sha256:${'0a'.repeat(32)}`,
+  }
+
+  it('accepts them, and a cover column that has no image yet', () => {
+    expect(issuesFor({ kind: 'guide', cover: 'app' })).toEqual([])
+    expect(withShot(SHOT)).toEqual([])
+    expect(withShot({})).toEqual([])
+  })
+
+  it('rejects an unknown kind and a cover that is not a column', () => {
+    expect(issuesFor({ kind: 'note' })).toEqual(['flows[0].cards[0].kind'])
+    expect(issuesFor({ cover: 'tv' })).toEqual(['flows[0].cards[0].cover'])
+  })
+
+  it.each([
+    ['environment', 'https://staging.example.com'],
+    ['environment', 'staging\nhttps://staging.example.com'],
+    ['source', 'camera'],
+    ['verification', 'maybe'],
+    ['capturedAt', 'yesterday'],
+    ['masked', 'yes'],
+    ['fingerprint', 'sha256:123'],
+    ['verifiedBy', 'someone'],
+  ])('rejects shot.%s "%s"', (field, value) => {
+    expect(withShot({ [field]: value })).toHaveLength(1)
+  })
+})

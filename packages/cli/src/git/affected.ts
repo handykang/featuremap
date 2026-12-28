@@ -3,6 +3,7 @@ import {
   CONFIG_FILE_NAME,
   FLOWS_DIR_NAME,
   REPLAYS_DIR_NAME,
+  STORIES_DIR_NAME,
   VERSIONS_DIR_NAME,
   type FeatureMapDocument,
   type ResolvedTarget,
@@ -87,7 +88,7 @@ function recognizeMapFiles(document: FeatureMapDocument, { kind, entry }: Resolv
     [inMap(VERSIONS_DIR_NAME), ['.json']],
     [inMap(REPLAYS_DIR_NAME), ['.json', '.webm']],
     [inMap(DEFAULT_SHOTS_DIR), ['.png', '.webp']],
-    ...(kind === 'directory' ? [[inMap(FLOWS_DIR_NAME), ['.json']] as const] : []),
+    ...(kind === 'directory' ? [FLOWS_DIR_NAME, STORIES_DIR_NAME].map((name) => [inMap(name), ['.json']] as const) : []),
   ])
   return (file) =>
     files.has(file) || extensionsByFolder.get(path.posix.dirname(file))?.includes(path.posix.extname(file)) === true
