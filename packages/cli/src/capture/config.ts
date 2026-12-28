@@ -66,6 +66,16 @@ export interface ReplayPlan extends CaptureSettings {
   steps: ReplayStepPlan[]
 }
 
+export interface SharedFiles {
+  files: string[]
+  flows?: string[]
+}
+
+export interface AffectedSettings {
+  ignore?: string[]
+  shared?: SharedFiles[]
+}
+
 export interface CaptureConfig extends CaptureSettings {
   baseUrl?: string
   concurrency?: number
@@ -73,6 +83,7 @@ export interface CaptureConfig extends CaptureSettings {
   columns?: Record<string, ColumnCaptureSettings>
   cards?: Record<string, CardCaptureSettings>
   replays?: Record<string, ReplayPlan>
+  affected?: AffectedSettings
 }
 
 export interface ResolvedSettings {
@@ -143,6 +154,14 @@ const ReplayPlanSchema = SettingsSchema.extend({
   steps: z.array(ReplayStepPlanSchema).min(1),
 }).strict()
 
+const NamesSchema = z.array(z.string().min(1)).min(1)
+const AffectedSettingsSchema = z
+  .object({
+    ignore: z.array(z.string().min(1)).optional(),
+    shared: z.array(z.object({ files: NamesSchema, flows: NamesSchema.optional() }).strict()).optional(),
+  })
+  .strict()
+
 const CaptureConfigSchema = SettingsSchema.extend({
   baseUrl: HttpUrlSchema.optional(),
   concurrency: z.number().int().positive().optional(),
@@ -152,6 +171,7 @@ const CaptureConfigSchema = SettingsSchema.extend({
     .record(z.string(), SettingsSchema.extend({ path: z.string().min(1), skip: z.string().min(1) }).partial().strict())
     .optional(),
   replays: z.record(z.string().regex(/^[\p{L}\p{N}_-]+$/u, 'may only use letters, digits, "-" and "_"'), ReplayPlanSchema).optional(),
+  affected: AffectedSettingsSchema.optional(),
 }).strict()
 
 const DESKTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, isMobile: false }

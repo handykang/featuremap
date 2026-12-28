@@ -69,6 +69,15 @@ const readText = (relative: string) => readFile(path.join(root, relative), 'utf8
 const unchanged = { home: 'old home', cart: 'old cart' }
 
 describe('capture', () => {
+  it.each([
+    ['--since', 'main'],
+    ['--repo', '.'],
+    ['--ignore', 'docs/**'],
+    ['--shared', 'src/styles/**'],
+  ])('refuses %s without --affected instead of capturing everything', async (option, value) => {
+    await expect(capture({}, option, value)).rejects.toThrow(`${option} needs --affected`)
+  })
+
   it('replaces only the screens that changed', async () => {
     const result = await capture({ ...unchanged, cart: 'new cart' }, '--card', 'home', '--card', 'cart')
 

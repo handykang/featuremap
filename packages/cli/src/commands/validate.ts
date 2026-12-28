@@ -1,11 +1,14 @@
+import path from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   FeatureMapValidationError,
   formatIssue,
   loadFeatureMap,
+  resolveTarget,
   type FeatureMapDocument,
   type ValidationIssue,
 } from '@featuremap/schema'
+import { describeStaleCodeRefs, findStaleCodeRefs } from '../git/affected.js'
 import { requirePath, type CliIo } from '../io.js'
 
 function summarize(doc: FeatureMapDocument) {
@@ -33,19 +36,24 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { json: { type: 'boolean', default: false } },
+    options: { repo: { type: 'string' }, json: { type: 'boolean', default: false } },
   })
   const target = requirePath(positionals, 'validate')
 
   try {
     const doc = await loadFeatureMap(target)
     const summary = summarize(doc)
+    const staleCodeRefs =
+      values.repo === undefined
+        ? undefined
+        : await findStaleCodeRefs(doc, (await resolveTarget(target)).root, values.repo && path.resolve(io.cwd, values.repo), 'validate')
     if (values.json) {
-      io.stdout(`${JSON.stringify({ valid: true, summary, issues: [] }, null, 2)}\n`)
+      io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs }, null, 2)}\n`)
     } else {
       io.stdout(
         `✓ valid: ${summary.name} (current ${summary.currentVersion}) — ${summary.flows} flows, ${summary.cards} cards, ${summary.edges} edges, ${summary.versions} versions\n`,
       )
+      io.stderr(describeStaleCodeRefs('these codeRefs match no file in the repository:', staleCodeRefs ?? []))
     }
     return 0
   } catch (error) {
