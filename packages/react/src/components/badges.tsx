@@ -44,13 +44,14 @@ export function columnTagClass(kind: string): string {
   return COLUMN_TAG_CLASSES[kind] ?? COLUMN_TAG_CLASSES.image ?? ''
 }
 
-export function AudienceBadge({ meta, audienceKey }: { meta: Meta; audienceKey: string }): ReactNode {
+export function AudienceBadge({ meta, audienceKey, className }: { meta: Meta; audienceKey: string; className?: string }): ReactNode {
   const label = meta.audiences[audienceKey]?.label ?? audienceKey
   return (
     <span
       className={cn(
         'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-tight',
         audienceToneClass(meta, audienceKey),
+        className,
       )}
     >
       <span className={cn('size-1.5 rounded-full', audienceDotClass(meta, audienceKey))} />

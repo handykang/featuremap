@@ -84,7 +84,7 @@ export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurren
       <div className="-mb-2 flex h-10 shrink-0 items-center justify-between gap-2 group-data-[zoom=micro]/world:h-14">
         <div className="flex min-w-0 items-center gap-2">
           {tags}
-          <div className="min-w-0">
+          <div className={cn('min-w-0', isCurrent && 'relative group-data-[small]/world:static has-data-card-details:-top-1')}>
             <CardTitle
               title={card.title}
               className={cn('line-clamp-1 break-all', isCurrent ? 'leading-[1.1]' : 'group-data-[zoom=near]/world:line-clamp-2 group-data-[zoom=near]/world:break-keep')}
@@ -163,13 +163,13 @@ function CardDetails({ meta, card, isStacked }: { meta: Meta; card: Card; isStac
       data-card-details=""
       className={cn(
         'flex min-w-0 gap-1.5 group-data-[small]/world:sr-only',
-        isStacked ? 'mt-auto flex-col items-start' : 'h-4 items-center',
+        isStacked ? 'mt-auto flex-col items-start' : 'mt-1 h-4 items-center group-data-[zoom=near]/world:mt-1.5',
       )}
     >
       {who.length > 0 && (
         <div className="flex shrink-0 items-center gap-1">
           {who.slice(0, 2).map((key) => (
-            <AudienceBadge key={key} meta={meta} audienceKey={key} />
+            <AudienceBadge key={key} meta={meta} audienceKey={key} className="py-0 leading-[14px]" />
           ))}
         </div>
       )}
