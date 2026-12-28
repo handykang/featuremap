@@ -163,7 +163,7 @@ Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.
 
 ```sh
-featuremap validate <path> [--repo <folder>] [--json]
+featuremap validate <path> [--repo <folder>] [--coverage] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
@@ -180,7 +180,7 @@ affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--s
 reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
-- **validate** loads and validates. It exits with 1 when anything is wrong. With `--repo` it also warns about `codeRefs` that match no file.
+- **validate** loads and validates. It exits with 1 when anything is wrong. With `--repo` it also warns about `codeRefs` that match no file. With `--coverage` it also counts the captured screens; see [Screenshot coverage](#screenshot-coverage).
 - **snapshot** writes the current flows to `versions/<v>.json`, sets `meta.currentVersion` and adds or completes the `versions[]` entry. It refuses to overwrite an existing snapshot without `--force`.
 - **diff** compares two versions, or a version with `current`, and reports added, removed and changed flows, cards and edges. Changed cards list `conditions` per 5W1H field, `views` per column, `lifecycle` and `agent`.
 - **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references. `--story` lists the cards of a saved story in step order, with the step number and column.
@@ -355,6 +355,32 @@ Every new image gets a fresh `views.<column>.shot`. It replaces the old one as a
 **Smaller images:** convert an image that `capture` saved to lossy WebP, AVIF or JPG, change its `image` path in the map and leave `shot` alone. While the screen has the same fingerprint, `capture` reports it as unchanged. An older image without a fingerprint is saved once more first. When the screen does change, WebP is replaced by a lossless WebP, and AVIF or JPG by a new PNG; `capture` names the old file it no longer uses but does not delete it.
 
 **If you replace an image by hand with another picture, delete its `shot`.** Otherwise the old fingerprint can make `capture` treat a lossy image as unchanged.
+
+## Screenshot coverage
+
+See how many screens of the current version have an image, and which do not:
+
+```sh
+featuremap validate ./map --coverage
+```
+
+```
+✓ valid: Shop (current 1.0.0) — 1 flows, 5 cards, 4 edges, 0 versions
+screens: 2/4 captured (50%) · 1 guide card
+columns: Web 1/2 · Phone app 1/2
+images: 2 files used in 2 places, 2 with different content
+screens not captured: 2
+  checkout  pay-fail  Payment failed  (phone)
+  checkout  receipt  Receipt  (no views, no kind)
+1 card with no views and no kind: set "kind" to "guide" if the card has no screen, or to "screen" if it is not captured yet
+```
+
+- A **screen** is any card except a guide card (`kind: "guide"`) and a card with `null` in every column. One image in any column makes it captured, if the file is there.
+- A column counts the cards whose `views` have an entry for it that is not `null`: `Web 1/2` means one of two entries has an image. Cards without an entry are `unset` in the JSON. A guide card counts here only when it has an image.
+- An image at an external address counts as captured. It is not downloaded.
+- Low coverage is not an error, so the exit code stays 0.
+
+`--json` adds `coverage`: `cards`, `columns`, `images` (`files` by path, `distinct` by content, `reused`, `missingFiles`), `verification` (from `shot.verification`) and `missing`. `rate` goes from 0 to 1, or is `null` when there are no screens.
 
 ## Before you open a pull request
 
