@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { demoLanguage, parseLanguage, parseTheme, resolveRedirect, type HomeVisit } from '../src/home/entry'
+import { chosenLanguage, demoLanguage, parseLanguage, parseTheme, resolveRedirect, type HomeVisit } from '../src/home/entry'
 
 const visit = (overrides: Partial<HomeVisit> = {}): HomeVisit => ({
   page: 'en',
@@ -55,6 +55,18 @@ describe('language of the way back from the demo', () => {
     ['?lang=fr', null, ['fr'], 'en'],
   ])('link %j, saved %j, browser %j gives %s', (search, savedLanguage, browserLanguages, expected) => {
     expect(demoLanguage({ search, savedLanguage, browserLanguages })).toBe(expected)
+  })
+})
+
+describe('language chosen before the demo opens', () => {
+  it.each([
+    ['?lang=ko', 'en', 'ko'],
+    ['', 'en', 'en'],
+    ['?lang=fr', 'ko', 'ko'],
+    ['?lang=fr', 'broken', null],
+    ['', null, null],
+  ])('link %j with saved %j gives %j', (search, savedLanguage, expected) => {
+    expect(chosenLanguage({ search, savedLanguage })).toBe(expected)
   })
 })
 

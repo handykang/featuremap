@@ -9,17 +9,17 @@ import {
   applyViewerLink,
   parseViewerLink,
   toViewerDefaults,
-  type BrandLink,
   type ThemeMode,
   type ViewerLinkState,
 } from '@featuremap/react'
 import { formatIssues, type FeatureMapDocument } from '@featuremap/schema/browser'
 import { AlertTriangle, Upload } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { chulgangDocument, multiFileDocument, photoSorterDocument, singleFileDocument } from 'virtual:featuremap-examples'
 import { parseUploadedDataset } from './dataset-loader'
 import { DEFAULT_PRESET, parseDatasetParam, withDatasetParam, type PresetKey } from './dataset-param'
-import { LANGUAGE_KEY, demoLanguage, type Language } from './home/entry'
+import { DEMO_TEXT } from './demo-text'
+import { LANGUAGE_KEY, chosenLanguage, demoLanguage, type Language } from './home/entry'
 import { readSaved } from './home/storage'
 import { resolveChulgangImageUrl, resolvePhotoSorterImageUrl } from './image-url'
 import { checkUploadLimits } from './upload-limits'
@@ -36,20 +36,13 @@ const resolvePhotoSorterAssetUrl = (path: string) =>
 
 type DatasetKey = PresetKey | 'custom'
 
-const PRESETS: ReadonlyArray<{ key: PresetKey; label: string; title: string }> = [
-  { key: 'photosorter', label: 'PhotoSorter', title: 'PhotoSorter (Real Screenshots)' },
-  { key: 'shopfront', label: 'Shopfront', title: 'Shopfront (Multi-file)' },
-  { key: 'single', label: 'Single', title: 'Single-file' },
-  { key: 'chulgang', label: '출강이오', title: '출강이오 (한국어 샘플)' },
-]
+const PRESET_ORDER: readonly PresetKey[] = ['photosorter', 'shopfront', 'single', 'chulgang']
 
-const HOME_LINKS: Record<Language, BrandLink> = {
-  en: { href: '../?lang=en', label: 'featuremap home page' },
-  ko: { href: '../ko/?lang=ko', label: 'featuremap 소개 페이지' },
-}
+const HOME_HREF: Record<Language, string> = { en: '../?lang=en', ko: '../ko/?lang=ko' }
 
 interface DemoQueryState {
-  homeLink: BrandLink
+  chosenLanguage: Language | null
+  homeHref: string
   theme: ThemeMode
   cmdk: boolean
 }
@@ -64,13 +57,14 @@ const PRESET_DOCUMENTS: Record<PresetKey, FeatureMapDocument> = {
 function readDemoQueryState(): DemoQueryState {
   const params = new URLSearchParams(window.location.search)
   const cmdk = params.get('cmdk')
-  const language = demoLanguage({
+  const visit = {
     search: window.location.search,
     browserLanguages: navigator.languages,
     savedLanguage: readSaved(LANGUAGE_KEY),
-  })
+  }
   return {
-    homeLink: HOME_LINKS[language],
+    chosenLanguage: chosenLanguage(visit),
+    homeHref: HOME_HREF[demoLanguage(visit)],
     theme: params.get('theme') === 'dark' ? 'dark' : 'light',
     cmdk: cmdk === '1' || cmdk === 'true',
   }
@@ -92,10 +86,18 @@ export function App() {
 
   const document =
     activeDataset === 'custom' ? (customDocument ?? photoSorterDocument) : PRESET_DOCUMENTS[activeDataset]
+  const language = demo.chosenLanguage ?? document.meta.lang
+  const text = DEMO_TEXT[language]
+  const brandLink = useMemo(() => ({ href: demo.homeHref, label: text.home }), [demo.homeHref, text])
   const presetKey = activeDataset === 'custom' ? null : activeDataset
   const isPhotoSorter = document === photoSorterDocument
   const isChulgang = document === chulgangDocument
   const viewerDefaults = restoredLink ? toViewerDefaults(restoredLink) : undefined
+
+  useEffect(() => {
+    window.document.documentElement.lang = language
+    window.document.title = text.pageTitle
+  }, [language, text])
 
   const syncUrl = useCallback(
     (state: ViewerLinkState) => {
@@ -153,20 +155,20 @@ export function App() {
   const headerControls = (
     <div className="hidden shrink-0 items-center gap-1.5 xl:flex">
       <div className="inline-flex h-8 items-center rounded-lg border border-border bg-muted/70 p-0.5 text-[11px] font-medium">
-        {PRESETS.map((preset) => (
+        {PRESET_ORDER.map((key) => (
           <button
-            key={preset.key}
+            key={key}
             type="button"
-            aria-label={preset.title}
-            title={preset.title}
-            onClick={() => selectPreset(preset.key)}
+            aria-label={text.presets[key].title}
+            title={text.presets[key].title}
+            onClick={() => selectPreset(key)}
             className={
-              activeDataset === preset.key
+              activeDataset === key
                 ? 'h-6.5 rounded-md bg-card px-2 font-semibold text-foreground shadow-xs whitespace-nowrap'
                 : 'h-6.5 rounded-md px-2 text-muted-foreground hover:text-foreground whitespace-nowrap'
             }
           >
-            {preset.label}
+            {text.presets[key].label}
           </button>
         ))}
         {customDocument && (
@@ -194,7 +196,7 @@ export function App() {
       />
       <button
         type="button"
-        aria-label="Load JSON"
+        aria-label={text.loadJson}
         onClick={() => fileInputRef.current?.click()}
         className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11.5px] font-medium text-secondary-foreground whitespace-nowrap transition-colors hover:bg-muted hover:text-foreground active:scale-[0.96]"
       >
@@ -210,11 +212,11 @@ export function App() {
         key={activeDataset}
         document={document}
         {...viewerDefaults}
-        language="en"
+        language={language}
         defaultTheme={demo.theme}
         resolveImageUrl={isPhotoSorter ? resolvePhotoSorterAssetUrl : isChulgang ? resolveChulgangImageUrl : undefined}
         defaultCommandPaletteOpen={demo.cmdk}
-        brandLink={demo.homeLink}
+        brandLink={brandLink}
         headerExtra={headerControls}
         onLinkStateChange={syncUrl}
         buildShareUrl={activeDataset === 'custom' ? undefined : buildShareUrl}
@@ -230,7 +232,7 @@ export function App() {
               <AlertTriangle className="size-4" />
             </AlertIcon>
             <AlertContent>
-              <AlertTitle className="text-xs font-bold">Failed to load JSON</AlertTitle>
+              <AlertTitle className="text-xs font-bold">{text.loadFailed}</AlertTitle>
               <AlertDescription className="mt-1 whitespace-pre-wrap font-mono text-[11px]">
                 {uploadError}
               </AlertDescription>
