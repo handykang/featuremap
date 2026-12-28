@@ -12,6 +12,7 @@ export const VersionLabelSchema = z
 const KeySchema = z.string().min(1)
 const TextSchema = z.string().min(1)
 const SchemaRefSchema = z.string().optional()
+const DateSchema = z.string().regex(datePattern, 'must be YYYY-MM-DD')
 
 export const ColumnKindSchema = z.enum(['figma', 'web', 'app', 'image'])
 export const FrameSchema = z.enum(['desktop', 'tablet', 'mobile', 'phone'])
@@ -75,7 +76,7 @@ export const CONDITION_FIELDS = ['who', 'when', 'where', 'what', 'why', 'how', '
 export const ViewSchema = z
   .object({
     image: z.string().optional(),
-    checkedAt: z.string().regex(datePattern, 'must be YYYY-MM-DD').optional(),
+    checkedAt: DateSchema.optional(),
     path: z.string().optional(),
     node: z.string().optional(),
     note: z.string().optional(),
@@ -148,7 +149,7 @@ export const SnapshotBodySchema = z
 export const VersionEntrySchema = z
   .object({
     version: VersionLabelSchema,
-    releasedAt: z.string().regex(datePattern, 'must be YYYY-MM-DD').optional(),
+    releasedAt: DateSchema.optional(),
     title: z.string().optional(),
     summary: z.string().optional(),
     snapshot: z.union([z.string().min(1), SnapshotBodySchema]).optional(),
@@ -181,7 +182,7 @@ export const ReplaySchema = z
     title: TextSchema,
     video: TextSchema,
     size: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).strict(),
-    recordedAt: z.string().regex(datePattern, 'must be YYYY-MM-DD').optional(),
+    recordedAt: DateSchema.optional(),
     steps: z.array(ReplayStepSchema).min(1),
   })
   .strict()

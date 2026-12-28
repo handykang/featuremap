@@ -19732,6 +19732,7 @@ var VersionLabelSchema = external_exports.string().regex(versionPattern, 'must s
 var KeySchema = external_exports.string().min(1);
 var TextSchema = external_exports.string().min(1);
 var SchemaRefSchema = external_exports.string().optional();
+var DateSchema = external_exports.string().regex(datePattern, "must be YYYY-MM-DD");
 var ColumnKindSchema = external_exports.enum(["figma", "web", "app", "image"]);
 var FrameSchema = external_exports.enum(["desktop", "tablet", "mobile", "phone"]);
 var LangSchema = external_exports.enum(["ko", "en"]);
@@ -19776,7 +19777,7 @@ var ConditionsSchema = external_exports.object({
 var CONDITION_FIELDS = ["who", "when", "where", "what", "why", "how", "ifBlocked"];
 var ViewSchema = external_exports.object({
   image: external_exports.string().optional(),
-  checkedAt: external_exports.string().regex(datePattern, "must be YYYY-MM-DD").optional(),
+  checkedAt: DateSchema.optional(),
   path: external_exports.string().optional(),
   node: external_exports.string().optional(),
   note: external_exports.string().optional(),
@@ -19827,7 +19828,7 @@ var SnapshotBodySchema = external_exports.object({
 }).strict();
 var VersionEntrySchema = external_exports.object({
   version: VersionLabelSchema,
-  releasedAt: external_exports.string().regex(datePattern, "must be YYYY-MM-DD").optional(),
+  releasedAt: DateSchema.optional(),
   title: external_exports.string().optional(),
   summary: external_exports.string().optional(),
   snapshot: external_exports.union([external_exports.string().min(1), SnapshotBodySchema]).optional()
@@ -19852,7 +19853,7 @@ var ReplaySchema = external_exports.object({
   title: TextSchema,
   video: TextSchema,
   size: external_exports.object({ width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict(),
-  recordedAt: external_exports.string().regex(datePattern, "must be YYYY-MM-DD").optional(),
+  recordedAt: DateSchema.optional(),
   steps: external_exports.array(ReplayStepSchema).min(1)
 }).strict();
 var FeatureMapDocumentSchema = external_exports.object({
