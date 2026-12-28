@@ -44,7 +44,7 @@ function imageIdentity(map: MapAtCommit, reference: string): string {
   return map.blobShaByPath.get(relative) ?? reference
 }
 
-function comparableCard(map: MapAtCommit, { position: _position, views, ...card }: Card): Card {
+function comparableCard(map: MapAtCommit, { position: _position, cover: _cover, views, ...card }: Card): Card {
   if (!views) return card
   const comparableViews = Object.entries(views).map(([column, view]) => {
     if (!view) return [column, view]

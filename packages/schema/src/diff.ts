@@ -66,7 +66,7 @@ export interface FeatureMapDiff {
 }
 
 const FLOW_FIELDS = ['title', 'subtitle', 'group'] as const
-const CARD_FIELDS = ['title', 'code', 'subtitle', 'note', 'keywords', 'surface', 'position'] as const
+const CARD_FIELDS = ['title', 'code', 'subtitle', 'kind', 'cover', 'note', 'keywords', 'surface', 'position'] as const
 
 function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
@@ -97,6 +97,16 @@ function diffFields(
   return Object.keys(changes).length > 0 ? changes : undefined
 }
 
+function withoutShot(view: View | null | undefined): View | null | undefined {
+  if (!view?.shot) return view
+  const { shot: _shot, ...compared } = view
+  return Object.keys(compared).length > 0 ? compared : undefined
+}
+
+function withKind(card: Card): Card {
+  return { ...card, kind: card.kind ?? 'screen' }
+}
+
 function diffViews(
   before: Card['views'],
   after: Card['views'],
@@ -104,15 +114,15 @@ function diffViews(
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].sort()
   const changes: Record<string, FieldChange<View | null>> = {}
   for (const key of keys) {
-    const previous = before?.[key]
-    const next = after?.[key]
+    const previous = withoutShot(before?.[key])
+    const next = withoutShot(after?.[key])
     if (!isEqual(previous, next)) changes[key] = { before: previous, after: next }
   }
   return Object.keys(changes).length > 0 ? changes : undefined
 }
 
 function diffCard(flowId: string, before: Card, after: Card): CardChange | null {
-  const fields = diffFields(before, after, CARD_FIELDS)
+  const fields = diffFields(withKind(before), withKind(after), CARD_FIELDS)
   const lifecycle = diffFields(before.lifecycle as Lifecycle | undefined, after.lifecycle, LIFECYCLE_FIELDS)
   const conditions = diffFields(before.conditions as Conditions | undefined, after.conditions, CONDITION_FIELDS)
   const views = diffViews(before.views, after.views)

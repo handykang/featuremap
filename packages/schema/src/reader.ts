@@ -1,4 +1,4 @@
-import type { Card, Column, Conditions, FeatureMapDocument, Flow, Meta, Replay, View } from './schema.js'
+import type { Card, Column, Conditions, FeatureMapDocument, Flow, Meta, Replay, Story, View } from './schema.js'
 
 const FIELDS_NOT_SHOWN = { audiences: {}, staleAfterDays: 30 }
 
@@ -25,12 +25,17 @@ function readerViews(views: Card['views'], columns: readonly Column[]): Record<s
   )
 }
 
-function readerCard({ id, title, subtitle, position, conditions, views }: Card, columns: readonly Column[]): Card & { conditions: Conditions } {
+function isShown(column: string | undefined, columns: readonly Column[]): column is string {
+  return columns.some(({ key }) => key === column)
+}
+
+function readerCard({ id, title, subtitle, cover, position, conditions, views }: Card, columns: readonly Column[]): Card & { conditions: Conditions } {
   const { what, when, where } = conditions ?? {}
   return {
     id,
     title,
     ...(subtitle !== undefined ? { subtitle } : {}),
+    ...(isShown(cover, columns) ? { cover } : {}),
     ...(position !== undefined ? { position } : {}),
     conditions: {
       ...(what !== undefined ? { what } : {}),
@@ -41,7 +46,7 @@ function readerCard({ id, title, subtitle, position, conditions, views }: Card, 
   }
 }
 
-const VIEW_TEXT_FIELDS = ['note', 'text'] as const
+const HIDDEN_VIEW_FIELDS = ['note', 'text', 'shot'] as const
 
 function hiddenCardFields(card: Card, columns: readonly Column[]): string[] {
   const shown = readerCard(card, columns)
@@ -49,7 +54,7 @@ function hiddenCardFields(card: Card, columns: readonly Column[]): string[] {
   return [
     ...Object.keys(card.conditions ?? {}).filter((field) => !(field in shown.conditions)).map((field) => `conditions.${field}`),
     ...Object.keys(card).filter((field) => !(field in shown)),
-    ...VIEW_TEXT_FIELDS.filter((field) => views.some((view) => view?.[field])).map((field) => `views.${field}`),
+    ...HIDDEN_VIEW_FIELDS.filter((field) => views.some((view) => view?.[field])).map((field) => `views.${field}`),
   ]
 }
 
@@ -82,7 +87,16 @@ function readerReplay({ id, title, video, size, steps }: Replay): Replay {
   return { id, title, video, size, steps }
 }
 
-export function toReaderDocument({ schemaVersion, meta, flows, replays }: FeatureMapDocument): FeatureMapDocument {
+function readerStory({ id, title, subtitle, steps }: Story, columns: readonly Column[]): Story {
+  return {
+    id,
+    title,
+    ...(subtitle !== undefined ? { subtitle } : {}),
+    steps: steps.map(({ card, column }) => ({ card, ...(isShown(column, columns) ? { column } : {}) })),
+  }
+}
+
+export function toReaderDocument({ schemaVersion, meta, flows, replays, stories }: FeatureMapDocument): FeatureMapDocument {
   const shownMeta = readerMeta(meta)
   return {
     schemaVersion,
@@ -90,5 +104,6 @@ export function toReaderDocument({ schemaVersion, meta, flows, replays }: Featur
     versions: [],
     flows: flows.map((flow) => readerFlow(flow, shownMeta.columns)),
     ...(replays ? { replays: replays.map(readerReplay) } : {}),
+    ...(stories ? { stories: stories.map((story) => readerStory(story, shownMeta.columns)) } : {}),
   }
 }

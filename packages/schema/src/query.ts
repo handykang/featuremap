@@ -1,10 +1,11 @@
-import type { Agent, Card, Conditions, FeatureMapDocument, Flow, Lifecycle } from './schema.js'
+import type { Agent, Card, Conditions, FeatureMapDocument, Flow, Lifecycle, Story } from './schema.js'
 
 export interface QueryFilters {
   who?: string
   route?: string
   flow?: string
   card?: string
+  story?: string
   keyword?: string
 }
 
@@ -28,6 +29,8 @@ export interface QueryMatch {
   paths?: Record<string, string>
   from?: QueryLink[]
   to?: QueryLink[]
+  step?: number
+  column?: string
 }
 
 export interface QueryResult {
@@ -128,9 +131,19 @@ function toMatch(flow: Flow, card: Card): QueryMatch {
   }
 }
 
+function inStoryOrder(matches: QueryMatch[], stories: Story[] = [], storyId: string): QueryMatch[] {
+  const matchById = new Map(matches.map((match) => [match.id, match]))
+  const steps = stories.find(({ id }) => id === storyId)?.steps ?? []
+  return steps.flatMap(({ card, column }, index) => {
+    const match = matchById.get(card)
+    return match ? [{ ...match, step: index + 1, ...(column !== undefined ? { column } : {}) }] : []
+  })
+}
+
 export function queryFeatureMap(doc: FeatureMapDocument, filters: QueryFilters = {}): QueryResult {
-  const matches = doc.flows.flatMap((flow) =>
+  const found = doc.flows.flatMap((flow) =>
     flow.cards.filter((card) => matchesFilters(flow, card, filters)).map((card) => toMatch(flow, card)),
   )
+  const matches = filters.story === undefined ? found : inStoryOrder(found, doc.stories, filters.story)
   return { filters, total: matches.length, matches }
 }

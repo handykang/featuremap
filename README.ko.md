@@ -166,7 +166,7 @@ export function Flows() {
 featuremap validate <path> [--repo <folder>] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
-featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
+featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--concurrency <n>] [--config <file>] [--json]
@@ -183,8 +183,8 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1. `--repo` 를 붙이면 맞는 파일이 없는 `codeRefs` 도 알려 줍니다.
 - **snapshot**: 현재 flows 를 `versions/<v>.json` 에 쓰고 `meta.currentVersion` 을 갱신하며 `versions[]` 항목을 추가·보완합니다. `--force` 없이는 기존 스냅샷을 덮어쓰지 않습니다.
 - **diff**: 두 버전(또는 버전과 `current`)을 비교해 추가·삭제·변경된 flow, 카드, 엣지를 보고합니다. 변경 카드는 `conditions` 5W1H 필드별, `views` 컬럼별, `lifecycle`, `agent` 변경을 나열합니다.
-- **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다.
-- **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다.
+- **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다. `--story` 는 저장한 스토리의 카드를 단계 순서대로, 단계 번호와 컬럼을 붙여 보여 줍니다.
+- **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json`, `stories/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다.
 - **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다.
 - **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
 - **affected**, **pr-table**: 브랜치가 바꾼 화면을 찾아 PR 에 넣을 표를 만듭니다. [PR 을 열기 전에](#pr-을-열기-전에)를 보세요.
@@ -226,7 +226,7 @@ featuremap build featuremap --reader --home / --theme dark --base /featuremap/ -
 
 읽기 모드 빌드에는 코드 색칠 파일이 들어가지 않습니다. 이미지와 영상은 파일 이름에 내용 해시가 붙어서(`home-1a2b3c4d.webp`) `featuremap-assets/` 를 오래 캐시해도 됩니다.
 
-**개발자 정보는 공개 파일에 들어가지 않습니다.** 허용한 필드만 골라 JSON 을 쓰기 때문에 `agent`, `code`, `note`, `keywords`, `lifecycle`, 나머지 `conditions`(`who`, `why`, `how`, `ifBlocked`), 화면 경로, Figma 노드, 버전 기록, 예전 스크린샷이 남지 않습니다. 카드·흐름·컬럼·재생의 id 는 링크에 쓰여서 남습니다. 지도에서 읽을 수 있는 글(제목, 연결선 이름, 재생에서 입력한 글자)과 이미지·재생 파일 이름도 공개됩니다.
+**개발자 정보는 공개 파일에 들어가지 않습니다.** 허용한 필드만 골라 JSON 을 쓰기 때문에 `agent`, `code`, `note`, `keywords`, `lifecycle`, 나머지 `conditions`(`who`, `why`, `how`, `ifBlocked`), 화면 경로, Figma 노드, 스크린샷의 출처(`shot`), `kind`, 버전 기록, 예전 스크린샷이 남지 않습니다. 카드·흐름·컬럼·재생·스토리의 id 는 링크에 쓰여서 남습니다. 지도에서 읽을 수 있는 글(제목, 연결선 이름, 재생에서 입력한 글자)과 이미지·재생 파일 이름도 공개됩니다. 저장한 스토리의 제목, 부제, 단계도 공개됩니다.
 
 버튼 같은 화면 문구는 `meta.lang`(`ko`, `en`)을 따릅니다. 개발자용 뷰어도 같습니다.
 
@@ -258,13 +258,14 @@ featuremap.json                 단일 파일
 featuremap.config.json          복수 파일: meta + versions[]
 flows/*.json                    파일당 flow 하나, 파일명 순으로 병합
 versions/<version>.json         배포된 버전의 스냅샷
+stories/*.json                  파일당 저장한 스토리 하나 (선택)
 ```
 
 `loadFeatureMap(path)` 는 파일과 디렉터리를 모두 받습니다. `versions[]` 항목은 인라인 `snapshot: { flows }` 를 가지거나, `snapshot: "versions/1.1.0.json"` 으로 파일을 가리키거나, 필드를 생략하고 설정 파일 옆의 `versions/<version>.json` 을 쓸 수 있습니다.
 
-JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인합니다: `packages/schema/schema/v1.json`(단일 파일), `v1-config.json`, `v1-flow.json`, `v1-snapshot.json`. 재생성은 `pnpm schema:generate`.
+JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인합니다: `packages/schema/schema/v1.json`(단일 파일), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-snapshot.json`. 재생성은 `pnpm schema:generate`.
 
-필드 형태 외에도 중복 id, 없는 카드를 가리키는 엣지, `meta.audiences` 에 없는 `conditions.who`, `meta.columns` 에 없는 `views` 키, `versions[]` 항목과 맞지 않거나 디렉터리를 벗어나는 스냅샷 파일을 교차 검증합니다.
+필드 형태 외에도 중복 id, 없는 카드를 가리키는 엣지, `meta.audiences` 에 없는 `conditions.who`, `meta.columns` 에 없는 `views` 키와 `cover`, 없는 카드나 컬럼을 가리키는 스토리 단계, `versions[]` 항목과 맞지 않거나 디렉터리를 벗어나는 스냅샷 파일을 교차 검증합니다.
 
 ## 화면 다시 찍기
 
@@ -460,7 +461,7 @@ jobs:
 액션은 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/main --jq .sha`. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
 
 - **댓글은 하나입니다.** 다시 푸시하면 같은 댓글을 고칩니다. 변경을 되돌리면 "바뀐 화면 없음"으로 바뀌고, 카드를 건드리지 않은 PR 에는 달지 않습니다. `paths` 조건은 넣지 마세요. 되돌린 것을 알아채지 못합니다.
-- **비교 기준:** 브랜치가 갈라진 지점과 비교합니다. 파일 이름이 같아도 그림이 바뀌면 변경입니다. `checkedAt` 과 캔버스 위치는 보지 않습니다. 설명만 바뀐 카드는 그림 없이 이름만 적습니다.
+- **비교 기준:** 브랜치가 갈라진 지점과 비교합니다. 파일 이름이 같아도 그림이 바뀌면 변경입니다. `checkedAt`, `shot`, `cover`, 캔버스 위치는 보지 않습니다. 설명만 바뀐 카드는 그림 없이 이름만 적습니다.
 - **그림은 나중에 바뀌지 않습니다.** 주소에 커밋 SHA 가 들어갑니다.
 - **포크와 Dependabot PR:** GitHub 이 읽기 전용 토큰을 주기 때문에 댓글 대신 실행 결과 요약(job summary)에 같은 표를 남깁니다. `pull_request_target` 에서는 실행을 거부합니다.
 - **안전:** GitHub API 로 JSON 과 파일 목록만 읽습니다. PR 의 코드를 받거나 실행하지 않고, 카드 글로 사람을 부르거나 이슈를 연결할 수 없습니다.
@@ -515,6 +516,27 @@ jobs:
 - **`ifBlocked`:** 진입 조건을 만족하지 못했을 때 사용자가 보는 것(리다이렉트, 에러, 빈 상태)을 적습니다.
 - **`agent`:** `routes` 는 URL 경로나 딥링크, `codeRefs` 는 소스 파일, `guards` 는 권한·피처 플래그 검사, `testRefs` 는 그 화면을 다루는 테스트입니다. 저장소에 실제로 있는 것만 적습니다.
 - **`who`:** 라벨이 아니라 audience 키를 씁니다. `meta.audiences` 에 없는 키는 검증에서 실패합니다.
+
+### 안내 카드, 대표 이미지, 스크린샷 출처, 저장한 스토리
+
+모두 선택 필드입니다. 검증하고 `featuremap query --story` 로 스토리를 읽을 수 있지만, **뷰어는 아직 화면에 그리지 않습니다**.
+
+| JSON 필드 | 적는 것 |
+| --- | --- |
+| `cards[].kind` | 화면 없이 설명만 하는 카드에 `guide` 를 적습니다. 보통 화면(`screen`)이면 생략합니다. |
+| `cards[].cover` | 카드를 대표할 이미지가 있는 컬럼. `meta.columns` 에 있는 키여야 합니다. |
+| `cards[].views.<column>.shot` | 스크린샷의 출처: `source`(`capture`, `manual`, `design`), `environment`(`staging` 같은 이름. 주소는 안 됩니다), `build`, `capturedAt`(`YYYY-MM-DD`), `verification`(`unchecked`, `verified`, `rejected`), `masked`(개인정보를 가렸으면 `true`), `fingerprint`(`sha256:` 과 16진수 64자리). |
+| `stories[]` 또는 `stories/*.json` | 이름을 붙인 카드 순서: `id`, `title`, `subtitle`, 그리고 `card` 와 선택 항목 `column` 을 가진 `steps`. 같은 카드가 여러 번 나와도 됩니다. |
+
+```json
+{
+  "id": "first-order",
+  "title": "첫 주문하기",
+  "steps": [{ "card": "home" }, { "card": "checkout", "column": "web" }]
+}
+```
+
+`featuremap diff` 는 `shot` 을 보지 않으므로 다시 찍은 것만으로는 변경이 되지 않습니다. 예전 버전은 이 필드를 쓴 지도를 거부합니다. 쓰기 전에 CLI, 뷰어, [PR 댓글 액션](#pr-에-바뀐-화면-댓글-달기)의 커밋 SHA 를 먼저 올리세요.
 
 ### 버전 관리와 diff
 

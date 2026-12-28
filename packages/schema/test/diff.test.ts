@@ -48,6 +48,34 @@ describe('diffFeatureMaps', () => {
     })
   })
 
+  it('ignores how a screenshot was taken, but not the screenshot', () => {
+    const withView = (view: object) => makeDocument({ flows: [twoCardFlow({ views: { web: view } })] })
+    const before = withView({ image: 'a.png', shot: { build: '1' } })
+
+    expect(isEmptyDiff(diffFeatureMaps(before, withView({ image: 'a.png', shot: { build: '2' } })))).toBe(true)
+    expect(isEmptyDiff(diffFeatureMaps(before, withView({ image: 'a.png' })))).toBe(true)
+    expect(diffFeatureMaps(before, withView({ image: 'b.png', shot: { build: '2' } })).flows[0]?.cards[0]?.views).toEqual({
+      web: { before: { image: 'a.png' }, after: { image: 'b.png' } },
+    })
+  })
+
+  it('does not call a column new when only how its screenshot was taken is written', () => {
+    const withoutViews = makeDocument({ flows: [twoCardFlow({})] })
+    const withShotOnly = makeDocument({ flows: [twoCardFlow({ views: { web: { shot: { build: '1' } } } })] })
+
+    expect(isEmptyDiff(diffFeatureMaps(withoutViews, withShotOnly))).toBe(true)
+  })
+
+  it('reports kind and cover, and treats a card without a kind as a screen', () => {
+    const withCard = (card: Parameters<typeof makeCard>[0]) => makeDocument({ flows: [twoCardFlow(card)] })
+
+    expect(isEmptyDiff(diffFeatureMaps(withCard({}), withCard({ kind: 'screen' })))).toBe(true)
+    expect(diffFeatureMaps(withCard({}), withCard({ kind: 'guide', cover: 'web' })).flows[0]?.cards[0]?.fields).toEqual({
+      kind: { before: 'screen', after: 'guide' },
+      cover: { before: undefined, after: 'web' },
+    })
+  })
+
   it('reports 5W1H changes field by field', () => {
     const from = makeDocument({
       flows: [twoCardFlow({ conditions: { who: ['guest'], when: 'signed out', why: 'old reason' } })],

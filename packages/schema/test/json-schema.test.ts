@@ -21,7 +21,7 @@ describe('generated JSON Schema', () => {
     expect(schema.$schema).toBe('http://json-schema.org/draft-07/schema#')
     expect(schema.type).toBe('object')
     expect(schema.additionalProperties).toBe(false)
-    expect(Object.keys(schema.properties as object)).toEqual(['$schema', 'schemaVersion', 'meta', 'versions', 'flows', 'replays'])
+    expect(Object.keys(schema.properties as object)).toEqual(['$schema', 'schemaVersion', 'meta', 'versions', 'flows', 'replays', 'stories'])
   })
 
   it('describes the 5W1H conditions block', () => {
@@ -44,6 +44,14 @@ describe('generated JSON Schema', () => {
     expect(validate(makeRawDocument({ schemaVersion: '2.0' }))).toBe(false)
     const typo = makeRawDocument({ flows: [{ id: 'f', title: 'F', cards: [{ id: 'c', titel: 'x' }] }] })
     expect(validate(typo)).toBe(false)
+  })
+
+  it('rejects a server address as the environment, like the loader does', () => {
+    const validate = new Ajv({ strict: false }).compile(generateJsonSchema('v1.json'))
+    const withEnvironment = (environment: string) =>
+      makeRawDocument({ flows: [{ id: 'f', title: 'F', cards: [{ id: 'c', title: 'C', views: { web: { shot: { environment } } } }] }] })
+    expect(validate(withEnvironment('staging'))).toBe(true)
+    expect(validate(withEnvironment('http://localhost'))).toBe(false)
   })
 
   it.each([

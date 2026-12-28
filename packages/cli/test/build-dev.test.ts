@@ -1,4 +1,4 @@
-import { access, cp, mkdtemp, readFile, rename, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, mkdtemp, readFile, rename, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -170,6 +170,20 @@ describe('dev', () => {
     await server!.close()
     server = undefined
     await pump
+  })
+
+  it('reloads when a story file is added', async () => {
+    const source = await tmp()
+    await cp(path.join(examplesDir, 'multi-file'), source, { recursive: true })
+    await mkdir(path.join(source, 'stories'))
+    const { url } = await start(source)
+    await replaceFile(path.join(source, 'stories/order.json'), JSON.stringify({ id: 'order', title: 'Order', steps: [{ card: 'cart' }] }))
+
+    const hasStory = async () => {
+      const { document } = (await (await fetch(`${url}/__featuremap/data.json`)).json()) as { document: { stories?: unknown[] } }
+      return document.stories?.length === 1
+    }
+    await expect(waitFor(hasStory)).resolves.toBeUndefined()
   })
 
   it('moves to the next port when the default is taken, and fails on an explicit port', async () => {

@@ -166,7 +166,7 @@ Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 featuremap validate <path> [--repo <folder>] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
-featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
+featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--concurrency <n>] [--config <file>] [--json]
@@ -183,9 +183,9 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **validate** loads and validates. It exits with 1 when anything is wrong. With `--repo` it also warns about `codeRefs` that match no file.
 - **snapshot** writes the current flows to `versions/<v>.json`, sets `meta.currentVersion` and adds or completes the `versions[]` entry. It refuses to overwrite an existing snapshot without `--force`.
 - **diff** compares two versions, or a version with `current`, and reports added, removed and changed flows, cards and edges. Changed cards list `conditions` per 5W1H field, `views` per column, `lifecycle` and `agent`.
-- **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references.
+- **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references. `--story` lists the cards of a saved story in step order, with the step number and column.
 
-- **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json` and `versions/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
+- **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json` and `stories/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
 - **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
 - **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
 - **affected** and **pr-table** find the screens a branch changes and put them in the pull request. See [Before you open a pull request](#before-you-open-a-pull-request).
@@ -234,7 +234,7 @@ The page gets a description and a `theme-color` from the map. If your site uses 
 
 The code highlighter is left out of a reader build, and images and videos get a content hash in their names (`home-1a2b3c4d.webp`), so `featuremap-assets/` can be cached forever.
 
-**Developer information is not in the published files.** The JSON is written from a list of allowed fields, so `agent`, `code`, `note`, `keywords`, `lifecycle`, the other `conditions` (`who`, `why`, `how`, `ifBlocked`), view paths, Figma nodes, version history and old screenshots are not there. Card, flow, column and replay ids stay, because links use them. Everything you can read on the map (titles, edge labels, the text typed in a replay) is public, and so are the image and replay file names.
+**Developer information is not in the published files.** The JSON is written from a list of allowed fields, so `agent`, `code`, `note`, `keywords`, `lifecycle`, the other `conditions` (`who`, `why`, `how`, `ifBlocked`), view paths, Figma nodes, where a screenshot came from (`shot`), `kind`, version history and old screenshots are not there. Card, flow, column, replay and story ids stay, because links use them. Everything you can read on the map (titles, edge labels, the text typed in a replay) is public, and so are the image and replay file names and the titles, subtitles and steps of saved stories.
 
 The texts on the buttons follow `meta.lang` (`ko` or `en`), in the developer viewer as well.
 
@@ -266,13 +266,14 @@ featuremap.json                 single file
 featuremap.config.json          multiple files: meta + versions[]
 flows/*.json                    one flow per file, merged in filename order
 versions/<version>.json         snapshots of released versions
+stories/*.json                  one saved story per file (optional)
 ```
 
 `loadFeatureMap(path)` accepts either a file or a directory. A `versions[]` entry may carry an inline `snapshot: { flows }`, reference a file with `snapshot: "versions/1.1.0.json"`, or omit the field when `versions/<version>.json` exists next to the config.
 
-JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json` and `v1-snapshot.json`. Regenerate with `pnpm schema:generate`.
+JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json` and `v1-snapshot.json`. Regenerate with `pnpm schema:generate`.
 
-Beyond field shapes, the loader cross-validates duplicate ids, edges that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys missing from `meta.columns`, and snapshot files that do not match their `versions[]` entry or escape the directory.
+Beyond field shapes, the loader cross-validates duplicate ids, edges that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys and `cover` missing from `meta.columns`, story steps that point to a missing card or column, and snapshot files that do not match their `versions[]` entry or escape the directory.
 
 ## Retake screenshots
 
@@ -468,7 +469,7 @@ jobs:
 Pin the action to a full commit SHA: `gh api repos/handykang/featuremap/commits/main --jq .sha`. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
 
 - **One comment.** Later pushes edit it. If the change is undone it says "No screen changes", and a pull request that touches no card gets no comment. Do not add a `paths` filter, or an undone change is never noticed.
-- **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt` and canvas positions do not. Cards whose text alone changed are listed without pictures.
+- **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt`, `shot`, `cover` and canvas positions do not. Cards whose text alone changed are listed without pictures.
 - **Pictures stay as they were.** Each address contains a commit SHA, so an old comment never shows newer screens.
 - **Forks and Dependabot:** GitHub gives these runs a read-only token, so there is no comment. The same table is in the job summary. The action refuses `pull_request_target`.
 - **Safety:** it reads JSON and file lists through the GitHub API. It does not check out or run the pull request's code, and card text cannot mention people or link issues.
@@ -523,6 +524,27 @@ Every pixel of the viewer is driven by the JSON. This table shows which field co
 - **`ifBlocked`:** what the user sees when the entry condition is not met (redirect, error, empty state).
 - **`agent`:** `routes` are URL paths or deep links, `codeRefs` are source files, `guards` are the permission or feature-flag checks, and `testRefs` are the tests that cover the screen. List only what exists in the repository.
 - **`who`:** use audience keys, not labels. A key missing from `meta.audiences` fails validation.
+
+### Guide cards, cover, screenshot source and saved stories
+
+These fields are optional. They are checked, and `featuremap query --story` reads stories, but **the viewer does not draw them yet**.
+
+| JSON field | What to write |
+| --- | --- |
+| `cards[].kind` | `guide` for a card that only explains something and has no screen. Leave it out for a normal screen (`screen`). |
+| `cards[].cover` | The column whose image stands for the card. It must be a key of `meta.columns`. |
+| `cards[].views.<column>.shot` | Where the screenshot came from: `source` (`capture`, `manual`, `design`), `environment` (a name such as `staging`, never an address), `build`, `capturedAt` (`YYYY-MM-DD`), `verification` (`unchecked`, `verified`, `rejected`), `masked` (`true` when personal data is covered) and `fingerprint` (`sha256:` and 64 hexadecimal digits). |
+| `stories[]` or `stories/*.json` | A named walk through the cards: `id`, `title`, `subtitle`, and `steps` with a `card` and an optional `column`. A card may appear more than once. |
+
+```json
+{
+  "id": "first-order",
+  "title": "Place the first order",
+  "steps": [{ "card": "home" }, { "card": "checkout", "column": "web" }]
+}
+```
+
+`featuremap diff` ignores `shot`, so retaking a screenshot is not a change by itself. Older versions reject maps that use these fields. Update the CLI, the viewer and the commit SHA of the [pull request comment action](#comment-changed-screens-on-a-pull-request) before you use them.
 
 ### Versioning and diff
 
