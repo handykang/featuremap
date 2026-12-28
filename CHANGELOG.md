@@ -4,6 +4,35 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## 0.3.0 (2026-12-28)
+
+Canvas cards show the whole screen, and picking a card brings out the path through it.
+
+### Before you upgrade
+
+Map files need no edits. The file format and the commands are the same as in 0.2.0.
+
+- **Cards are larger and the layout changes.** A card goes from 264×188 to 320×252. It is 280×252 when more than half of the cards show a phone screen, and 28 taller with `--checks`. The order you wrote in `position` is kept. A large map may open with fewer cards in view than before.
+- **A canvas narrower than 640px goes from top to bottom.** This includes a viewer embedded in a narrow part of your app. There is no setting to turn it off.
+- **Audience badges and the address appear only on the picked card.** Every card had them before.
+- **The minimap moved from the bottom left to the bottom right.** It does not appear while every card is in view.
+- **If you call `computeCanvasLayout` yourself, check your code.**
+  - The fourth argument was a height and is now `{ width, height }`. A number makes the positions `NaN`.
+  - If you wrote the card size in your code, read `width` and `height` from the result.
+  - The label of a line is split into `labelLines`, and the room between cards fits that width. Drawing `label` on one line can cover a card.
+
+### Added
+
+- A card shows the whole screen without cropping it. Only a very long page shows its top.
+- Picking a card brings out the cards and lines before and after it. The arrow keys do the same.
+- The first screen of a flow says **Start**.
+- Zoomed out, titles get larger and a card with a problem keeps the icon of the most urgent one.
+- The minimap folds into a small button when it would cover a card.
+
+### Fixed
+
+- The next card no longer goes behind the replay bar.
+
 ## 0.2.0 (2026-12-28)
 
 The first release with a tag. 0.1.0 had no tag, so this list covers everything since that number was first set.

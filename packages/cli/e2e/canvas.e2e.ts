@@ -1,4 +1,4 @@
-import { mkdtemp } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright'
@@ -9,25 +9,37 @@ import { startDevServer } from '../src/dev-server.js'
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 const DESKTOP = { viewport: { width: 1440, height: 900 } }
+const LONG_TITLE = 'Choosing a payment type and applying gift coupons'
 const SCREENS: Array<[string, BrowserContextOptions]> = [['1440', DESKTOP], ['390', PHONE]]
 
 type DevServer = Awaited<ReturnType<typeof startDevServer>>
 let browser: Browser
 let plain: DevServer
 let withChecks: DevServer
+let english: DevServer
 
 beforeAll(async () => {
   const shop = path.join(await mkdtemp(path.join(os.tmpdir(), 'featuremap-canvas-e2e-')), 'shop')
   const { map } = await makeSampleShop(shop)
   const values = { reader: false, checks: ['checks.json'], repo: '.', ignore: [], shared: [] }
   const checks = await parseViewerChecksOptions(values, map, { command: 'dev', cwd: shop })
+  const { meta, flows, ...rest } = JSON.parse(await readFile(map, 'utf8'))
+  const longFlows = flows.map((flow: { cards: object[] }) => ({ ...flow, cards: flow.cards.map((card) => ({ ...card, title: LONG_TITLE })) }))
+  const englishFolder = await mkdtemp(path.join(os.tmpdir(), 'featuremap-canvas-e2e-en-'))
+  await cp(path.dirname(map), englishFolder, { recursive: true })
+  const englishMap = path.join(englishFolder, path.basename(map))
+  await writeFile(englishMap, JSON.stringify({ ...rest, meta: { ...meta, lang: 'en' }, flows: longFlows }))
   const server = { target: map, port: 0, portExplicit: true, host: '127.0.0.1' }
-  ;[plain, withChecks] = await Promise.all([startDevServer(server), startDevServer({ ...server, checks })])
+  ;[plain, withChecks, english] = await Promise.all([
+    startDevServer(server),
+    startDevServer({ ...server, checks }),
+    startDevServer({ ...server, target: englishMap, checks }),
+  ])
   browser = await chromium.launch({ channel: process.env.FEATUREMAP_E2E_CHANNEL })
 })
 afterAll(async () => {
   await browser?.close()
-  await Promise.all([plain?.close(), withChecks?.close()])
+  await Promise.all([plain?.close(), withChecks?.close(), english?.close()])
 })
 
 async function open(url: string, screen: BrowserContextOptions, onTestFinished: TestContext['onTestFinished']): Promise<Page> {
@@ -139,6 +151,39 @@ it.concurrent('keeps the picture still while a card is hovered and picked from t
   expect(await sizeOf()).toEqual(before)
   expect(await page.locator('[data-canvas-node][data-unlinked]').count()).toBe(6)
   expect(await page.locator('path[data-linked]').count()).toBe(2)
+})
+
+it.concurrent.for(
+  SCREENS.flatMap(([width, screen]) => (['plain', 'withChecks', 'english'] as const).map((map) => [width, map, screen] as const)),
+)('keeps the badges of a picked card clear of its title and picture at %s, %s', async ([, map, screen], { expect, onTestFinished }) => {
+  const { url } = { plain, withChecks, english }[map]
+  const page = await open(url, screen, onTestFinished)
+  const spacesOf = () =>
+    page.locator('.fm-world').evaluate((world: HTMLElement) => {
+      const zoom = world.getBoundingClientRect().width / world.offsetWidth
+      const card = world.querySelector('[data-canvas-node][aria-current]')!
+      const boxOf = (selector: string) => card.querySelector(selector)?.getBoundingClientRect()
+      const parts = [...card.querySelectorAll('[data-card-details] span')].map((part) => part.getBoundingClientRect())
+      const [title, picture] = [boxOf('[data-card-title]')!, boxOf('[data-card-screen], [data-no-image]')]
+      const isPictureBelow = picture !== undefined && picture.top > title.top
+      return {
+        level: world.dataset.zoom,
+        above: (Math.min(...parts.map(({ top }) => top)) - title.bottom) / zoom,
+        below: isPictureBelow ? (picture.top - Math.max(...parts.map(({ bottom }) => bottom))) / zoom : Infinity,
+        title: (title.top - card.getBoundingClientRect().top) / zoom,
+      }
+    })
+
+  for (let card = 0; card < 5; card += 1) {
+    await page.keyboard.press('ArrowRight')
+    for (const level of ['near', 'mid']) {
+      for (let step = 0; step < 20 && (await spacesOf()).level !== level; step += 1) await page.keyboard.press('-')
+      const { above, below, title } = await spacesOf()
+      expect(above).toBeGreaterThanOrEqual(level === 'near' ? 5.9 : 3.9)
+      expect(below).toBeGreaterThanOrEqual(2.5)
+      expect(title).toBeGreaterThanOrEqual(3.5)
+    }
+  }
 })
 
 it.concurrent('never puts the minimap on a card by itself', async ({ expect, onTestFinished }) => {

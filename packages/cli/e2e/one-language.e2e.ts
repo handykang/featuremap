@@ -150,8 +150,17 @@ function collectWords() {
   Object.assign(window, { readWords: () => (collect(), [...seen]) })
 }
 
+function keepCopiedText() {
+  const { clipboard } = navigator
+  const write = clipboard.writeText.bind(clipboard)
+  clipboard.writeText = async (text) => {
+    await write(text)
+    Object.assign(window, { copiedText: text })
+  }
+}
+
 async function open({ language, screen, isReader }: Visit, onTestFinished: TestContext['onTestFinished']) {
-  const context = await browser.newContext({ ...screen, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] })
+  const context = await browser.newContext({ ...screen, reducedMotion: 'reduce', permissions: ['clipboard-write'] })
   onTestFinished(() => context.close())
   context.setDefaultTimeout(5000)
   const document = makeMap(language)
@@ -168,6 +177,7 @@ async function open({ language, screen, isReader }: Visit, onTestFinished: TestC
   const payload = { ok: true, document, assetBase: '/', title, ...(isReader ? { reader: { theme: 'light' } } : { checks: makeChecks(language) }) }
   await context.addInitScript((data) => Object.assign(window, { __FEATUREMAP_DATA__: data }), payload)
   await context.addInitScript(collectWords)
+  await context.addInitScript(keepCopiedText)
   const page = await context.newPage()
   const words = new Set<string>()
   const keepWords = async () => {
@@ -263,9 +273,10 @@ it.concurrent.for(SCREENS)('keeps the $width reader in one language: $language',
 it.concurrent.for(['ko', 'en'] as const)('copies a storyline in one language: %s', async (language, { expect, onTestFinished }) => {
   const { page, visit } = await open({ language, screen: DESKTOP }, onTestFinished)
   await visit('?story=full&story=cart&storyview=1&diff=1.0.0', () => page.getByRole('button', { name: LABEL[language].markdown }).click())
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('map.example.com')
+  const readCopiedText = () => page.evaluate(() => (window as unknown as { copiedText?: string }).copiedText ?? '')
+  await expect.poll(readCopiedText).toContain('map.example.com')
 
-  const lines = (await page.evaluate(() => navigator.clipboard.readText())).split('\n')
+  const lines = (await readCopiedText()).split('\n')
   const withoutMarkup = lines.map((line) => line.replace(/\]\([^)]*\)/g, ']').replace(/<img [^>]*alt="([^"]*)"[^>]*>/g, '$1').replace(/<[^>]*>/g, ' '))
   expect(listForeign(withoutMarkup, language)).toEqual([])
 })
