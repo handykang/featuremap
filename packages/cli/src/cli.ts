@@ -16,19 +16,25 @@ import { UsageError, type CliIo } from './io.js'
 export const USAGE = `featuremap <command> <path> [options]
 
 Commands:
-  validate <path> [--json]
+  validate <path> [--repo <folder>] [--json]   (--repo also checks agent.codeRefs)
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
   diff     <path> --from <v1> --to <v2|current> [--format md|json]
   query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
   dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
   build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
-  capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [--since <ref>]]
+  capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]]
            [--concurrency <n>] [--config <file>] [--json]
-  affected <path> [--since <ref>] [--json]   (cards whose agent.codeRefs changed on this branch)
+  affected <path> [affected options] [--config <file>] [--json]   (cards whose agent.codeRefs changed on this branch)
   pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
   record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
   video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
   migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]   (flow-docs → featuremap)
+
+Affected options:
+  --since <ref>  the branch or SHA to compare with (default: the main branch)
+  --repo <folder>  the code, when it is not in the repository of the map
+  --ignore <pattern>...  changed files that never matter, such as '**/*.test.ts'
+  --shared <pattern>...  files that affect every card, such as 'src/styles/**'
 
 Reader options, for a map that explains a product to its users:
   --reader  hide developer details and leave them out of the published JSON

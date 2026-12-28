@@ -163,23 +163,24 @@ Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.
 
 ```sh
-featuremap validate <path> [--json]
+featuremap validate <path> [--repo <folder>] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
-featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [--since <ref>]] [--concurrency <n>] [--config <file>] [--json]
-featuremap affected <path> [--since <ref>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--concurrency <n>] [--config <file>] [--json]
+featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 
+affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]...
 reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
-- **validate** loads and validates. It exits with 1 when anything is wrong.
+- **validate** loads and validates. It exits with 1 when anything is wrong. With `--repo` it also warns about `codeRefs` that match no file.
 - **snapshot** writes the current flows to `versions/<v>.json`, sets `meta.currentVersion` and adds or completes the `versions[]` entry. It refuses to overwrite an existing snapshot without `--force`.
 - **diff** compares two versions, or a version with `current`, and reports added, removed and changed flows, cards and edges. Changed cards list `conditions` per 5W1H field, `views` per column, `lifecycle` and `agent`.
 - **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references.
@@ -327,6 +328,7 @@ export default {
 | `reducedMotion` | `'reduce'` or `'no-preference'`. `capture` uses `reduce` unless you change it, `record` uses `no-preference`. |
 | `concurrency` | How many cards open at once. Default 3. Use 1 when the app keeps one shared state, such as a single file or database. Only for the whole config; `--concurrency` wins. |
 | `launchOptions` | Passed to Playwright, for example `{ channel: 'chrome' }`. Only for the whole config. |
+| `affected` | `ignore` and `shared` files for `--affected`. See [Before you open a pull request](#before-you-open-a-pull-request). Only for the whole config. |
 
 You can run several `capture` commands on one map at the same time; they take turns writing the JSON.
 
@@ -348,9 +350,33 @@ featuremap pr-table featuremap --image-url 'https://github.com/me/shop/blob/pr-s
 - **`pr-table --before <earlier map>`** compares with another copy of the map instead of Git: a file or a folder, with its images. Use it for a map outside a repository. It cannot be combined with `--since`.
 - **Upload the images yourself**, anywhere GitHub can read them. `--image-url` is the address they will have, with `{file}` in place of the file name.
 
-A `codeRefs` entry is a file, a folder or a pattern such as `src/cart/*.tsx`, from the repository root or from a folder above the map. `src/cart.ts:42` and `src/cart.ts#Cart` work too.
+A `codeRefs` entry is a file, a folder or a pattern such as `src/cart/*.tsx`, from the repository root or from a folder above the map. `src/cart.ts:42` and `src/cart.ts#Cart` work too. `*` stands for any characters in one name and `**` for any folders; `{a,b}` is not supported.
 
-**What it can miss:** imports are not followed. The result therefore lists cards without `codeRefs`, `codeRefs` that match no file, and changed files that no card names. If one of those is shared code, choose the cards yourself with `--card`.
+**What it can miss:** imports are not followed. The result therefore lists cards without `codeRefs`, `codeRefs` that match no file, and changed files that no card names. If one of those is shared code, name it with `--shared` or choose the cards yourself with `--card`.
+
+**Shared and unimportant files:** `--shared 'src/styles/**'` retakes every card when one of those files changes, and `--ignore '**/*.test.ts'` leaves files out of the result. Both can be repeated and are written like `codeRefs`. An ignored file never counts, even when it is shared. To keep them, put them in the capture config; the command line adds to it. `flows` limits a shared file to those flows:
+
+```js
+// featuremap.capture.mjs
+export default {
+  affected: {
+    ignore: ['**/*.test.ts', 'docs/**'],
+    shared: [{ files: ['src/styles/**'] }, { files: ['src/checkout/**'], flows: ['checkout'] }],
+  },
+}
+```
+
+**The map is not in the repository of the code:** pass the folder of the code with `--repo`. `--since` and `codeRefs` are then read there, and a folder inside a repository works too:
+
+```sh
+featuremap affected ./map --repo ../shop --since origin/main
+featuremap capture ./map --affected --repo ../shop/packages/web --base-url http://localhost:3000
+featuremap validate ./map --repo ../shop
+```
+
+`validate --repo` warns about `codeRefs` that match no file and still exits with 0. `--repo` is not saved in the config, because the folder differs per computer. `pr-table` has no `--repo`: it compares the screenshots, which are next to the map.
+
+`affected` runs the capture config as code too, so do not run it on a branch you do not trust.
 
 ## Replay a flow
 
