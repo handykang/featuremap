@@ -409,7 +409,7 @@ export default {
 }
 ```
 
-Each step names a card and has one of `click`, `type` with `value`, or `chooseFiles` with `files`. `type` replaces the text in the field; add `append: true` to go on writing at its end. `after` runs once the action is done, for example to scroll. `viewport`, `theme`, `hide` and the other capture settings work here too. If two cards in a row have no connection, `record` tells you. If the browser stops answering, `record` gives up and says what it was waiting for; your own `beforeOpen`, `afterOpen`, `files` and `after` get 5 minutes, or `stepTimeout` if that is longer.
+Each step names a card and has one of `click`, `type` with `value`, or `chooseFiles` with `files`. `type` replaces the text of the element you point at: a field, a whole editor, or one paragraph inside it. Add `append: true` to go on writing at the end of that element. If typing leaves the text as it was, the step fails and nothing is saved. `after` runs once the action is done, for example to scroll. `viewport`, `theme`, `hide` and the other capture settings work here too. If two cards in a row have no connection, `record` tells you. If the browser stops answering, `record` gives up and says what it was waiting for; your own `beforeOpen`, `afterOpen`, `files` and `after` get 5 minutes, or `stepTimeout` if that is longer.
 
 The result is `replays/<id>.webm` and `replays/<id>.json`, with each step's card, time, position and value. Everything on screen and every typed value ends up in those files, so use sample data. Values typed into password fields are saved as dots.
 
