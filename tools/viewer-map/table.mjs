@@ -15,12 +15,16 @@ const cliOf = (source) => path.join(source, 'packages/cli/dist/bin.js')
 const say = (text) => process.stderr.write(`viewer:table: ${text}\n`)
 const interruption = new AbortController()
 
-function run(command, args, { cwd = currentSource, env = {}, keepOutput = false, signal = interruption.signal } = {}) {
+function run(command, args, { cwd = currentSource, env = {}, keepOutput = false, isStoppable = true } = {}) {
+  const signal = isStoppable ? interruption.signal : undefined
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, signal, stdio: ['ignore', keepOutput ? 'pipe' : process.stderr, 'inherit'] })
     let output = ''
     child.stdout?.on('data', (chunk) => (output += chunk))
-    child.once('error', reject)
+    child.once('error', (error) => {
+      const hasStarted = child.pid !== undefined
+      if (!hasStarted) reject(error)
+    })
     child.once('close', (code) => resolve({ code, output }))
   })
 }
@@ -29,6 +33,11 @@ async function mustRun(command, args, options) {
   const { code, output } = await run(command, args, options)
   if (code !== 0) throw new Error(`${path.basename(command)} ${args.join(' ')} exited with ${code}`)
   return output.trim()
+}
+
+async function removeWorktree(folder) {
+  await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  await run('git', ['worktree', 'remove', '--force', folder], { isStoppable: false })
 }
 
 async function finishAll(tasks) {
@@ -117,7 +126,7 @@ async function makeTable({ since, out, imageUrl, work }) {
     if (table) process.stdout.write(`${table}\n`)
     else say(`the viewer looks the same as at ${since}`)
   } finally {
-    await run('git', ['worktree', 'remove', '--force', beforeSource], { signal: undefined })
+    await removeWorktree(beforeSource)
   }
 }
 

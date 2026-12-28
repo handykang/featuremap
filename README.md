@@ -171,7 +171,7 @@ featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [--since <ref>]] [--concurrency <n>] [--config <file>] [--json]
 featuremap affected <path> [--since <ref>] [--json]
-featuremap pr-table <path> [--since <ref>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
+featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
@@ -344,7 +344,8 @@ featuremap pr-table featuremap --image-url 'https://github.com/me/shop/blob/pr-s
 ```
 
 - **`capture --affected`** takes only the cards whose `codeRefs` changed since the branch left the main branch. Unsaved and new files count too. `featuremap affected featuremap` lists the cards without opening a browser. If your main branch has another name, pass `--since <ref>`.
-- **`pr-table`** compares the screenshots with that same point and writes the before and after images as PNG, `table.md` to paste into the pull request, and `table.png` with the whole table as one image. On a wide screen the two sides sit next to each other; on a phone they stack.
+- **`pr-table`** compares the screenshots with that same point and writes the before and after images as PNG, `table.md` to paste into the pull request, and `table.png` with the whole table as one image. On a wide screen the two sides sit next to each other; on a phone they stack. An image that was saved again with the same pixels is left out, and nothing is written when no screen changed.
+- **`pr-table --before <earlier map>`** compares with another copy of the map instead of Git: a file or a folder, with its images. Use it for a map outside a repository. It cannot be combined with `--since`.
 - **Upload the images yourself**, anywhere GitHub can read them. `--image-url` is the address they will have, with `{file}` in place of the file name.
 
 A `codeRefs` entry is a file, a folder or a pattern such as `src/cart/*.tsx`, from the repository root or from a folder above the map. `src/cart.ts:42` and `src/cart.ts#Cart` work too.
@@ -560,7 +561,10 @@ pnpm build       # schema -> react -> viewer -> cli (the CLI embeds apps/viewer/
 pnpm typecheck
 pnpm test
 pnpm test:e2e    # capture and replay in a real browser: npx playwright install chromium
+pnpm viewer:table --since origin/main --out /tmp/viewer-table    # before and after of the viewer itself
 ```
+
+`pnpm viewer:table` is for a pull request that changes the viewer. It builds the viewer of the point where your branch began in a temporary worktree and the viewer of your working tree, opens the same sample map in both, and hands the screenshots to `pr-table --before`. It takes about a minute and also accepts `--image-url`. The screens are listed in [`tools/viewer-map`](tools/viewer-map): add a card there when the viewer gets a new screen. If the earlier viewer cannot open today's sample map, it shows its own.
 
 To serve the home page and demo from a sub path, build with `VITE_BASE_PATH=/docs/ pnpm build` (default `/`).
 

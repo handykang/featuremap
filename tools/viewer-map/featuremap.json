@@ -37,7 +37,8 @@
           "views": {
             "desktop": {
               "path": "/"
-            }
+            },
+            "phone": null
           },
           "agent": {
             "codeRefs": [
@@ -61,7 +62,8 @@
           "views": {
             "desktop": {
               "path": "/?view=list"
-            }
+            },
+            "phone": null
           },
           "agent": {
             "codeRefs": [
@@ -82,7 +84,8 @@
           "views": {
             "desktop": {
               "path": "/?card=product-list"
-            }
+            },
+            "phone": null
           },
           "agent": {
             "codeRefs": [
@@ -101,6 +104,9 @@
           },
           "views": {
             "desktop": {
+              "path": "/?card=product-list"
+            },
+            "phone": {
               "path": "/?card=product-list"
             }
           },
@@ -122,6 +128,7 @@
             "row": 1
           },
           "views": {
+            "desktop": null,
             "phone": {
               "path": "/"
             }
