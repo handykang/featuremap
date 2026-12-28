@@ -12,6 +12,7 @@ import { snapshotCommand } from './commands/snapshot.js'
 import { validateCommand } from './commands/validate.js'
 import { videoCommand } from './commands/video.js'
 import { UsageError, type CliIo } from './io.js'
+import { TOOL_VERSION } from './tool-version.js'
 
 export const USAGE = `featuremap <command> <path> [options]
 
@@ -50,6 +51,8 @@ Reader options, for a map that explains a product to its users:
   --button "<text>=<url>"  a link to your app in the top bar
   --accent <#hex>  your product color for the buttons and highlights
 
+featuremap --version prints the version of this tool. After snapshot or migrate, --version is the version of your product.
+
 <path> is a single featuremap JSON file or a directory containing featuremap.config.json.
 `
 
@@ -73,6 +76,10 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
   if (!name || name === '--help' || name === '-h') {
     io.stdout(USAGE)
     return name ? 0 : 1
+  }
+  if (name === '--version' || name === '-v') {
+    io.stdout(`${TOOL_VERSION}\n`)
+    return 0
   }
   const command = COMMANDS[name]
   if (!command) {
