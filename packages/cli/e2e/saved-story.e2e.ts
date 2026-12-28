@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright'
-import { afterAll, beforeAll, expect, it, type TestContext } from 'vitest'
+import { afterAll, beforeAll, it, type TestContext } from 'vitest'
 import { startDevServer } from '../src/dev-server.js'
 
 const SAMPLE = path.resolve(import.meta.dirname, '../../../tools/viewer-map/sample/featuremap.json')
@@ -79,4 +79,53 @@ it.concurrent('keeps every button of a phone viewer reachable while a storyline 
 
   await page.getByRole('dialog', { name: '스토리라인 미리보기' }).locator('canvas[data-story-state="ready"]').waitFor()
   expect(paramsOf(page)).toMatchObject({ storyline: 'first-order', storylineview: '1' })
+})
+
+const PREVIEW = '스토리라인 미리보기'
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const SHOW_TIP = {
+  mouse: (page: Page, name: string) => button(page, name).hover(),
+  touch: (page: Page, name: string) => button(page, name).tap(),
+  keyboard: async (page: Page, name: string) => {
+    await page.keyboard.press('Shift')
+    await button(page, name).focus()
+  },
+}
+
+async function openWithTip(input: keyof typeof SHOW_TIP, owner: string, { expect, onTestFinished }: Pick<TestContext, 'expect' | 'onTestFinished'>) {
+  const page = await open(`${viewer.url}/?storyline=first-order`, PHONE, onTestFinished)
+  await expect.poll(() => steps(page).count()).toBe(6)
+  await SHOW_TIP[input](page, owner)
+  const tip = page.getByRole('tooltip').filter({ hasText: `${owner} (` })
+  await expect.poll(() => tip.evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
+  return { page, tip }
+}
+
+const TIP_CASES = (['mouse', 'touch', 'keyboard'] as const).flatMap((input) =>
+  ['스토리라인', '다음 화면'].map((owner) => ({ input, owner })),
+)
+
+it.concurrent.for(TIP_CASES)('presses the preview button while the tip of $owner is open by $input', async ({ input, owner }, { expect, onTestFinished }) => {
+  const { page } = await openWithTip(input, owner, { expect, onTestFinished })
+  const preview = button(page, PREVIEW)
+  await (input === 'touch' ? preview.tap({ timeout: 3000 }) : preview.click({ timeout: 3000 }))
+  await page.getByRole('dialog', { name: PREVIEW }).waitFor()
+  expect(paramsOf(page)).toMatchObject({ storylineview: '1' })
+})
+
+it.concurrent('shows the storyline tip without covering the button beside it', async ({ expect, onTestFinished }) => {
+  const { page, tip } = await openWithTip('mouse', '스토리라인', { expect, onTestFinished })
+  const [tipBox, previewBox] = await Promise.all([tip.boundingBox(), button(page, PREVIEW).boundingBox()])
+  expect(tipBox!.y + tipBox!.height).toBeLessThanOrEqual(previewBox!.y)
+})
+
+it.concurrent('keeps a tip open while the mouse rests on it and closes it after the mouse leaves', async ({ expect, onTestFinished }) => {
+  const { page, tip } = await openWithTip('mouse', '스토리라인', { expect, onTestFinished })
+  const box = (await tip.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 })
+  await page.waitForTimeout(300)
+  expect(await tip.isVisible()).toBe(true)
+
+  await page.mouse.move(200, 400, { steps: 5 })
+  await tip.waitFor({ state: 'detached' })
 })

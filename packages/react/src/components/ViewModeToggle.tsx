@@ -69,7 +69,7 @@ export function ViewModeToggle({
       className={cn(VIEW_TOGGLE_PLACE.base, VIEW_TOGGLE_PLACE[viewMode])}
     >
       <ViewTabs viewMode={viewMode} onViewModeChange={onViewModeChange} canvasLabel="canvas" />
-      <Tooltip content={`${t('storyline')} (S)`} side="right">
+      <Tooltip content={`${t('storyline')} (S)`} side="top">
         <button
           type="button"
           aria-label={t('storyline')}
