@@ -28,7 +28,7 @@ export function CheckLabel({ mark, count, isLabelHidden = false }: { mark: Check
   const { icon: Icon, label, className } = MARKS[mark]
   return (
     <span data-check-mark={mark} title={t(label)} className={cn('inline-flex shrink-0 items-center gap-1 text-(length:--fm-check,10.5px) leading-tight font-semibold whitespace-nowrap tabular-nums', className)}>
-      <Icon aria-hidden className="size-[1.15em]" />
+      <Icon aria-hidden className="size-(--fm-check-icon,12px)" />
       <span className={isLabelHidden ? 'sr-only' : undefined}>{t(label)}</span>
       {count !== undefined && <span>{count}</span>}
     </span>

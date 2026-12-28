@@ -3,7 +3,7 @@ import path from 'node:path'
 import { loadFeatureMap } from '@featuremap/schema'
 import type { FeatureMapDocument, ShownChecks } from '@featuremap/schema/browser'
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureMapViewer, type FeatureMapViewerProps } from '../src/components/FeatureMapViewer'
 import { installBrowserShims } from './browser-shims'
@@ -33,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 const show = (props: Partial<FeatureMapViewerProps> = {}) =>
@@ -43,6 +44,29 @@ const world = () => document.querySelector<HTMLElement>('.fm-world')!
 const press = (key: string) => fireEvent.keyDown(document.body, { key })
 const unlinked = () => cards().filter((card) => card.hasAttribute('data-unlinked'))
 const linkedLines = () => document.querySelectorAll('.fm-world path[data-linked]')
+const isInSight = ({ style }: HTMLElement) => {
+  const [x = NaN, y = NaN, zoom = NaN] = [...world().style.transform.matchAll(/-?[\d.]+(?:e-?\d+)?/g)].map(Number)
+  const left = x + parseFloat(style.left) * zoom
+  const top = y + parseFloat(style.top) * zoom
+  return left >= 0 && top >= 0 && left + parseFloat(style.width) * zoom <= width && top + parseFloat(style.height) * zoom <= 800
+}
+const installResizeObserver = () => {
+  const listeners = new Set<() => void>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly listener: () => void) {}
+      observe() {
+        listeners.add(this.listener)
+      }
+      unobserve() {}
+      disconnect() {
+        listeners.delete(this.listener)
+      }
+    },
+  )
+  return () => listeners.forEach((listener) => listener())
+}
 const imageBoxOf = (title: string) => cardOf(title).querySelector('[data-card-screen]')!.className
 
 describe('the path of the picked card', () => {
@@ -191,6 +215,20 @@ describe('a long title', () => {
   })
 })
 
+describe('the names of small cards', () => {
+  it('keep every word for screen readers when the map is zoomed out', () => {
+    const versions = [{ version: '0.9.0', snapshot: { flows: doc.flows.map((flow) => ({ ...flow, cards: flow.cards.map((card) => ({ ...card, title: `${card.title}!` })) })) } }, { version: '1.0.0' }]
+    show({ document: { ...doc, versions }, checks: CHECKS, defaultDiffEnabled: true, defaultBaseVersion: '0.9.0' })
+    press('ArrowRight')
+
+    const dropped = cards().flatMap((card) =>
+      [...card.querySelectorAll('[class*="world:hidden"]')].filter((part) => !part.closest('[aria-hidden]') && part.textContent),
+    )
+
+    expect(dropped.map((part) => part.textContent)).toEqual([])
+  })
+})
+
 describe('the direction of the map', () => {
   const isBelow = () => parseFloat(cardOf('결제').style.top) > parseFloat(cardOf('장바구니').style.top)
 
@@ -203,6 +241,20 @@ describe('the direction of the map', () => {
     width = 1200
     show()
     expect(isBelow()).toBe(false)
+  })
+
+  it('keeps the picked card in sight when the stage gets narrow or wide', () => {
+    const resize = installResizeObserver()
+    show()
+    for (let step = 0; step < 5; step++) press('ArrowRight')
+
+    for (const next of [390, 1200]) {
+      width = next
+      act(() => resize())
+
+      expect(isBelow()).toBe(next === 390)
+      expect(isInSight(cardOf('결제'))).toBe(true)
+    }
   })
 })
 

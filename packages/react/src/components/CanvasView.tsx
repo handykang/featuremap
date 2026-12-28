@@ -17,6 +17,7 @@ import {
   computeCanvasLayout,
   type CanvasLayout,
   type EdgeStyle,
+  type FlowDirection,
   type PositionedCard,
 } from '../model/canvas-layout'
 import { acceptsCanvasShortcut, resolveCanvasShortcut, type CanvasShortcut } from '../model/canvas-shortcuts'
@@ -92,6 +93,7 @@ interface FocusSession {
 
 interface ShownCanvas {
   layout: CanvasLayout
+  direction: FlowDirection
   selectedFlowId: string
   selectedCardId: string | null
   cardRequest: CardRequest | null
@@ -127,10 +129,11 @@ function hasRoomForMinimap({ width }: Size, isPicking: boolean): boolean {
 function stageInsets(stage: Size, hasLegend: boolean, isPicking: boolean): Insets {
   const isStacked = stage.width < STACKED_MAX_STAGE_WIDTH
   const isLegendStacked = hasLegend && isStacked
-  const trayRoom = isPicking ? STORY_TRAY_HEIGHT + (isStacked ? STACKED_TOGGLE_HEIGHT : 0) : 0
+  const toggleRoom = isStacked ? STACKED_TOGGLE_HEIGHT : 0
+  const trayRoom = isPicking ? STORY_TRAY_HEIGHT : 0
   return {
     top: isLegendStacked ? 100 : 64,
-    bottom: 76 + trayRoom,
+    bottom: 76 + toggleRoom + trayRoom,
     left: 16,
     right: 16,
   }
@@ -218,13 +221,14 @@ export function CanvasView({
   const shownCanvas = useRef<ShownCanvas | null>(null)
   const cardOpenedHere = useRef<string | null>(null)
   const fittedCamera = useRef<CanvasCamera | null>(null)
+  const cameraBeforeReplay = useRef<{ camera: CanvasCamera; stageWidth: number } | null>(null)
 
   const visibleChanges = isDiffEnabled ? cardChangesByKey : NO_CHANGES
   const visibleEdgeChanges = isDiffEnabled ? edgeChangesByKey : NO_CHANGES
   const coverChoice = useCoverChoice()
   const areChecksShown = useAreChecksShown()
   const isNarrow = isMeasured && stageSize.width < PHONE_MAX_STAGE_WIDTH
-  const direction = isNarrow && !replaySession ? 'downward' : 'sideways'
+  const direction: FlowDirection = isNarrow && !replaySession ? 'downward' : 'sideways'
   const cardShape = useMemo(
     () => chooseCardShape(flows.flatMap((flow) => flow.cards), meta, coverChoice, areChecksShown),
     [flows, meta, coverChoice, areChecksShown],
@@ -389,13 +393,26 @@ export function CanvasView({
     [],
   )
 
+  const showTurnedCanvas = () => {
+    if (replaySession) {
+      cameraBeforeReplay.current = { camera: camera.destination(), stageWidth: stageSize.width }
+      return
+    }
+    const before = cameraBeforeReplay.current
+    const isSameStage = before?.stageWidth === stageSize.width
+    const target = before && isSameStage ? before.camera : (currentCard ? frameCard(currentCard.node) : openingCamera())
+    cameraBeforeReplay.current = null
+    if (isSameCamera(target, frameAll())) fittedCamera.current = target
+    camera.moveTo(target)
+  }
+
   const isOnCanvas = ({ flowId, cardKey: key }: CanvasPlace) =>
     key ? cards.some((card) => card.key === key) : layout.lanes.some((lane) => lane.flowId === flowId)
 
   const showChangedCanvas = () => {
     if (!isMeasured) return
     const previous = shownCanvas.current
-    shownCanvas.current = { layout, selectedFlowId, selectedCardId, cardRequest }
+    shownCanvas.current = { layout, direction, selectedFlowId, selectedCardId, cardRequest }
     const wasOpenedHere = cardOpenedHere.current === selectedCardId
     cardOpenedHere.current = null
     const isNewSelection = selectedCardId !== null && selectedCardId !== previous?.selectedCardId
@@ -427,6 +444,10 @@ export function CanvasView({
     if (place && !isOnCanvas(place)) {
       setFocusSession(null)
       setPlace(null)
+    }
+    if (direction !== previous.direction) {
+      showTurnedCanvas()
+      return
     }
     if (!hasVisibleCard(layout, visibleWorld(camera.destination()))) fitAll()
   }
@@ -723,7 +744,6 @@ function CanvasWorld({
       const level = zoomLevel(zoom)
       if (world.dataset.zoom !== level) world.dataset.zoom = level
       world.toggleAttribute('data-small', zoom < SMALL_ZOOM)
-      world.toggleAttribute('data-tiny', zoom < TINY_ZOOM)
       world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
     }
     paint()

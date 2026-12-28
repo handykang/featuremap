@@ -46,7 +46,7 @@ export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurren
       {isStart && step === undefined && <StartTag />}
       <StepNumber step={step} />
       {card.code && (
-        <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground group-data-[small]/world:hidden">
+        <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground group-data-[small]/world:sr-only">
           {card.code}
         </span>
       )}
@@ -55,7 +55,7 @@ export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurren
   const marks = <CardMarks card={card} changeType={changeType} />
   const details = isCurrent && <CardDetails meta={meta} card={card} isStacked={isPhone} />
   const checks = (
-    <div className="flex h-5 shrink-0 items-center [--fm-check:var(--fm-tag)] empty:hidden group-data-[small]/world:sr-only">
+    <div className="flex h-5 shrink-0 items-center [--fm-check:var(--fm-tag)] [--fm-check-icon:1.15em] empty:hidden group-data-[small]/world:sr-only">
       <CardCheckCounts cardId={card.id} />
     </div>
   )
@@ -132,7 +132,7 @@ function CardMarks({ card, changeType }: { card: Card; changeType: CardChange['t
   return (
     <div className="flex shrink-0 items-center gap-1.5 empty:hidden">
       {changeType && <ChangeMark type={changeType} />}
-      <span className="group-data-[small]/world:hidden empty:hidden">
+      <span className="group-data-[small]/world:sr-only empty:hidden">
         {changeType ? <DiffStatusBadge type={changeType} className="px-1.5 py-0 text-[11px]" /> : <LifecycleBadge lifecycle={card.lifecycle} />}
       </span>
       <CardProblemMark cardId={card.id} />
@@ -162,7 +162,7 @@ function CardDetails({ meta, card, isStacked }: { meta: Meta; card: Card; isStac
     <div
       data-card-details=""
       className={cn(
-        'flex min-w-0 gap-1.5 group-data-[small]/world:hidden',
+        'flex min-w-0 gap-1.5 group-data-[small]/world:sr-only',
         isStacked ? 'mt-auto flex-col items-start' : 'h-4 items-center',
       )}
     >
@@ -198,7 +198,7 @@ function Screen({ meta, card, className, resolveImageUrl }: ScreenProps) {
     return <Placeholder reason={cover.status === 'image' ? undefined : cover.status} note={card.subtitle} className={frame} />
   }
   const src = resolveImageUrl(cover.image)
-  if (hasFailed(src)) return <ImageFailed className={cn(frame, 'px-3 text-(length:--fm-tag) [&>svg]:size-8')} />
+  if (hasFailed(src)) return <ImageFailed className={cn(frame, 'px-3 break-keep text-(length:--fm-tag) [&>svg]:size-8')} />
   return (
     <img
       data-card-screen=""
@@ -233,7 +233,7 @@ function Placeholder({ reason, note, className }: { reason: NoImageReason | unde
     >
       <Icon aria-hidden className="size-8" strokeWidth={1.75} />
       {reason && <span className="text-(length:--fm-tag) leading-tight font-semibold">{t(reason)}</span>}
-      {isGuide && note && <span className="line-clamp-2 text-[13px] leading-snug group-data-[small]/world:hidden">{note}</span>}
+      {isGuide && note && <span className="line-clamp-2 text-[13px] leading-snug group-data-[small]/world:sr-only">{note}</span>}
     </div>
   )
 }

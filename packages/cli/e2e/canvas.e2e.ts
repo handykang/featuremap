@@ -76,6 +76,17 @@ it.concurrent.for(SCREENS)('keeps the text and the picture inside each card at %
   expect(outside).toEqual([])
 })
 
+it.concurrent.for(SCREENS)('leaves no card behind the bars at the bottom at %s', async ([, screen], { expect, onTestFinished }) => {
+  const page = await open(plain.url, screen, onTestFinished)
+  const [cards, bars] = await Promise.all([
+    boxesOf(page, '[data-canvas-node]'),
+    page.getByRole('button', { name: /^(캔버스|전체 보기)$/ }).or(page.getByRole('tab', { name: '캔버스' })).evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top)),
+  ])
+
+  expect(bars.length).toBeGreaterThanOrEqual(2)
+  expect(Math.max(...cards.map(({ bottom }) => bottom))).toBeLessThanOrEqual(Math.min(...bars))
+})
+
 it.concurrent('puts the flow from top to bottom on a phone and from left to right on a desktop', async ({ expect, onTestFinished }) => {
   const [desktop, phone] = await Promise.all([open(plain.url, DESKTOP, onTestFinished), open(plain.url, PHONE, onTestFinished)])
   const placesOf = (page: Page) => Promise.all([cardOf(page, '장바구니').boundingBox(), cardOf(page, '결제').boundingBox()])
@@ -100,6 +111,18 @@ it.concurrent('counts the checks up close, and only marks a problem with a shape
   expect(await problem.isVisible()).toBe(true)
   expect(await widthOf(problem)).toBeGreaterThanOrEqual(12)
   expect(await cardOf(page, '상품 상세').locator('[data-card-problem]').count()).toBe(0)
+})
+
+it.concurrent('reads the same words to a screen reader when the map is small', async ({ expect, onTestFinished }) => {
+  const page = await open(withChecks.url, DESKTOP, onTestFinished)
+  const wordsOf = () => page.locator('.fm-world').ariaSnapshot()
+  const before = await wordsOf()
+  expect(before).toContain('A1')
+
+  for (let step = 0; step < 6; step += 1) await page.keyboard.press('-')
+  expect(await page.locator('.fm-world[data-small]').count()).toBe(1)
+
+  expect(await wordsOf()).toBe(before)
 })
 
 it.concurrent('keeps the picture still while a card is hovered and picked from the keyboard', async ({ expect, onTestFinished }) => {
