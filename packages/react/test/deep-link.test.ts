@@ -139,3 +139,43 @@ describe('a page that starts with the list', () => {
     expect(new URL(applyViewerLink(base, stateOf(state), withReplay(), options)).searchParams.get('view')).toBe(view)
   })
 })
+
+describe('a saved storyline', () => {
+  const story = { id: 'try', title: 'Try', steps: [{ card: 'login-form' }, { card: 'login-error' }, { card: 'login-form' }] }
+  const withStory = (): FeatureMapDocument => ({ ...doc, stories: [story] })
+
+  it('travels with the original card, its step and the open preview', () => {
+    const state = stateOf({ cardId: 'login-form', storylineId: 'try', storylineStep: 3, isStorylineOpen: true })
+    const url = new URL(applyViewerLink(base, state, withStory()))
+
+    expect(url.searchParams.get('card')).toBe('login-form')
+    expect(parseViewerLink(url.search, withStory())).toEqual(state)
+    expect(toViewerDefaults(state)).toMatchObject({ defaultStorylineId: 'try', defaultStorylineStep: 3, defaultStorylineOpen: true })
+  })
+
+  it('stands next to picked cards without changing their address', () => {
+    const search = '?story=login-form&story=login-error&storyview=1'
+
+    expect(parseViewerLink(search, withStory())).toEqual(parseViewerLink(search, doc))
+    expect(parseViewerLink(`${search}&storyline=try`, withStory())).toMatchObject({
+      story: ['login-form', 'login-error'],
+      isStoryOpen: true,
+      storylineId: 'try',
+    })
+  })
+
+  it.each([
+    ['a storyline the map does not have', '?storyline=gone&step=1&card=login-form', { storylineId: undefined, storylineStep: undefined }],
+    ['a step of another card', '?storyline=try&step=2&card=login-form', { storylineId: 'try', storylineStep: undefined }],
+    ['a step that is not a number', '?storyline=try&step=x&card=login-form', { storylineId: 'try', storylineStep: undefined }],
+    ['a flow next to a storyline', '?storyline=try&flow=login', { storylineId: 'try', flowId: 'all' }],
+  ])('ignores %s', (_, search, expected) => {
+    const { storylineId, storylineStep, flowId } = parseViewerLink(search, withStory())
+
+    expect({ storylineId, storylineStep, flowId }).toMatchObject(expected)
+  })
+
+  it.each([{ storylineId: 'try' }, { storylineStep: 2 }, { isStorylineOpen: true }])('makes two link states different: %o', (change) => {
+    expect(isSameLinkState(stateOf(), stateOf(change))).toBe(false)
+  })
+})

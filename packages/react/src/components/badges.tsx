@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { CardChange, Lifecycle, Meta } from '@featuremap/schema/browser'
+import type { CardChange, Lifecycle, Meta, FlowChange } from '@featuremap/schema/browser'
 import { AnimatedBadge, type AnimatedBadgeStatus } from '../ui/animated-badge'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
@@ -136,4 +136,15 @@ export function LifecycleBadge({ lifecycle }: { lifecycle: Lifecycle | undefined
       {t('deprecated')}
     </span>
   )
+}
+
+export function flowDotClass(change: FlowChange | undefined): string {
+  if (!change) return 'bg-border-strong'
+  if (change.type === 'added') return 'bg-emerald-500'
+  if (change.type === 'removed') return 'bg-rose-500'
+  const hasAddedCard = change.cards.some((card) => card.type === 'added')
+  const hasChangedCard = change.cards.some((card) => card.type === 'changed')
+  if (hasAddedCard) return 'bg-emerald-500'
+  if (hasChangedCard) return 'bg-amber-500'
+  return 'bg-rose-500'
 }

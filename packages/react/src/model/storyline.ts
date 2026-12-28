@@ -79,8 +79,11 @@ export function resolveStory(story: readonly string[], viewModel: VersionViewMod
   })
 }
 
-export function linkBetween(from: string, to: string, edges: readonly Edge[]): StoryLink {
-  const edge = edges.find((candidate) => candidate.from === from && candidate.to === to)
+export function linkBetween<Link extends Edge>(from: string, to: string, edges: readonly Link[]): Link | undefined {
+  return edges.find((candidate) => candidate.from === from && candidate.to === to)
+}
+
+function describeLink(edge: Edge | undefined): StoryLink {
   return { label: edge?.label, isConnected: edge !== undefined }
 }
 
@@ -151,9 +154,21 @@ export function buildStoryPanels(
       code: step.card.code,
       status: options.isShowingChanges ? step.changeType : undefined,
       frames: framesOf(step, options, text),
-      next: next ? linkBetween(step.id, next.id, edges) : null,
+      next: next ? describeLink(linkBetween(step.id, next.id, edges)) : null,
     }
   })
+}
+
+export function formatStoryJson(steps: readonly StoryStep[]): string {
+  const ends = [steps[0], steps.at(-1)].flatMap((step) => step ?? [])
+  const [first, last] = ends
+  const isOneCard = first?.id === last?.id
+  const story = {
+    id: isOneCard ? first?.id : ends.map(({ id }) => id).join('-to-'),
+    title: isOneCard ? first?.card.title : ends.map(({ card }) => card.title).join(' → '),
+    steps: steps.map(({ id }) => ({ card: id })),
+  }
+  return `${JSON.stringify(story, null, 2)}\n`
 }
 
 export function storyVersionLabel(targetVersion: string, baseVersion: string | null): string {

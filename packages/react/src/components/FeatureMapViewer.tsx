@@ -1,4 +1,4 @@
-import type { FeatureMapDocument, Flow, Replay } from '@featuremap/schema/browser'
+import type { FeatureMapDocument, Replay } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { buildSearchEntries, filterFlowsForView, withRemovedCards } from '../model/filter'
 import {
@@ -11,6 +11,20 @@ import {
 import type { EdgeStyle } from '../model/canvas-layout'
 import { listImageColumns } from '../model/cover'
 import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
+import {
+  findStop,
+  hasEveryCard,
+  isStoryFlowId,
+  listStoryFlows,
+  numbersInStory,
+  savedStorySteps,
+  sourceCardId,
+  stopOf,
+  storyFlowId,
+  viewModelOfStory,
+  withStoryChanges,
+  type StoryPlace,
+} from '../model/story-flow'
 import type { StoryStep } from '../model/storyline'
 import type { Language } from '../model/viewer-text'
 import { acceptsCanvasShortcut, isStorylineShortcut } from '../model/canvas-shortcuts'
@@ -54,6 +68,9 @@ export interface FeatureMapViewerProps {
   defaultCommandPaletteOpen?: boolean
   defaultStory?: readonly string[]
   defaultStoryOpen?: boolean
+  defaultStorylineId?: string
+  defaultStorylineStep?: number
+  defaultStorylineOpen?: boolean
   defaultReplayId?: string
   defaultColumnKey?: string
   isPresenting?: boolean
@@ -72,27 +89,18 @@ export interface FeatureMapViewerProps {
 
 const NO_STORY: readonly string[] = []
 
-interface SelectedCardRef {
-  flowId: string
-  cardId: string
-}
-
 function findCardSelection(
   document: FeatureMapDocument,
   cardId: string | null | undefined,
-): SelectedCardRef | null {
+  step?: number,
+): StoryPlace | null {
   if (!cardId) return null
   for (const flow of document.flows) {
     if (flow.cards.some((card) => card.id === cardId)) {
-      return { flowId: flow.id, cardId }
+      return { flowId: flow.id, cardId, step }
     }
   }
   return null
-}
-
-function hasEveryCard(flows: readonly Flow[], { steps }: Replay): boolean {
-  const cardIds = new Set(flows.flatMap(({ cards }) => cards.map(({ id }) => id)))
-  return steps.every(({ card }) => cardIds.has(card))
 }
 
 function ViewerShell({
@@ -106,6 +114,9 @@ function ViewerShell({
   defaultCommandPaletteOpen = false,
   defaultStory = NO_STORY,
   defaultStoryOpen = false,
+  defaultStorylineId,
+  defaultStorylineStep,
+  defaultStorylineOpen = false,
   defaultReplayId,
   defaultColumnKey,
   isPresenting = false,
@@ -134,11 +145,13 @@ function ViewerShell({
       getDefaultCompareBaseVersion(document, defaultTargetVersion ?? document.meta.currentVersion),
   )
   const [isDiffEnabled, setIsDiffEnabled] = useState<boolean>(defaultDiffEnabled)
-  const [selectedFlowId, setSelectedFlowId] = useState<string>(defaultFlowId)
+  const openingFlowId = defaultStorylineId === undefined ? defaultFlowId : storyFlowId(defaultStorylineId)
+  const [requestedFlowId, setSelectedFlowId] = useState<string>(openingFlowId)
+  const [isSavedPreviewRequested, setSavedPreviewRequested] = useState(defaultStorylineOpen)
   const [selectedAudience, setSelectedAudience] = useState<string | null>(null)
   const [onlyChanged, setOnlyChanged] = useState<boolean>(false)
-  const [selection, setSelection] = useState<SelectedCardRef | null>(() =>
-    findCardSelection(document, defaultSelectedCardId),
+  const [selection, setSelection] = useState<StoryPlace | null>(() =>
+    findCardSelection(document, defaultSelectedCardId, defaultStorylineStep),
   )
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(defaultCommandPaletteOpen)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
@@ -150,11 +163,13 @@ function ViewerShell({
     const nextTarget = defaultTargetVersion ?? document.meta.currentVersion
     setTargetVersion(nextTarget)
     setBaseVersion(defaultBaseVersion ?? getDefaultCompareBaseVersion(document, nextTarget))
-    setSelectedFlowId(defaultFlowId)
-    setSelection(findCardSelection(document, defaultSelectedCardId))
+    setSelectedFlowId(openingFlowId)
+    setSelection(findCardSelection(document, defaultSelectedCardId, defaultStorylineStep))
     setSelectedAudience(null)
     setOnlyChanged(false)
-  }, [document, defaultTargetVersion, defaultBaseVersion, defaultFlowId, defaultSelectedCardId])
+  }, [document, defaultTargetVersion, defaultBaseVersion, openingFlowId, defaultSelectedCardId, defaultStorylineStep])
+
+  useEffect(() => setSavedPreviewRequested(defaultStorylineOpen), [document, defaultStorylineOpen])
 
   const comparableBaseVersions = useMemo(
     () => listComparableBaseVersions(document, targetVersion),
@@ -166,11 +181,30 @@ function ViewerShell({
     [document, targetVersion, baseVersion, isDiffEnabled],
   )
 
+  const savedStories = useMemo(
+    () => listStoryFlows(document.stories, viewModel.targetFlows),
+    [document.stories, viewModel.targetFlows],
+  )
+  const storyFlows = useMemo(() => savedStories.map(({ flow }) => flow), [savedStories])
+  const flowChangesById = useMemo(() => withStoryChanges(savedStories, viewModel), [savedStories, viewModel])
+  const savedStory = savedStories.find(({ flow }) => flow.id === requestedFlowId) ?? null
+  const isStoryMissing = savedStory === null && isStoryFlowId(requestedFlowId)
+  const selectedFlowId = isStoryMissing ? ALL_FLOWS : requestedFlowId
+  const boardModel = useMemo(() => (savedStory ? viewModelOfStory(savedStory, viewModel) : viewModel), [savedStory, viewModel])
+  const savedSteps = useMemo(() => (savedStory ? savedStorySteps(savedStory, viewModel) : []), [savedStory, viewModel])
+  const isSavedPreviewOpen = isSavedPreviewRequested && savedStory !== null
+
   const storyline = useStoryline(viewModel, { story: defaultStory, isPreviewOpen: defaultStoryOpen })
   const { steps, isPicking, isPreviewOpen, numberByKey, pick, setPicking, restore } = storyline
   const picking = useMemo<StoryPicking | null>(
-    () => (isPicking ? { numberByKey, pick } : null),
-    [isPicking, numberByKey, pick],
+    () =>
+      isPicking
+        ? {
+            numberByKey: savedStory ? numbersInStory(savedStory, numberByKey) : numberByKey,
+            pick: (cardId, mode) => pick(sourceCardId(cardId), mode),
+          }
+        : null,
+    [isPicking, numberByKey, pick, savedStory],
   )
   const shellRef = useRef<HTMLDivElement>(null)
   const [cardRequest, setCardRequest] = useState<CardRequest | null>(null)
@@ -186,17 +220,17 @@ function ViewerShell({
       selectedFlowId,
       selectedAudience,
       onlyChanged: viewModel.isDiffEnabled && onlyChanged,
-      cardChangesByKey: viewModel.cardChangesByKey,
+      cardChangesByKey: boardModel.cardChangesByKey,
     }),
-    [viewModel, selectedFlowId, selectedAudience, onlyChanged],
+    [viewModel.isDiffEnabled, boardModel, selectedFlowId, selectedAudience, onlyChanged],
   )
   const visibleFlows = useMemo(
-    () => filterFlowsForView(viewModel.targetFlows, flowFilter),
-    [viewModel.targetFlows, flowFilter],
+    () => filterFlowsForView(boardModel.targetFlows, flowFilter),
+    [boardModel.targetFlows, flowFilter],
   )
   const canvasFlows = useMemo(
-    () => filterFlowsForView(withRemovedCards(viewModel.targetFlows, viewModel.removedCardsByFlow), flowFilter),
-    [viewModel, flowFilter],
+    () => filterFlowsForView(withRemovedCards(boardModel.targetFlows, boardModel.removedCardsByFlow), flowFilter),
+    [boardModel, flowFilter],
   )
 
   const replays = useMemo(
@@ -232,14 +266,22 @@ function ViewerShell({
     [document, viewModel],
   )
 
+  const storyStop = savedStory && selection ? findStop(savedStory, selection.cardId, selection.step) : undefined
+  const selectedCardId = savedStory ? (storyStop?.id ?? null) : (selection?.cardId ?? null)
+  const storylineId = savedStory?.story.id
+  const storylineStep = storyStop?.step
+
   const linkState = useMemo<ViewerLinkState>(
     () => ({
-      flowId: selectedFlowId,
+      flowId: storylineId === undefined ? selectedFlowId : ALL_FLOWS,
       cardId: selection?.cardId ?? null,
       view: viewMode,
       version: viewModel.targetVersion,
       diffBase: viewModel.isDiffEnabled ? viewModel.baseVersion : null,
       ...(steps.length > 0 ? { story: steps.map(({ id }) => id), isStoryOpen: isPreviewOpen } : {}),
+      ...(storylineId !== undefined ? { storylineId } : {}),
+      ...(storylineStep !== undefined ? { storylineStep } : {}),
+      ...(isSavedPreviewOpen ? { isStorylineOpen: true } : {}),
       ...(replaySession ? { replayId: replaySession.replay.id } : {}),
       ...(columnKey ? { columnKey } : {}),
     }),
@@ -252,6 +294,9 @@ function ViewerShell({
       viewModel.baseVersion,
       steps,
       isPreviewOpen,
+      storylineId,
+      storylineStep,
+      isSavedPreviewOpen,
       replaySession,
       columnKey,
     ],
@@ -283,8 +328,8 @@ function ViewerShell({
 
   const handleSelectCard = useCallback((flowId: string, cardId: string) => {
     replaySession?.player.pause()
-    setSelection({ flowId, cardId })
-  }, [replaySession])
+    setSelection(stopOf(savedStory, cardId) ?? { flowId, cardId })
+  }, [replaySession, savedStory])
 
   const handleJumpToCard = useCallback((flowId: string, cardId: string) => {
     setSelectedFlowId(flowId)
@@ -293,14 +338,15 @@ function ViewerShell({
     setSelection({ flowId, cardId })
   }, [])
 
-  const handleShowStep = ({ id, key }: StoryStep) => {
-    const isShown = canvasFlows.some((flow) => flow.cards.some((card) => cardKey(flow.id, card.id) === key))
+  const handleShowStep = ({ id }: StoryStep) => {
+    const shownId = (savedStory && findStop(savedStory, id)?.id) ?? id
+    const isShown = canvasFlows.some((flow) => flow.cards.some((card) => card.id === shownId))
     if (!isShown) {
       setSelectedFlowId(ALL_FLOWS)
       setSelectedAudience(null)
       setOnlyChanged(false)
     }
-    setCardRequest({ cardId: id })
+    setCardRequest({ cardId: isShown ? shownId : id })
   }
 
   const activeFlow = useMemo(
@@ -330,7 +376,7 @@ function ViewerShell({
   const drawerChange = drawerKey ? viewModel.cardChangesByKey.get(drawerKey) : undefined
 
   const isDrawerOpen = Boolean(selection && drawerFlow && (drawerCard || drawerBaseCard))
-  const hasOverlay = isDrawerOpen || isSearchOpen || isSidebarOpen || isPreviewOpen
+  const hasOverlay = isDrawerOpen || isSearchOpen || isSidebarOpen || isPreviewOpen || isSavedPreviewOpen
 
   useEffect(() => {
     if (!keyboardShortcuts || hasOverlay || isReplaying) return
@@ -347,11 +393,12 @@ function ViewerShell({
   const sidebarProps: ComponentProps<typeof SidebarNav> = {
     meta: document.meta,
     flows: viewModel.targetFlows,
+    storyFlows,
     selectedFlowId,
     selectedAudience,
     onlyChanged,
     isDiffEnabled: viewModel.isDiffEnabled,
-    flowChangesById: viewModel.flowChangesById,
+    flowChangesById,
     versions: versionOptions,
     targetVersion: viewModel.targetVersion,
     baseVersion: viewModel.baseVersion,
@@ -375,8 +422,8 @@ function ViewerShell({
         {!isPresenting && (
           <TopControlBar
             meta={document.meta}
-            activeGroupLabel={activeFlow?.group ?? t('workspace')}
-            activeFlowLabel={activeFlow?.title ?? t('allFlows')}
+            activeGroupLabel={savedStory ? t('storyline') : (activeFlow?.group ?? t('workspace'))}
+            activeFlowLabel={savedStory?.story.title ?? activeFlow?.title ?? t('allFlows')}
             versions={versionOptions}
             comparableBaseVersions={comparableBaseVersions}
             targetVersion={viewModel.targetVersion}
@@ -406,13 +453,14 @@ function ViewerShell({
               <ListView
                 meta={document.meta}
                 flows={visibleFlows}
+                storyFlow={savedStory}
                 selectedAudience={selectedAudience}
-                selectedCardId={selection?.cardId ?? null}
+                selectedCardId={selectedCardId}
                 isDiffEnabled={viewModel.isDiffEnabled}
                 targetVersion={viewModel.targetVersion}
                 baseVersion={viewModel.baseVersion}
-                cardChangesByKey={viewModel.cardChangesByKey}
-                removedCardsByFlow={viewModel.removedCardsByFlow}
+                cardChangesByKey={boardModel.cardChangesByKey}
+                removedCardsByFlow={boardModel.removedCardsByFlow}
                 resolveImageUrl={resolveImageUrl}
                 now={effectiveNow}
                 picking={picking}
@@ -427,15 +475,17 @@ function ViewerShell({
                 replaySession={replaySession}
                 isPresenting={isPresenting}
                 allFlows={viewModel.targetFlows}
+                storyFlows={storyFlows}
+                storyFlow={savedStory}
                 selectedFlowId={selectedFlowId}
-                selectedCardId={selection?.cardId ?? null}
+                selectedCardId={selectedCardId}
                 picking={isReplaying ? null : picking}
                 cardRequest={cardRequest}
                 isDiffEnabled={viewModel.isDiffEnabled}
                 diffSummary={viewModel.diffSummary}
-                flowChangesById={viewModel.flowChangesById}
-                cardChangesByKey={viewModel.cardChangesByKey}
-                edgeChangesByKey={viewModel.edgeChangesByKey}
+                flowChangesById={flowChangesById}
+                cardChangesByKey={boardModel.cardChangesByKey}
+                edgeChangesByKey={boardModel.edgeChangesByKey}
                 areShortcutsEnabled={keyboardShortcuts && !hasOverlay}
                 resolveImageUrl={resolveImageUrl}
                 onSelectFlow={setSelectedFlowId}
@@ -470,6 +520,7 @@ function ViewerShell({
                 onTogglePicking={() => setPicking(!isPicking)}
                 replays={replays}
                 onOpenReplay={handleOpenReplay}
+                onPreviewStory={savedStory ? () => setSavedPreviewRequested(true) : undefined}
               />
             )}
           </div>
@@ -522,6 +573,21 @@ function ViewerShell({
           storyUrl={buildShareUrl ? buildShareUrl({ ...linkState, cardId: null, isStoryOpen: true }) : null}
           resolveImageUrl={resolveImageUrl}
           onOpenChange={storyline.setPreviewOpen}
+        />
+
+        <StoryPreview
+          open={isSavedPreviewOpen}
+          meta={document.meta}
+          title={savedStory?.story.title}
+          steps={savedSteps}
+          viewModel={viewModel}
+          storyUrl={
+            buildShareUrl
+              ? buildShareUrl({ ...linkState, cardId: null, story: undefined, isStoryOpen: false, isStorylineOpen: true })
+              : null
+          }
+          resolveImageUrl={resolveImageUrl}
+          onOpenChange={setSavedPreviewRequested}
         />
 
         <SearchPalette

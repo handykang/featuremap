@@ -4,6 +4,7 @@ import { MISSING_FIELD_LABEL } from '../model/agent-context'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
 import { mainColumn, pickCover } from '../model/cover'
+import { isUnmappedLink, stopOf, type StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { useCoverChoice } from '../lib/cover'
@@ -11,6 +12,7 @@ import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import { CardThumbnail } from './CardThumbnail'
+import { StepNumber } from './StepNumber'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
 
 type ChangeType = CardChange['type']
@@ -72,6 +74,7 @@ export interface BoardReplay {
 export interface CanvasBoardProps {
   meta: Meta
   layout: CanvasLayout
+  storyFlow: StoryFlow | null
   cardChangesByKey: ReadonlyMap<string, CardChange>
   currentKey: string | null
   isSpotlit: boolean
@@ -88,6 +91,7 @@ export interface CanvasBoardProps {
 export const CanvasBoard = memo(function CanvasBoard({
   meta,
   layout,
+  storyFlow,
   cardChangesByKey,
   currentKey,
   isSpotlit,
@@ -126,7 +130,7 @@ export const CanvasBoard = memo(function CanvasBoard({
             </div>
           </div>
         ))}
-        <CanvasEdges layout={layout} />
+        <CanvasEdges layout={layout} storyFlow={storyFlow} />
         <CanvasEdgeLabels edges={layout.edges.filter((edge) => !isOnRoute(edge))} />
       </div>
       {replay?.trail}
@@ -139,6 +143,7 @@ export const CanvasBoard = memo(function CanvasBoard({
             nodeKey={key}
             meta={meta}
             node={node}
+            step={stopOf(storyFlow, node.card.id)?.step}
             changeType={cardChangesByKey.get(key)?.type}
             isCurrent={currentKey === key}
             fade={fadeOf(key)}
@@ -155,7 +160,12 @@ export const CanvasBoard = memo(function CanvasBoard({
   )
 })
 
-function CanvasEdges({ layout }: { layout: CanvasLayout }) {
+function edgeDash({ key, diffType }: PositionedEdge, storyFlow: StoryFlow | null): string | undefined {
+  if (diffType === 'removed') return '5 4'
+  return isUnmappedLink(storyFlow, key) ? '6 6' : undefined
+}
+
+function CanvasEdges({ layout, storyFlow }: { layout: CanvasLayout; storyFlow: StoryFlow | null }) {
   return (
     <svg
       width={layout.width}
@@ -187,7 +197,7 @@ function CanvasEdges({ layout }: { layout: CanvasLayout }) {
             d={edge.path}
             fill="none"
             strokeWidth={edge.diffType ? 2.2 : 1.75}
-            strokeDasharray={edge.diffType === 'removed' ? '5 4' : undefined}
+            strokeDasharray={edgeDash(edge, storyFlow)}
             markerEnd={`url(#fm-arrow-${tone})`}
             className={EDGE_STROKE[tone]}
           />
@@ -219,6 +229,7 @@ interface CanvasNodeProps {
   nodeKey: string
   meta: Meta
   node: PositionedCard
+  step: number | undefined
   changeType: ChangeType | undefined
   isCurrent: boolean
   fade: NodeFade
@@ -234,6 +245,7 @@ const CanvasNode = memo(function CanvasNode({
   nodeKey,
   meta,
   node,
+  step,
   changeType,
   isCurrent,
   fade,
@@ -292,6 +304,7 @@ const CanvasNode = memo(function CanvasNode({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
+            <StepNumber step={step} />
             {node.card.code && (
               <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-foreground">
                 {node.card.code}

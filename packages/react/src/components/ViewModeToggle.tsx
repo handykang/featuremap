@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Replay } from '@featuremap/schema/browser'
-import { GalleryHorizontalEnd, LayoutGrid, List, Play } from 'lucide-react'
+import { Eye, GalleryHorizontalEnd, LayoutGrid, List, Play } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
 import { Tooltip } from '../ui/tooltip'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
@@ -14,6 +14,9 @@ export const VIEW_TOGGLE_PLACE = {
   canvas: 'bottom-[68px] @min-[900px]:bottom-4',
   list: 'bottom-4',
 } as const
+
+const BAR_BUTTON =
+  'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-secondary-foreground outline-none transition-[background-color,color,scale] duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none data-[state=open]:bg-muted'
 
 export function ViewTabs({
   viewMode,
@@ -49,6 +52,7 @@ export function ViewModeToggle({
   onViewModeChange,
   onTogglePicking,
   onOpenReplay,
+  onPreviewStory,
 }: {
   viewMode: ViewerMode
   storyCount: number
@@ -57,6 +61,7 @@ export function ViewModeToggle({
   onViewModeChange: (mode: ViewerMode) => void
   onTogglePicking: () => void
   onOpenReplay: (replay: Replay) => void
+  onPreviewStory?: () => void
 }): ReactNode {
   const t = useViewerText()
   return (
@@ -84,12 +89,17 @@ export function ViewModeToggle({
         </button>
       </Tooltip>
       <ReplayMenu replays={replays} onOpenReplay={onOpenReplay} />
+      {onPreviewStory && (
+        <Tooltip content={t('storylinePreview')} side="top">
+          <button type="button" aria-label={t('storylinePreview')} onClick={onPreviewStory} className={BAR_BUTTON}>
+            <Eye className="size-3.5" />
+            <span className="@max-[479px]:hidden">{t('preview')}</span>
+          </button>
+        </Tooltip>
+      )}
     </div>
   )
 }
-
-const REPLAY_BUTTON =
-  'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-secondary-foreground outline-none transition-[background-color,color,scale] duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none data-[state=open]:bg-muted'
 
 export function ReplayMenu({ replays, onOpenReplay }: { replays: readonly Replay[]; onOpenReplay: (replay: Replay) => void }): ReactNode {
   const t = useViewerText()
@@ -104,7 +114,7 @@ export function ReplayMenu({ replays, onOpenReplay }: { replays: readonly Replay
   if (replays.length === 1) {
     return (
       <Tooltip content={only.title} side="top">
-        <button type="button" onClick={() => onOpenReplay(only)} className={REPLAY_BUTTON}>
+        <button type="button" onClick={() => onOpenReplay(only)} className={BAR_BUTTON}>
           {label}
         </button>
       </Tooltip>
@@ -113,7 +123,7 @@ export function ReplayMenu({ replays, onOpenReplay }: { replays: readonly Replay
   return (
     <DropdownMenu>
       <DropdownMenuTrigger>
-        <button type="button" className={REPLAY_BUTTON}>
+        <button type="button" className={BAR_BUTTON}>
           {label}
         </button>
       </DropdownMenuTrigger>
