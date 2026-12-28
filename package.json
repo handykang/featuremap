@@ -15,7 +15,8 @@
     "typecheck": "pnpm --filter @featuremap/schema run build && pnpm --filter @featuremap/react run build && pnpm -r run typecheck",
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
-    "schema:generate": "pnpm --filter @featuremap/schema run schema:generate"
+    "schema:generate": "pnpm --filter @featuremap/schema run schema:generate",
+    "viewer:table": "node tools/viewer-map/table.mjs"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "6.9.1",

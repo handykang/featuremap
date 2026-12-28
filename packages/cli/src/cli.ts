@@ -25,7 +25,7 @@ Commands:
   capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]]
            [--concurrency <n>] [--config <file>] [--json]
   affected <path> [affected options] [--config <file>] [--json]   (cards whose agent.codeRefs changed on this branch)
-  pr-table <path> [--since <ref>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
+  pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
   record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
   video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
   migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]   (flow-docs → featuremap)

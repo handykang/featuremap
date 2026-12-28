@@ -171,7 +171,7 @@ featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--concurrency <n>] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
-featuremap pr-table <path> [--since <ref>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
+featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
@@ -339,7 +339,8 @@ featuremap pr-table featuremap --image-url 'https://github.com/me/shop/blob/pr-s
 ```
 
 - **`capture --affected`** 는 브랜치가 main 에서 갈라진 뒤 `codeRefs` 파일이 바뀐 카드만 찍습니다. 커밋하지 않은 파일과 새 파일도 봅니다. 브라우저 없이 목록만 보려면 `featuremap affected featuremap` 을 쓰세요. 기준 브랜치 이름이 다르면 `--since <ref>` 를 넣습니다.
-- **`pr-table`** 은 같은 지점의 스크린샷과 비교해 전후 이미지(PNG), PR 본문에 붙일 `table.md`, 표 전체를 한 장에 담은 `table.png` 를 만듭니다. 넓은 화면에서는 전후가 나란히, 휴대폰에서는 위아래로 놓입니다.
+- **`pr-table`** 은 같은 지점의 스크린샷과 비교해 전후 이미지(PNG), PR 본문에 붙일 `table.md`, 표 전체를 한 장에 담은 `table.png` 를 만듭니다. 넓은 화면에서는 전후가 나란히, 휴대폰에서는 위아래로 놓입니다. 다시 저장했을 뿐 픽셀이 같은 이미지는 빼고, 바뀐 화면이 없으면 표를 만들지 않습니다.
+- **`pr-table --before <이전 지도>`** 는 Git 대신 지도의 다른 사본(이미지가 함께 있는 파일이나 폴더)과 비교합니다. 저장소 밖에 있는 지도에 쓰세요. `--since` 와 함께 쓸 수 없습니다.
 - **이미지는 직접 올립니다.** GitHub 이 읽을 수 있는 곳이면 어디든 됩니다. `--image-url` 에 올릴 주소를 적고 파일 이름 자리에 `{file}` 을 넣으세요.
 
 `codeRefs` 에는 파일, 폴더, `src/cart/*.tsx` 같은 패턴을 저장소 맨 위나 지도보다 위에 있는 폴더 기준으로 적습니다. `src/cart.ts:42`, `src/cart.ts#Cart` 도 됩니다. `*` 는 이름 하나 안의 아무 글자, `**` 는 여러 단계의 폴더입니다. `{a,b}` 는 지원하지 않습니다.
@@ -600,7 +601,10 @@ pnpm build       # schema -> react -> viewer -> cli (CLI 가 apps/viewer/dist �
 pnpm typecheck
 pnpm test
 pnpm test:e2e    # 실제 브라우저로 촬영과 재생 확인: npx playwright install chromium
+pnpm viewer:table --since origin/main --out /tmp/viewer-table    # 뷰어 자체의 전후 비교
 ```
+
+`pnpm viewer:table` 은 뷰어를 바꾸는 PR 에 씁니다. 브랜치가 갈라진 지점의 뷰어는 임시 worktree 에서, 지금 뷰어는 작업 폴더에서 빌드해 같은 샘플 지도를 열고, 찍은 화면을 `pr-table --before` 에 넘깁니다. 1분쯤 걸리고 `--image-url` 도 받습니다. 찍을 화면은 [`tools/viewer-map`](tools/viewer-map) 에 있으니 뷰어에 새 화면이 생기면 카드를 추가하세요. 이전 뷰어가 지금의 샘플 지도를 열지 못하면 그때의 샘플을 보여 줍니다.
 
 소개 페이지와 데모를 하위 경로로 서빙하려면 `VITE_BASE_PATH=/docs/ pnpm build` 로 빌드하세요(기본 `/`).
 
