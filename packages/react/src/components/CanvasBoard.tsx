@@ -277,7 +277,6 @@ const CanvasNode = memo(function CanvasNode({
   onLeaveCard,
   onSelectCard,
 }: CanvasNodeProps) {
-
   const storyNumber = picking?.numberByKey.get(nodeKey)
   const activate = (isPath: boolean) => {
     if (picking) picking.pick(node.card.id, isPath ? 'path' : undefined)
