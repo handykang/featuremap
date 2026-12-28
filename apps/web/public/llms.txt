@@ -60,6 +60,14 @@ conditions = { who: audience keys[], when, where, what, why, how, ifBlocked }.
 - record <path> [--base-url url] [--replay id]... [--config file]: drive the app through the steps under "replays" in featuremap.capture.mjs with Playwright 1.64+ (optional install) and save replays/<id>.webm plus replays/<id>.json (each step's card id, times in seconds, action click|type|choose-files, position as 0..1 fractions of the screen, typed value or file names; passwords become dots). A type step replaces the text of the element it points at (a field, an editor or one paragraph in it); append: true writes at the end of that element. A type step that changes no text fails.
 - video <path> [--replay id] [--out file.mp4] [--size 1920x1080] [--fps 30] [--theme light|dark] [--ffmpeg path]: film that replay on the map as an H.264 mp4; needs Playwright and ffmpeg (both optional installs).
 - migrate <flows.json> --out <path> [--split] [--version v] [--force]: convert a flow-docs flows.json (access -> conditions: state->when, from->where, task->what, blocked->ifBlocked; column objects -> views). Prints a report of what to review by hand.
+- --version (without a command): the version of the tool. It is neither schemaVersion (map format) nor meta.currentVersion (the product, set by snapshot --version).
+
+## Install, pin and upgrade the tool
+
+- Not on npm. Pin a release: `git clone --branch v0.2.0 https://github.com/handykang/featuremap.git && cd featuremap && pnpm install && pnpm build`, then run `node packages/cli/dist/bin.js`.
+- Upgrade: read "Before you upgrade" in CHANGELOG.md, then in that folder run `git fetch --tags && git checkout <new tag> && pnpm install && pnpm build`, and validate the map.
+- Pull request comment action: `uses: handykang/featuremap/actions/pr-comment@<commit SHA of the release>` (`gh api repos/handykang/featuremap/commits/v0.2.0 --jq .sha`). Upgrade it together with the CLI: an older action rejects newer card fields.
+- schemaVersion stays "1.0" when optional fields are added, so it does not tell whether an older tool can read a map.
 
 ## Recommended agent workflow
 

@@ -141,6 +141,30 @@ export function Flows() {
 
 The viewer fills its parent. For a full-screen page, give the parent `height: 100dvh` rather than `100vh`, so the phone address bar does not cover the bottom bar.
 
+## Use a specific version
+
+The Quick Start takes the newest code from `main`. For a project, use a release, so that nothing changes until you upgrade:
+
+```sh
+git clone --branch v0.2.0 https://github.com/handykang/featuremap.git
+cd featuremap
+pnpm install && pnpm build
+node packages/cli/dist/bin.js --version
+```
+
+Git says "detached HEAD" here, which is expected. To upgrade, read "Before you upgrade" in the [changelog](CHANGELOG.md), then run this in the same folder:
+
+```sh
+git fetch --tags
+git checkout <new tag>
+pnpm install && pnpm build
+node packages/cli/dist/bin.js validate <your map>
+```
+
+Pin the [pull request comment action](#comment-changed-screens-on-a-pull-request) too, and upgrade it together with the CLI.
+
+This is the version of the tool. It is separate from `schemaVersion` (the format of a map) and `meta.currentVersion` (the version of your product, which `featuremap snapshot --version` sets).
+
 ## Move around the canvas
 
 A card shows the whole screen without cropping it (only a very long page shows its top). Who it is for and its address appear on the picked card, and zooming out leaves the picture, a large title and the lines. The first screen of a flow says **Start**. Picking a card brings out the path before and after it. On a narrow screen the flow goes from top to bottom; the positions in the map file stay the same.
@@ -179,6 +203,7 @@ featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
+featuremap --version
 
 affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]...
 checks options: [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]... [--config <file>]
@@ -617,7 +642,7 @@ jobs:
           path: featuremap
 ```
 
-Pin the action to a full commit SHA: `gh api repos/handykang/featuremap/commits/main --jq .sha`. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
+Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.2.0 --jq .sha`. `@v0.2.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
 
 - **One comment.** Later pushes edit it. If the change is undone it says "No screen changes", and a pull request that touches no card gets no comment. Do not add a `paths` filter, or an undone change is never noticed.
 - **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt`, `shot`, `cover` and canvas positions do not. Cards whose text alone changed are listed without pictures.
@@ -764,7 +789,7 @@ So the four sample buttons and the upload button are demo furniture. In your own
 1. **Strict by default.** A typo like `titel` or `ifBlock` fails at once instead of silently disappearing.
 2. **Do not guess.** An empty 5W1H field means "not verified", which is better than a plausible sentence.
 3. **One model, two layouts.** Single file and directory load into the same document.
-4. **Two version axes.** `schemaVersion` is the format. `meta.currentVersion` and `versions[]` are the product.
+4. **Separate version numbers.** `schemaVersion` is the format. `meta.currentVersion` and `versions[]` are the product. `featuremap --version` is the tool.
 5. **Agents read slices.** `featuremap query` returns only the matching cards.
 
 ## Development
@@ -779,6 +804,8 @@ pnpm viewer:table --since origin/main --out /tmp/viewer-table    # before and af
 ```
 
 `pnpm viewer:table` is for a pull request that changes the viewer. It builds the viewer of the point where your branch began in a temporary worktree and the viewer of your working tree, opens the same sample map in both, and hands the screenshots to `pr-table --before`. It takes about a minute and also accepts `--image-url`. The screens are listed in [`tools/viewer-map`](tools/viewer-map): add a card there when the viewer gets a new screen. If the earlier viewer cannot open today's sample map, it shows its own.
+
+To release a new version, follow [docs/releasing.md](docs/releasing.md).
 
 To serve the home page and demo from a sub path, build with `VITE_BASE_PATH=/docs/ pnpm build` (default `/`).
 

@@ -141,6 +141,30 @@ export function Flows() {
 
 뷰어는 부모 요소를 가득 채웁니다. 전체 화면으로 쓸 때는 부모 높이를 `100vh` 대신 `100dvh` 로 주세요. 그래야 휴대폰 주소창 때문에 아래 막대가 잘리지 않습니다.
 
+## 특정 버전 쓰기
+
+빠른 시작은 `main` 의 최신 코드를 받습니다. 프로젝트에서는 릴리스를 쓰세요. 직접 올리기 전에는 아무것도 바뀌지 않습니다.
+
+```sh
+git clone --branch v0.2.0 https://github.com/handykang/featuremap.git
+cd featuremap
+pnpm install && pnpm build
+node packages/cli/dist/bin.js --version
+```
+
+이때 Git 이 "detached HEAD" 라고 알리는 것은 정상입니다. 올릴 때는 [바뀐 점](CHANGELOG.ko.md)의 "올릴 때 주의할 점"을 읽고, 같은 폴더에서 실행하세요.
+
+```sh
+git fetch --tags
+git checkout <새 태그>
+pnpm install && pnpm build
+node packages/cli/dist/bin.js validate <내 지도>
+```
+
+[PR 댓글 액션](#pr-에-바뀐-화면-댓글-달기)도 고정해 두고 CLI 와 함께 올리세요.
+
+이 번호는 도구의 버전입니다. `schemaVersion`(지도 파일의 형식)이나 `meta.currentVersion`(내 제품의 버전, `featuremap snapshot --version` 이 정하는 값)과는 다릅니다.
+
 ## 캔버스에서 이동하기
 
 카드는 화면을 자르지 않고 전체를 보여 줍니다(아주 긴 페이지만 위쪽을 보여 줍니다). 대상과 주소는 고른 카드에만 나오고, 축소하면 이미지와 큰 제목, 연결선만 남습니다. 흐름의 첫 화면에는 **시작** 이라고 적힙니다. 카드를 고르면 그 카드 앞뒤로 이어진 길만 또렷해집니다. 좁은 화면에서는 흐름이 위에서 아래로 놓이며, 지도 파일의 위치는 바뀌지 않습니다.
@@ -179,6 +203,7 @@ featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
+featuremap --version
 
 affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]...
 checks options: [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]... [--config <file>]
@@ -609,7 +634,7 @@ jobs:
           path: featuremap
 ```
 
-액션은 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/main --jq .sha`. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
+액션은 릴리스의 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/v0.2.0 --jq .sha`. `@v0.2.0` 도 되지만, 태그는 옮겨질 수 있고 커밋은 그렇지 않습니다. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
 
 - **댓글은 하나입니다.** 다시 푸시하면 같은 댓글을 고칩니다. 변경을 되돌리면 "바뀐 화면 없음"으로 바뀌고, 카드를 건드리지 않은 PR 에는 달지 않습니다. `paths` 조건은 넣지 마세요. 되돌린 것을 알아채지 못합니다.
 - **비교 기준:** 브랜치가 갈라진 지점과 비교합니다. 파일 이름이 같아도 그림이 바뀌면 변경입니다. `checkedAt`, `shot`, `cover`, 캔버스 위치는 보지 않습니다. 설명만 바뀐 카드는 그림 없이 이름만 적습니다.
@@ -756,7 +781,7 @@ jobs:
 1. **기본은 엄격하게.** `titel`, `ifBlock` 같은 오타는 조용히 사라지지 않고 즉시 실패합니다.
 2. **추측하지 않는다.** 비어 있는 5W1H 필드는 "확인 못 함"이며, 그럴듯한 문장보다 낫습니다.
 3. **모델은 하나, 레이아웃은 둘.** 단일 파일과 디렉터리가 같은 문서로 로드됩니다.
-4. **버전 축은 둘.** `schemaVersion` 은 포맷, `meta.currentVersion` 과 `versions[]` 는 제품입니다.
+4. **버전 번호는 따로.** `schemaVersion` 은 포맷, `meta.currentVersion` 과 `versions[]` 는 제품, `featuremap --version` 은 도구입니다.
 5. **에이전트는 조각을 읽는다.** `featuremap query` 는 일치하는 카드만 돌려줍니다.
 
 ## 개발
@@ -771,6 +796,8 @@ pnpm viewer:table --since origin/main --out /tmp/viewer-table    # 뷰어 자체
 ```
 
 `pnpm viewer:table` 은 뷰어를 바꾸는 PR 에 씁니다. 브랜치가 갈라진 지점의 뷰어는 임시 worktree 에서, 지금 뷰어는 작업 폴더에서 빌드해 같은 샘플 지도를 열고, 찍은 화면을 `pr-table --before` 에 넘깁니다. 1분쯤 걸리고 `--image-url` 도 받습니다. 찍을 화면은 [`tools/viewer-map`](tools/viewer-map) 에 있으니 뷰어에 새 화면이 생기면 카드를 추가하세요. 이전 뷰어가 지금의 샘플 지도를 열지 못하면 그때의 샘플을 보여 줍니다.
+
+새 버전을 내는 순서는 [docs/releasing.md](docs/releasing.md) 에 있습니다.
 
 소개 페이지와 데모를 하위 경로로 서빙하려면 `VITE_BASE_PATH=/docs/ pnpm build` 로 빌드하세요(기본 `/`).
 
