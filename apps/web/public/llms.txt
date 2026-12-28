@@ -6,7 +6,7 @@
 - Home page: https://featuremap.handykang.com/
 - Live demo: https://featuremap.handykang.com/demo/
 - This file: https://featuremap.handykang.com/llms.txt
-- JSON Schemas: packages/schema/schema/v1.json (single file), v1-config.json, v1-flow.json, v1-replay.json, v1-story.json, v1-snapshot.json
+- JSON Schemas: packages/schema/schema/v1.json (single file), v1-config.json, v1-flow.json, v1-replay.json, v1-story.json, v1-snapshot.json; v1-checks.json (checks file, not part of the map)
 
 ## Layouts (both load into the same document)
 
@@ -23,6 +23,17 @@
 - versions[]: { version, releasedAt?, title?, summary?, snapshot?: path | { flows[] } }
 - Cross checks: conditions.who must be keys of meta.audiences; views keys must be meta.columns keys; edges must reference cards of the same flow; surfaces must be column keys; cover and story columns must be column keys; story cards must exist in some flow; no duplicate flow/card/story ids.
 
+## Checks file (separate JSON, read only by validate and query with --checks; build never reads it)
+
+shot.verification = the picture shows the right screen. A run result = the action on that screen works. Neither implies the other.
+
+- { schemaVersion: 1, scenarios[{ id, version (integer >= 1), from, to (card ids), given?, action, expected }], runs[{ id, scenarioId, scenarioVersion, ranAt (date and time with a time zone), actual, result: passed|failed|blocked, reason? (required for blocked), environment? (a name, never an address), build? }] }
+- Record a run only for what you really did on the screen. Add a new run with a new id each time; do not edit old runs. Do not write names of people.
+- When anything in a scenario changes (from, to, given, action, expected), keep the old scenario entry and add one with a higher version. The highest version is current.
+- unverified is never written: query answers it when the current version has no run, with the last old result in earlierRun. Otherwise the run with the latest ranAt decides; at the same moment failed > blocked > passed, then the smaller run id.
+- Errors: unknown card (current versions only), unknown scenario or scenario version, the same scenario version twice in a file or with different content in two files, the same run id with different content. Exact copies of a run count once.
+- edge in query: linked, missing or ambiguous (with candidates), found by from and to. missing and ambiguous are warnings in validate (unlinkedScenarios in --json), exit 0; a scenario with from = to may have no edge.
+
 ## Writing cards: 5W1H principles
 
 conditions = { who: audience keys[], when, where, what, why, how, ifBlocked }.
@@ -33,10 +44,10 @@ conditions = { who: audience keys[], when, where, what, why, how, ifBlocked }.
 
 ## CLI (`featuremap <command> <path>`; <path> is a JSON file or a directory with featuremap.config.json)
 
-- validate <path> [--repo folder] [--coverage] [--json]: load and strictly validate; exit 1 on issues. --repo also reports codeRefs that match no file (staleCodeRefs in --json) and keeps exit 0. --coverage adds the captured screens of the current version (coverage in --json: cards, columns, images, verification, missing) and keeps exit 0. Cards with kind "guide" or null in every column are not screens.
+- validate <path> [--repo folder] [--coverage] [--checks file]... [--json]: load and strictly validate; exit 1 on issues. --repo also reports codeRefs that match no file (staleCodeRefs in --json) and keeps exit 0. --coverage adds the captured screens of the current version (coverage in --json: cards, columns, images, verification, missing) and keeps exit 0. Cards with kind "guide" or null in every column are not screens. --checks also validates checks files (see "Checks file"; checks in --json).
 - snapshot <path> --version <v> [--title t] [--summary s] [--released-at YYYY-MM-DD] [--force]: freeze current flows into versions/<v>.json and set meta.currentVersion.
 - diff <path> --from <v1> --to <v2|current> [--format md|json]: added/removed/changed flows, cards, edges; per-field 5W1H changes.
-- query <path> [--who a] [--route /p] [--flow id] [--card id] [--story id] [--keyword q] [--format json|md]: AND-combined slice for agents; --route treats :id, [id], * as wildcards; --story returns the cards in step order with step and column.
+- query <path> [--who a] [--route /p] [--flow id] [--card id] [--story id] [--keyword q] [--checks file]... [--format json|md]: AND-combined slice for agents; --route treats :id, [id], * as wildcards; --story returns the cards in step order with step and column; --checks adds checks[] to each match and a total to the result.
 - dev <path> [--port n] [--host addr] [--open]: live viewer with reload and error recovery.
 - build <path> [--out dir] [--base path] [--title text] [--json]: standalone static site.
 - build/dev ... --reader [--home url] [--logo image] [--button "text=url"] [--accent #hex] [--theme light|dark|system]: a page for product users instead of developers. The published JSON has only titles, conditions.what/when/where, current images, cover, edges, replays and stories; agent, kind, shot, code, note, keywords, versions and the other fields are left out. Buttons follow meta.lang. --logo is also the favicon; --button puts one link to the app in the top bar; --accent sets the product color with readable text. Phones start with the list (view=canvas opens the map). build prints the filled-in fields readers do not see and how many of their screenshots are rejected or not verified (only when the map records shot), and adds a content hash to image and video names.

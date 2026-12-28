@@ -1,6 +1,8 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { ZodType } from 'zod'
+import { ChecksFileSchema } from './checks-schema.js'
+import { mergeChecks, type Checks, type NamedChecksFile } from './checks.js'
 import { FeatureMapValidationError, type ValidationIssue } from './errors.js'
 import {
   FeatureMapConfigSchema,
@@ -224,4 +226,25 @@ async function loadFile(target: ResolvedTarget): Promise<FeatureMapDocument> {
 export async function loadFeatureMap(targetPath: string): Promise<FeatureMapDocument> {
   const target = await resolveTarget(targetPath)
   return target.kind === 'directory' ? loadDirectory(target) : loadFile(target)
+}
+
+export async function loadChecks(files: readonly string[], doc: FeatureMapDocument, cwd: string): Promise<Checks> {
+  const nameByPath = new Map(files.map((file) => [path.resolve(cwd, file), file]))
+  const issues: ValidationIssue[] = []
+  const loaded: NamedChecksFile[] = []
+  for (const [absolute, file] of nameByPath) {
+    const json = await readJson(absolute, file)
+    if (!json.ok) {
+      issues.push(json.issue)
+      continue
+    }
+    const parsed = parseWith(ChecksFileSchema, json.value, file)
+    if (parsed.ok) loaded.push({ file, content: parsed.value })
+    else issues.push(...parsed.issues)
+  }
+  if (issues.length > 0) throw new FeatureMapValidationError(issues)
+
+  const merged = mergeChecks(loaded, doc)
+  if (!merged.ok) throw new FeatureMapValidationError(merged.issues)
+  return merged.value
 }

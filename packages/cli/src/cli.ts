@@ -16,11 +16,13 @@ import { UsageError, type CliIo } from './io.js'
 export const USAGE = `featuremap <command> <path> [options]
 
 Commands:
-  validate <path> [--repo <folder>] [--coverage] [--json]   (--repo also checks agent.codeRefs,
-                                                            --coverage counts the captured screens)
+  validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [--json]
+           (--repo also checks agent.codeRefs, --coverage counts the captured screens,
+           --checks also checks a file of scenarios and their runs)
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
   diff     <path> --from <v1> --to <v2|current> [--format md|json]
-  query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
+  query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>]
+           [--checks <file>]... [--format json|md]   (--checks adds what was tried from each card, and the result)
   dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
   build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
   capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]]

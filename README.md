@@ -163,10 +163,10 @@ Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.
 
 ```sh
-featuremap validate <path> [--repo <folder>] [--coverage] [--json]
+featuremap validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
-featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
+featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
@@ -180,7 +180,7 @@ affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--s
 reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
-- **validate** loads and validates. It exits with 1 when anything is wrong. With `--repo` it also warns about `codeRefs` that match no file. With `--coverage` it also counts the captured screens; see [Screenshot coverage](#screenshot-coverage).
+- **validate** loads and validates. It exits with 1 when anything is wrong. With `--repo` it also warns about `codeRefs` that match no file. With `--coverage` it also counts the captured screens; see [Screenshot coverage](#screenshot-coverage). With `--checks` it also checks a file of tried actions; see [Record what you tried on a screen](#record-what-you-tried-on-a-screen).
 - **snapshot** writes the current flows to `versions/<v>.json`, sets `meta.currentVersion` and adds or completes the `versions[]` entry. It refuses to overwrite an existing snapshot without `--force`.
 - **diff** compares two versions, or a version with `current`, and reports added, removed and changed flows, cards and edges. Changed cards list `conditions` per 5W1H field, `views` per column, `lifecycle` and `agent`.
 - **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references. `--story` lists the cards of a saved story in step order, with the step number and column.
@@ -271,7 +271,7 @@ stories/*.json                  one saved story per file (optional)
 
 `loadFeatureMap(path)` accepts either a file or a directory. A `versions[]` entry may carry an inline `snapshot: { flows }`, reference a file with `snapshot: "versions/1.1.0.json"`, or omit the field when `versions/<version>.json` exists next to the config.
 
-JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json` and `v1-snapshot.json`. Regenerate with `pnpm schema:generate`.
+JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-snapshot.json` and `v1-checks.json` (the checks file, not part of the map). Regenerate with `pnpm schema:generate`.
 
 Beyond field shapes, the loader cross-validates duplicate ids, edges that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys and `cover` missing from `meta.columns`, story steps that point to a missing card or column, and snapshot files that do not match their `versions[]` entry or escape the directory.
 
@@ -381,6 +381,58 @@ screens not captured: 2
 - Low coverage is not an error, so the exit code stays 0.
 
 `--json` adds `coverage`: `cards`, `columns`, `images` (`files` by path, `distinct` by content, `reused`, `missingFiles`), `verification` (from `shot.verification`) and `missing`. `rate` goes from 0 to 1, or is `null` when there are no screens.
+
+## Record what you tried on a screen
+
+`shot.verification` says whether **the picture** shows the right screen. It does not say whether **the actions** on that screen work. Keep that in a separate checks file: what to do from a card (`scenarios`) and what happened each time (`runs`).
+
+```json
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "pay-with-saved-card",
+      "version": 1,
+      "from": "payment",
+      "to": "order-complete",
+      "given": "A card is saved",
+      "action": "Press Pay",
+      "expected": "The receipt opens"
+    },
+    { "id": "back-to-cart", "version": 1, "from": "payment", "to": "cart", "action": "Press Back", "expected": "The cart keeps its items" }
+  ],
+  "runs": [
+    {
+      "id": "2026-01-02-pay",
+      "scenarioId": "pay-with-saved-card",
+      "scenarioVersion": 1,
+      "ranAt": "2026-01-02T09:00:00Z",
+      "actual": "The receipt opened",
+      "result": "passed",
+      "environment": "staging"
+    }
+  ]
+}
+```
+
+```sh
+featuremap validate examples/multi-file --checks checks.json
+featuremap query examples/multi-file --card payment --checks checks.json --format md
+```
+
+```
+scenarios with a run of their current version: 1/2 (1 passed, 0 failed, 0 blocked)
+```
+
+- `result` is `passed`, `failed` or `blocked` (could not be tried; needs a `reason`). **`unverified` is never written.** `query` shows it when the current version of a scenario has no run.
+- The highest `version` of a scenario is the current one. **When anything in a scenario changes (cards, `given`, action or expected result), keep the old entry and add one with a higher `version`.** Old runs then keep what they were judged by. If only an old version has runs, the scenario is `unverified` and the last old result is shown as `earlierRun`.
+- The run with the latest `ranAt` decides. `ranAt` needs a time zone. At the same moment `failed` wins over `blocked`, and `blocked` over `passed`; after that the smaller run `id` is shown.
+- `--checks` can be given more than once, and the files are read as one. A run with the same `id` and content counts once; the same `id` with other content is an error. The same scenario version in two files counts once when it is identical, but twice in one file is always an error.
+- `validate --checks` also fails for a card, scenario or scenario version that does not exist. For cards it looks only at the current version of a scenario. When a card leaves the map, move its scenarios and runs to a file you no longer pass.
+- Edges have no id, so a scenario finds its edge by `from` and `to`. No edge, or more than one, is a warning with the possible labels: the record stays and the exit code is 0. A scenario that stays on its card needs no edge.
+- `query --checks` adds `checks` to each card and a total to the result. `validate --checks --json` adds `checks` with the counts and `unlinkedScenarios`.
+
+Only `validate` and `query` read the file, and only with `--checks`. `build` never reads or copies it. You can keep it next to the map, but not in `flows/`, `versions/`, `replays/` or `stories/`, where every JSON file is part of the map. Do not write names of people or personal data in it.
 
 ## Before you open a pull request
 
