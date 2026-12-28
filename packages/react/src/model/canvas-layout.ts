@@ -11,7 +11,7 @@ import {
   type GridMetrics,
   type LanePlace,
 } from './edge-router'
-import type { GridCard } from './edge-routes'
+import { isSideRoute, type GridCard } from './edge-routes'
 import { WIDE_CARD, type CardShape } from './card-shape'
 import { isStoryFlowId } from './story-flow'
 import { edgeDiffKey } from './versions'
@@ -175,7 +175,7 @@ export function breakLabel(text: string, maxLines: number): string[] {
   return [text]
 }
 
-function linesOfLabel({ edge, diffType }: FlowEdge, maxLines: number): string[] {
+function linesOfLabel({ edge, diffType }: FlowEdge, maxLines: number): readonly string[] {
   const lines = breakLabel(edge.label ?? '', maxLines)
   return diffType === 'added' ? lines.map((line, index) => (index === 0 ? `+ ${line}` : line)) : lines
 }
@@ -186,6 +186,12 @@ function measureLabel(lines: readonly string[]): { width: number; height: number
     width: Math.ceil(Math.max(...lines.map((line) => textWidth(line)))) + LABEL_PADDING_X,
     height: lines.length * LABEL_LINE_HEIGHT + LABEL_PADDING_Y,
   }
+}
+
+function fitLabel(edge: FlowEdge, maxLines: number, widest: number): readonly string[] {
+  const lines = linesOfLabel(edge, maxLines)
+  const wordCount = (edge.edge.label ?? '').split(' ').length
+  return measureLabel(lines).width <= widest || maxLines >= wordCount ? lines : fitLabel(edge, maxLines + 1, widest)
 }
 
 const swapPairs = (path: string) => path.replace(/(-?[\d.e-]+) (-?[\d.e-]+)/g, '$2 $1')
@@ -253,8 +259,7 @@ export function computeCanvasLayout(
   const edges = connectCards(flowEdges, cards)
   const metrics = gridMetrics(shape, direction)
   const rowsPadTop = isDownward ? LANE_PAD_SIDE : LANE_PAD_TOP
-  const labels = edges.map((edge) => linesOfLabel(edge, LABEL_LINES[direction]))
-  const plan: EdgePlanInput = {
+  const planWith = (labels: ReadonlyArray<readonly string[]>): EdgePlanInput => ({
     metrics,
     lanes: flows.map((_, lane) => {
       const own = cards.filter((card) => card.lane === lane)
@@ -277,9 +282,20 @@ export function computeCanvasLayout(
               isStoryStep: isStoryFlowId(edge.flowId),
             }
           }),
-  }
+  })
 
-  const columns = planColumns(plan)
+  const shortLabels = edges.map((edge) => linesOfLabel(edge, LABEL_LINES[direction]))
+  const firstPlan = planWith(shortLabels)
+  const firstColumns = planColumns(firstPlan)
+  const labels = isDownward
+    ? edges.map((edge, index) => {
+        const route = firstColumns.routes[index]
+        const widest = route && isSideRoute(route) ? firstColumns.slots.entrySlot(route).widestLabel : Infinity
+        return fitLabel(edge, LABEL_LINES[direction], widest)
+      })
+    : shortLabels
+  const plan = isDownward ? planWith(labels) : firstPlan
+  const columns = isDownward ? planColumns(plan) : firstColumns
   const packed = packLanes(columns, flows.length, metrics, direction)
   const outerShift = Math.max(0, outerTracksWidth(columns, packed) - BOARD_PADDING)
   const places = packed.map((place) => ({ ...place, x: place.x + outerShift }))

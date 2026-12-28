@@ -4,6 +4,7 @@ export interface EntrySlot {
   offset: number
   lane: number
   laneCount: number
+  widestLabel: number
 }
 
 export interface SlotPlan {
@@ -13,6 +14,7 @@ export interface SlotPlan {
 
 const SLOT_SPACING = 40
 const LINE_BESIDE_LABEL = 6
+const LABEL_OVERHANG = 22
 const BELOW_EVERY_ROW = 1e6
 
 interface SlotClaim {
@@ -27,6 +29,11 @@ function entryOrigin(route: SideRoute): number {
   if (route.kind === 'cross-flow') return BELOW_EVERY_ROW
   if (route.kind === 'around') return route.rowChannel + 0.5
   return from.row === to.row ? to.row + 0.25 : from.row
+}
+
+function widestLabelFor(count: number, reach: number): number {
+  const besideLabels = (count - 1) * LINE_BESIDE_LABEL
+  return ((reach + LABEL_OVERHANG) * 2 - besideLabels) / (1 + (count - 1) / 2)
 }
 
 function slotOffsets(count: number, trunkIndex: number, reach: number, widest: number): number[] {
@@ -72,15 +79,17 @@ export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reac
     claims.sort((a, b) => a.origin - b.origin)
     const breadth = Math.max(SLOT_SPACING, ...claims.map((claim) => claim.breadth))
     const widest = Math.max(SLOT_SPACING, breadth / 2 + LINE_BESIDE_LABEL)
-    const offsets = slotOffsets(claims.length, claims.findIndex(({ isTrunk }) => isTrunk), reach, widest)
+    const labelReach = Math.min(reach, Math.max(reach / 2, reach + LABEL_OVERHANG - breadth / 2))
+    const offsets = slotOffsets(claims.length, claims.findIndex(({ isTrunk }) => isTrunk), labelReach, widest)
     const spacing = claims.length > 1 ? (offsets[1] ?? 0) - (offsets[0] ?? 0) : widest
     const laneCount = claims.length > 1 ? Math.ceil(breadth / spacing) : 1
+    const widestLabel = widestLabelFor(claims.length, reach)
     claims.forEach(({ place }, index) =>
-      place({ offset: offsets[index] ?? 0, lane: index % laneCount, laneCount }),
+      place({ offset: offsets[index] ?? 0, lane: index % laneCount, laneCount, widestLabel }),
     )
   }
 
-  const exitSlot = ({ id }: GridCard) => exitSlots.get(id) ?? { offset: 0, lane: 0, laneCount: 1 }
+  const exitSlot = ({ id }: GridCard) => exitSlots.get(id) ?? { offset: 0, lane: 0, laneCount: 1, widestLabel: Infinity }
   return {
     exitOffset: (card) => exitSlot(card).offset,
     entrySlot: (route) => entrySlots.get(route) ?? exitSlot(route.request.from),

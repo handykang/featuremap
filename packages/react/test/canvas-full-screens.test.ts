@@ -9,6 +9,7 @@ import { makeReplayDocument } from './replay-fixture'
 
 const WITH_CHECKS = { width: 320, height: 280 }
 const PHONE = { width: 280, height: 252 }
+const LONG_LABELS = ['소셜 계정으로 로그인하고 다음 화면으로 넘어가기', 'Use a social account that is already linked']
 const DIRECTIONS: FlowDirection[] = ['sideways', 'downward']
 
 const layoutOf = (flows: Flow[], direction: FlowDirection = 'sideways', shape = WIDE_CARD) =>
@@ -46,6 +47,18 @@ describe.each(DIRECTIONS)('the layout of full screens, %s', (direction) => {
         return [...findProblems(layout), ...overlappingCards(layout)].map((problem) => `${seed} ${flow.id}: ${problem}`)
       }),
     )
+
+    expect(problems).toEqual([])
+  })
+
+  it('gives long labels enough lines to stay clear of the other lines', () => {
+    const problems = Array.from({ length: 60 }, (_, seed) => seed + 1000).flatMap((seed) => {
+      const flow = randomFlow(seed)
+      const edges = flow.edges.slice(0, 9).map((edge, index) => ({ ...edge, label: `${LONG_LABELS[index % 2]} ${index}` }))
+      return [WIDE_CARD, PHONE].flatMap((shape) =>
+        findProblems(layoutOf([{ ...flow, edges }], direction, shape)).map((problem) => `${seed}: ${problem}`),
+      )
+    })
 
     expect(problems).toEqual([])
   })
@@ -148,6 +161,10 @@ describe('the first card of a flow', () => {
 
   it('is still the first one when it also has a line to itself', () => {
     expect(startsOf(flowOf('flow', GRID, [['d', 'd', 'retry'], ['d', 'b'], ['a', 'b']]))).toEqual(['a', 'd'])
+  })
+
+  it('is still the first one when a later card leads back to it', () => {
+    expect(startsOf(flowOf('flow', GRID, [['a', 'b'], ['b', 'c'], ['c', 'a', 'home'], ['d', 'b']]))).toEqual(['a', 'd'])
   })
 
   it('is not marked without lines, and is marked once per flow', () => {

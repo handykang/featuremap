@@ -55,7 +55,7 @@ export function findStartCards(layout: CanvasLayout): ReadonlySet<string> {
   for (const { flowId } of layout.lanes) {
     const own = layout.nodes.filter((node) => node.flowId === flowId).map((node) => cardKey(flowId, node.card.id))
     const leaving = own.filter((key) => links.some(({ from }) => from === key))
-    const roots = leaving.filter((key) => !links.some(({ from, to }) => to === key && from !== key))
+    const roots = leaving.filter((key) => !links.some(({ from, to, isBackward }) => to === key && from !== key && !isBackward))
     for (const key of roots.length > 0 ? roots : leaving.slice(0, 1)) starts.add(key)
   }
   return starts
