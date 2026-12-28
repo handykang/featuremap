@@ -2,6 +2,7 @@ import type { Card, CardChange, Flow, FlowChange, Meta } from '@featuremap/schem
 import type { CanvasLayout, PositionedCard } from './canvas-layout'
 import { pickCover, type CoverChoice } from './cover'
 import type { Rect } from './minimap'
+import { isStoryFlowId } from './story-flow'
 import { cardKey } from './versions'
 import { VIEWER_TEXT, type ViewerText } from './viewer-text'
 
@@ -99,7 +100,7 @@ export interface FlowSummary {
 }
 
 export function summarizeFlows(
-  flows: Flow[],
+  flows: readonly Flow[],
   flowChangesById: ReadonlyMap<string, FlowChange>,
   meta: Meta,
   text: ViewerText = VIEWER_TEXT.en,
@@ -114,10 +115,15 @@ export function summarizeFlows(
     return {
       id: flow.id,
       title: flow.title,
-      detail: [formatCardCount(flow.cards.length, text), ...changeCounts].join(' · '),
+      detail: [formatFlowSize(flow, text), ...changeCounts].join(' · '),
       cover: flow.cards.find((card) => pickCover(card, meta, coverChoice).status === 'image') ?? flow.cards[0],
     }
   })
+}
+
+export function formatFlowSize({ id, cards: { length: count } }: Flow, text: ViewerText): string {
+  if (!isStoryFlowId(id)) return formatCardCount(count, text)
+  return count === 1 ? text('oneStep') : text('stepCount', { count })
 }
 
 export function formatCardCount(count: number, text: ViewerText): string {

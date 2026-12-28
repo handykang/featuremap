@@ -8,8 +8,10 @@ import { useViewerText } from '../lib/hooks/use-viewer-text'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
 import { CardThumbnail } from './CardThumbnail'
@@ -17,7 +19,8 @@ import { TinyCover } from './TinyCover'
 
 export interface CanvasLocationProps {
   meta: Meta
-  flows: FlowSummary[]
+  flows: readonly FlowSummary[]
+  storyFlows?: readonly FlowSummary[]
   totalCards: number
   currentFlowId: string | null
   currentCard: Card | undefined
@@ -25,9 +28,12 @@ export interface CanvasLocationProps {
   onSelectFlow: (flowId: string) => void
 }
 
+const NO_STORIES: readonly FlowSummary[] = []
+
 export function CanvasLocation({
   meta,
   flows,
+  storyFlows = NO_STORIES,
   totalCards,
   currentFlowId,
   currentCard,
@@ -36,9 +42,17 @@ export function CanvasLocation({
 }: CanvasLocationProps): ReactNode {
   const t = useViewerText()
   const isReader = useIsReader()
-  const currentFlow = flows.find((flow) => flow.id === currentFlowId)
+  const currentFlow = [...flows, ...storyFlows].find((flow) => flow.id === currentFlowId)
   const flowTitle = currentFlow?.title ?? t('allFlows')
   const cardTitle = currentCard && (currentCard.code ? `${currentCard.code} ${currentCard.title}` : currentCard.title)
+
+  const flowItems = (group: readonly FlowSummary[]) =>
+    group.map((flow) => (
+      <DropdownMenuRadioItem key={flow.id} value={flow.id} closeOnSelect textValue={flow.title} className="gap-3 px-2">
+        <FlowCover meta={meta} card={flow.cover} resolveImageUrl={resolveImageUrl} />
+        <FlowText title={flow.title} detail={flow.detail} />
+      </DropdownMenuRadioItem>
+    ))
 
   return (
     <DropdownMenu>
@@ -81,18 +95,14 @@ export function CanvasLocation({
             </span>
             <FlowText title={t('allFlows')} detail={formatCardCount(totalCards, t)} />
           </DropdownMenuRadioItem>
-          {flows.map((flow) => (
-            <DropdownMenuRadioItem
-              key={flow.id}
-              value={flow.id}
-              closeOnSelect
-              textValue={flow.title}
-              className="gap-3 px-2"
-            >
-              <FlowCover meta={meta} card={flow.cover} resolveImageUrl={resolveImageUrl} />
-              <FlowText title={flow.title} detail={flow.detail} />
-            </DropdownMenuRadioItem>
-          ))}
+          {flowItems(flows)}
+          {storyFlows.length > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="px-2">{t('storyline')}</DropdownMenuLabel>
+              {flowItems(storyFlows)}
+            </>
+          )}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

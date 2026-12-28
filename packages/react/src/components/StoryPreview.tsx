@@ -1,7 +1,7 @@
 import type { Meta } from '@featuremap/schema/browser'
 import { Copy, Download, FileText, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { copyPngOrSave, copyTextOrSave, isImageOpenToEveryone, savePng, type Delivery } from '../lib/deliver'
+import { DELIVERY_TEXT, copyPngOrSave, copyTextOrSave, isImageOpenToEveryone, savePng, type Delivery } from '../lib/deliver'
 import { useStoryCanvas, type StoryCanvasInput } from '../lib/hooks/use-story-canvas'
 import { canvasToPng } from '../lib/story-image'
 import { useCoverChoice } from '../lib/cover'
@@ -36,6 +36,7 @@ const MARKDOWN_SIZE = {
 export interface StoryPreviewProps {
   open: boolean
   meta: Meta
+  title?: string
   steps: StoryStep[]
   viewModel: VersionViewModel
   storyUrl: string | null
@@ -108,14 +109,9 @@ function describePanels(panels: readonly StoryPanel[]): string {
     .join(' → ')
 }
 
-const DELIVERY_TEXT = {
-  copied: 'copied',
-  saved: 'savedToDownloads',
-  failed: 'exportFailed',
-} as const satisfies Record<Delivery, ViewerTextKey>
-
 function StoryPreviewContent({
   meta,
+  title,
   steps,
   viewModel,
   storyUrl,
@@ -135,6 +131,7 @@ function StoryPreviewContent({
   const column = steps[0] && pickCover(steps[0].card, meta, { columnKey }).column
   const frame = column ? resolveFrame(column, meta.frame) : 'desktop'
   const { targetVersion, baseVersion, isDiffEnabled } = viewModel
+  const heading = title ? `${meta.name} · ${title}` : meta.name
   const hasChanges = isDiffEnabled && steps.some(({ changeType }) => changeType)
   const versionLabel = storyVersionLabel(targetVersion, hasChanges && isShowingChanges ? baseVersion : null)
 
@@ -150,7 +147,7 @@ function StoryPreviewContent({
   )
   const canvasInput = useMemo<StoryCanvasInput>(
     () => ({
-      heading: meta.name,
+      heading,
       versionLabel,
       panels,
       fallbackAspect: FALLBACK_ASPECT[frame],
@@ -158,7 +155,7 @@ function StoryPreviewContent({
       resolveImageUrl,
       label: t,
     }),
-    [meta.name, versionLabel, panels, frame, resolvedTheme, resolveImageUrl, t],
+    [heading, versionLabel, panels, frame, resolvedTheme, resolveImageUrl, t],
   )
   const { canvasRef, state } = useStoryCanvas(canvasInput)
 
@@ -167,7 +164,7 @@ function StoryPreviewContent({
   const imageUrls = panels.flatMap(({ frames }) => frames.flatMap(({ image }) => (image ? [imageUrl(image)] : [])))
   const markdownAccess = useMarkdownAccess(imageUrls)
 
-  const fileName = `${meta.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-v${targetVersion}-storyline`
+  const fileName = `${heading.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-v${targetVersion}-storyline`
   const readPng = () =>
     canvasRef.current ? canvasToPng(canvasRef.current) : Promise.reject(new Error('Nothing is drawn yet'))
   const report = async (delivery: Promise<Delivery>) => setMessage(t(DELIVERY_TEXT[await delivery]))
@@ -175,7 +172,7 @@ function StoryPreviewContent({
   const copyMarkdown = () => {
     const markdown = formatStoryMarkdown({
       ...MARKDOWN_SIZE[frame],
-      name: meta.name,
+      name: heading,
       versionLabel,
       panels,
       imageUrl,
@@ -199,7 +196,7 @@ function StoryPreviewContent({
   return (
     <>
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
-        <h2 className="text-[16px] font-bold tracking-tight">{t('storyline')}</h2>
+        <h2 className="text-[16px] font-bold tracking-tight">{title ?? t('storyline')}</h2>
         {columns.length > 1 && (
           <Tabs value={tabOf(columnKey)} onValueChange={setChosenTab} variant="segment">
             <TabsList aria-label={t('screen')} className="h-8 rounded-lg bg-muted p-0.5">

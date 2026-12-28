@@ -1,4 +1,12 @@
+import type { ViewerTextKey } from '../model/viewer-text'
+
 export type Delivery = 'copied' | 'saved' | 'failed'
+
+export const DELIVERY_TEXT = {
+  copied: 'copied',
+  saved: 'savedToDownloads',
+  failed: 'exportFailed',
+} as const satisfies Record<Delivery, ViewerTextKey>
 
 const REVOKE_DELAY_MS = 60_000
 
@@ -31,12 +39,12 @@ export async function copyPngOrSave(png: Promise<Blob>, fileName: string): Promi
   }
 }
 
-export async function copyTextOrSave(text: string, fileName: string): Promise<Delivery> {
+export async function copyTextOrSave(text: string, fileName: string, type = 'text/markdown'): Promise<Delivery> {
   try {
     await navigator.clipboard.writeText(text)
     return 'copied'
   } catch {
-    return saveInstead(Promise.resolve(new Blob([text], { type: 'text/markdown' })), fileName)
+    return saveInstead(Promise.resolve(new Blob([text], { type })), fileName)
   }
 }
 

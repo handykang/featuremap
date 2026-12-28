@@ -541,6 +541,21 @@ Limits:
 - Markdown points at the image address, not at a copy. If a later deployment replaces the file at the same address, the picture in the old pull request changes with it. The table names the version, but only the PNG is frozen. To keep Markdown stable, put the version in the file name (`login-v1.1.webp`).
 - Images on another site appear in the PNG only if that site allows it (CORS). Otherwise the card says "Image unavailable".
 
+## Saved storylines
+
+Name a journey once and keep it in the map. A step points at a card, so the same card can be in many storylines, or twice in one, and **you never copy a card**.
+
+1. Pick cards as above and press **{ }** in the tray. It copies the storyline as JSON.
+2. Give it your own `id` and `title`, then add it to `stories` in `featuremap.json`, or save it as `stories/<id>.json` in a folder map.
+3. Add a `column` to a step to choose [its image](#which-image-a-card-shows).
+
+The sidebar then has **Screens** and **Storyline** tabs, and the flow menu on the canvas lists storylines too. A storyline opens on the canvas or in the list, with a number on each step. Details, version comparison and the link all use the original card. The eye button opens the same preview as above. In reader mode, **Back** and **Next** follow the storyline.
+
+- An arrow is dashed when the map has no edge between the two cards. Edges stay inside one flow, so a step into another flow is always dashed.
+- A version that does not have one of the cards hides the storyline.
+- A map without `stories` looks the same as before.
+- Copied cards are not merged for you. Check that they are really the same screen, keep one, and point the storylines at it.
+
 ## Comment changed screens on a pull request
 
 Add one file. When a pull request adds, changes or removes cards, the action comments a before and after table.
@@ -586,9 +601,11 @@ Point an agent at [`llms.txt`](llms.txt) (also served at <https://featuremap.han
 
 The demo keeps its state in the URL. Use the **Copy link** button in the top bar, or build the link yourself:
 
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1&replay=<replayId>`
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1&storyline=<storyId>&step=<n>&storylineview=1&replay=<replayId>`
 
 `story` repeats once per picked card, in order; `storyview=1` opens the preview. An embedded viewer takes the same as `defaultStory` and `defaultStoryOpen`.
+
+`storyline` opens a [saved storyline](#saved-storylines). With `card`, `step` says which step is open when the card comes twice; `storylineview=1` opens the preview. Embedded: `defaultStorylineId`, `defaultStorylineStep` and `defaultStorylineOpen`.
 
 Without parameters the viewer opens the current version on the canvas with diff off.
 
@@ -623,9 +640,10 @@ Every pixel of the viewer is driven by the JSON. This table shows which field co
 A canvas card shows one image. The first rule that finds one wins:
 
 1. The column picked in the top bar. The select appears when two or more columns have images, and the link keeps the choice (`column=<key>`). A card without an image in that column says so instead of showing another one.
-2. The card's `cover`.
-3. In [reader mode](#reader-mode-show-the-map-to-your-users) on a phone, a phone column.
-4. A `web` column, then the first column in `meta.columns` that has an image.
+2. In a [saved storyline](#saved-storylines), the `column` of the step.
+3. The card's `cover`.
+4. In [reader mode](#reader-mode-show-the-map-to-your-users) on a phone, a phone column.
+5. A `web` column, then the first column in `meta.columns` that has an image.
 
 Without an image the card says **Not captured yet**, **Not in this column**, **Guide** (`kind: "guide"`) or **Not applicable** (every column is `null`). **Image failed to load** means the map names a file that cannot be opened: check the path.
 
@@ -638,7 +656,7 @@ Without an image the card says **Not captured yet**, **Not in this column**, **G
 
 ### Guide cards, cover, screenshot source and saved stories
 
-These fields are optional. The viewer draws `kind`, `cover` and `shot`. Stories are checked and `featuremap query --story` reads them, but **the viewer does not draw stories yet**.
+These fields are optional. The viewer draws all of them, and `featuremap query --story` reads a story in step order.
 
 | JSON field | What to write |
 | --- | --- |

@@ -27,6 +27,7 @@ import { ALL_FLOWS } from '../model/deep-link'
 import { computeContentBounds, computeVisibleWorldRect, type Rect, type Size } from '../model/minimap'
 import { easeInOut, jumpHalfway } from '../model/replay-easing'
 import { buildReplayTrack, frameReplay } from '../model/replay-scene'
+import type { StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import { usePlayerCardKey, useReplayFocus } from '../lib/hooks/use-replay-focus'
@@ -54,6 +55,8 @@ export interface CanvasViewProps {
   meta: Meta
   flows: Flow[]
   allFlows: Flow[]
+  storyFlows?: readonly Flow[]
+  storyFlow?: StoryFlow | null
   selectedFlowId: string
   selectedCardId: string | null
   picking?: StoryPicking | null
@@ -87,6 +90,7 @@ interface ShownCanvas {
   cardRequest: CardRequest | null
 }
 
+const NO_FLOWS: readonly Flow[] = []
 const doNothing = () => undefined
 const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
 const DEFAULT_CAMERA: CanvasCamera = { x: 16, y: 54, zoom: 0.92 }
@@ -167,6 +171,8 @@ export function CanvasView({
   meta,
   flows,
   allFlows,
+  storyFlows = NO_FLOWS,
+  storyFlow = null,
   selectedFlowId,
   selectedCardId,
   picking = null,
@@ -214,9 +220,12 @@ export function CanvasView({
     [layout, visibleChanges, isDiffEnabled],
   )
   const coverChoice = useCoverChoice()
-  const flowSummaries = useMemo(
-    () => summarizeFlows(allFlows, isDiffEnabled ? flowChangesById : NO_CHANGES, meta, t, coverChoice),
-    [allFlows, isDiffEnabled, flowChangesById, meta, t, coverChoice],
+  const [flowSummaries = [], storySummaries] = useMemo(
+    () =>
+      [allFlows, storyFlows].map((group) =>
+        summarizeFlows(group, isDiffEnabled ? flowChangesById : NO_CHANGES, meta, t, coverChoice),
+      ),
+    [allFlows, storyFlows, isDiffEnabled, flowChangesById, meta, t, coverChoice],
   )
 
   const player = replaySession?.player ?? null
@@ -535,7 +544,7 @@ export function CanvasView({
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < CLICK_SLOP) setPlace(null)
   }
 
-  const hasFlowChoice = !isReader || allFlows.length > 1
+  const hasFlowChoice = !isReader || allFlows.length + storyFlows.length > 1
   const hoveredNode =
     hoveredKey && !isReader && !replaySession && !selectedCardId && !isDragging && !isMinimapDragging
       ? cards.find((card) => card.key === hoveredKey)?.node
@@ -558,6 +567,7 @@ export function CanvasView({
         <CanvasBoard
           meta={meta}
           layout={layout}
+          storyFlow={storyFlow}
           cardChangesByKey={visibleChanges}
           currentKey={replayLayer ? replayCardKey : (currentCard?.key ?? null)}
           isSpotlit={isFocusMode}
@@ -602,6 +612,7 @@ export function CanvasView({
               <CanvasLocation
                 meta={meta}
                 flows={flowSummaries}
+                storyFlows={storySummaries}
                 totalCards={allFlows.reduce((sum, flow) => sum + flow.cards.length, 0)}
                 currentFlowId={currentFlowId}
                 currentCard={currentCard?.node.card}

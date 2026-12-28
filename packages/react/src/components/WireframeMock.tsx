@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Card, Column, View } from '@featuremap/schema/browser'
 import { Check, CreditCard, Lock, Package, Search, ShoppingBag, Sparkles, UserCheck } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { sourceCardId } from '../model/story-flow'
 
 export interface WireframeMockProps {
   card: Card
@@ -63,7 +64,7 @@ function SurfaceChrome({
 }
 
 function renderCardBody(card: Card, compact: boolean) {
-  const id = card.id
+  const id = sourceCardId(card.id)
   const hasSheet = (card.conditions?.how ?? '').toLowerCase().includes('sheet')
   const hasProviderGuard = Boolean(card.conditions?.ifBlocked)
   const isDeprecated = card.lifecycle?.status === 'deprecated'

@@ -4,7 +4,6 @@ const PHONE_FRAMES: ReadonlySet<Meta['frame']> = new Set(['phone', 'mobile'])
 
 export interface CoverChoice {
   columnKey?: string | null
-  stepColumnKey?: string
   isPhone?: boolean
 }
 
@@ -42,11 +41,11 @@ function reasonForNoImage(card: Card, meta: Meta): Exclude<NoImageReason, 'notIn
   return meta.columns.every(({ key }) => card.views?.[key] === null) ? 'notApplicable' : 'notCaptured'
 }
 
-export function pickCover(card: Card, meta: Meta, { columnKey, stepColumnKey, isPhone }: CoverChoice = {}): Cover {
+export function pickCover(card: Card, meta: Meta, { columnKey, isPhone }: CoverChoice = {}): Cover {
   const images = listCardImages(card, meta, isPhone)
   const imageIn = (key: string | null | undefined) => images.find(({ column }) => column.key === key)
   const chosenColumn = meta.columns.find(({ key }) => key === columnKey)
-  const picked = chosenColumn ? imageIn(chosenColumn.key) : (imageIn(stepColumnKey) ?? imageIn(card.cover) ?? images[0])
+  const picked = chosenColumn ? imageIn(chosenColumn.key) : (imageIn(card.cover) ?? images[0])
   if (picked) return { status: 'image', column: picked.column, view: card.views?.[picked.column.key] ?? {}, image: picked.path }
 
   const column = chosenColumn ?? mainColumn(meta)
