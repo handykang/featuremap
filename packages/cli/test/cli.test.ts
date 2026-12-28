@@ -1,10 +1,11 @@
-import { cp, mkdtemp, readFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadFeatureMap } from '@featuremap/schema'
 import { run } from '../src/cli.js'
+import { makeGitWorkspace, singleFileMap } from './git-workspace.js'
 
 const examplesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../examples')
 const FIXED_NOW = new Date('2026-12-21T09:00:00Z')
@@ -39,6 +40,44 @@ let single: string
 beforeEach(async () => {
   multi = await copyExample('multi-file')
   single = await copyExample('single-file')
+})
+
+describe('validate --repo', () => {
+  const makeMap = async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'featuremap-cli-'))
+    const cards = [{ id: 'cart', title: 'Cart', agent: { codeRefs: ['src/cart.ts', 'src/gone.ts', 'src/new.ts'] } }]
+    await writeFile(path.join(root, 'featuremap.json'), singleFileMap(cards))
+    return path.join(root, 'featuremap.json')
+  }
+
+  it('warns about codeRefs that match no file and still passes', async () => {
+    const map = await makeMap()
+    const app = await makeGitWorkspace({ 'src/cart.ts': 'cart', 'src/gone.ts': 'gone' })
+    await app.write('src/new.ts', 'not added to Git yet')
+    await rm(path.join(app.root, 'src/gone.ts'))
+
+    const text = await cli('validate', map, '--repo', app.root)
+    const json = await cli('validate', map, '--repo', app.root, '--json')
+
+    expect(text).toMatchObject({ code: 0, stdout: expect.stringContaining('✓ valid') })
+    expect(text.stderr).toBe('! these codeRefs match no file in the repository:\n    cart: src/gone.ts\n')
+    expect(json).toMatchObject({ code: 0, stderr: '' })
+    expect(JSON.parse(json.stdout)).toMatchObject({ valid: true, staleCodeRefs: [{ card: 'cart', codeRef: 'src/gone.ts' }] })
+  })
+
+  it('needs no Git and says nothing about codeRefs without --repo', async () => {
+    const map = await makeMap()
+
+    expect(await cli('validate', map)).toMatchObject({ code: 0, stderr: '' })
+    expect(JSON.parse((await cli('validate', map, '--json')).stdout)).not.toHaveProperty('staleCodeRefs')
+  })
+
+  it('fails when --repo is no folder', async () => {
+    expect(await cli('validate', await makeMap(), '--repo', '/nope')).toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining('--repo is not a folder'),
+    })
+  })
 })
 
 describe('validate', () => {
