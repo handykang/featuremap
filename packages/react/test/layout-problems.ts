@@ -1,0 +1,153 @@
+import type { Card, Edge, Flow } from '@featuremap/schema/browser'
+import type { CanvasLayout, PositionedEdge } from '../src/model/canvas-layout'
+
+interface Segment {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
+interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+export type Cell = [id: string, col: number, row: number]
+export type Link = [from: string, to: string, label?: string]
+
+export function flowOf(id: string, cells: Cell[], links: Link[]): Flow {
+  return {
+    id,
+    title: id,
+    cards: cells.map(([cardId, col, row]): Card => ({ id: cardId, title: cardId, position: { col, row } })),
+    edges: links.map(([from, to, label]): Edge => ({ from, to, ...(label ? { label } : {}) })),
+  }
+}
+
+export function cornersOf({ path }: PositionedEdge): Array<[number, number]> {
+  const commands = [...path.matchAll(/([MLQ]) ([-\d. ]+)/g)].map(([, type, args]) => ({
+    type,
+    numbers: (args ?? '').trim().split(' ').map(Number),
+  }))
+  return commands.flatMap(({ type, numbers: [x = NaN, y = NaN] }, index): Array<[number, number]> => {
+    const isCurveStart = type === 'L' && commands[index + 1]?.type === 'Q'
+    return isCurveStart ? [] : [[x, y]]
+  })
+}
+
+function segmentsOf(edge: PositionedEdge): Segment[] {
+  const corners = cornersOf(edge)
+  return corners.slice(1).map(([x2, y2], index) => {
+    const [x1, y1] = corners[index] ?? [NaN, NaN]
+    return { x1, y1, x2, y2 }
+  })
+}
+
+function boxOf({ x1, y1, x2, y2 }: Segment): Box {
+  return { left: Math.min(x1, x2), top: Math.min(y1, y2), right: Math.max(x1, x2), bottom: Math.max(y1, y2) }
+}
+
+function doOverlap(a: Box, b: Box): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+}
+
+function labelBox({ labelLines = [], labelX, labelY }: PositionedEdge): Box {
+  const lineWidths = labelLines.map((line) => [...line].reduce((sum, char) => sum + (char >= '\u1100' ? 12 : 7.4), 18))
+  const width = Math.max(0, ...lineWidths)
+  const height = labelLines.length * 16 + 8
+  return { left: labelX - width / 2, right: labelX + width / 2, top: labelY - height / 2, bottom: labelY + height / 2 }
+}
+
+function sharedLength(a: Segment, b: Segment): number {
+  const first = boxOf(a)
+  const second = boxOf(b)
+  const isSameColumn = a.x1 === a.x2 && b.x1 === b.x2 && a.x1 === b.x1
+  const isSameRow = a.y1 === a.y2 && b.y1 === b.y2 && a.y1 === b.y1
+  if (isSameColumn) return Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top)
+  if (isSameRow) return Math.min(first.right, second.right) - Math.max(first.left, second.left)
+  return 0
+}
+
+export function findProblems(layout: CanvasLayout): string[] {
+  const nameOf = (edge: PositionedEdge) => `${edge.from}->${edge.to}(${edge.label ?? ''})`
+  const cards = layout.nodes.map((node) => ({
+    id: node.card.id,
+    box: { left: node.x, top: node.y, right: node.x + node.width, bottom: node.y + node.height },
+  }))
+  const labelled = layout.edges.filter((edge) => edge.label)
+  const problems: string[] = []
+  layout.edges.forEach((edge, index) => {
+    const segments = segmentsOf(edge)
+    for (const segment of segments) {
+      if (segment.x1 !== segment.x2 && segment.y1 !== segment.y2) problems.push(`${nameOf(edge)} is slanted`)
+      for (const card of cards) {
+        if (doOverlap(boxOf(segment), card.box)) problems.push(`${nameOf(edge)} crosses card ${card.id}`)
+      }
+      for (const other of labelled) {
+        if (other !== edge && doOverlap(boxOf(segment), labelBox(other))) {
+          problems.push(`${nameOf(edge)} crosses label of ${nameOf(other)}`)
+        }
+      }
+    }
+    for (const other of layout.edges.slice(index + 1)) {
+      if (other.from === edge.from) continue
+      const isMerged = segments.some((a) => segmentsOf(other).some((b) => sharedLength(a, b) > 0))
+      if (isMerged) problems.push(`${nameOf(edge)} hides ${nameOf(other)}`)
+    }
+  })
+  for (const edge of labelled) {
+    const box = labelBox(edge)
+    if (cards.some((card) => doOverlap(box, card.box))) problems.push(`label of ${nameOf(edge)} covers a card`)
+    if (labelled.some((other) => other !== edge && doOverlap(box, labelBox(other)))) {
+      problems.push(`label of ${nameOf(edge)} covers another label`)
+    }
+    const sitsOnLine = segmentsOf(edge).some((segment) => {
+      const line = boxOf(segment)
+      return (
+        line.left <= edge.labelX &&
+        edge.labelX <= line.right &&
+        line.top <= edge.labelY &&
+        edge.labelY <= line.bottom
+      )
+    })
+    if (!sitsOnLine) problems.push(`label of ${nameOf(edge)} is off its line`)
+  }
+  return problems
+}
+
+export const GRID: Cell[] = [
+  ['a', 0, 0],
+  ['b', 1, 0],
+  ['c', 2, 0],
+  ['d', 0, 1],
+  ['e', 1, 1],
+  ['f', 2, 1],
+  ['g', 0, 2],
+  ['h', 2, 2],
+]
+
+function seededRandom(seed: number): () => number {
+  let state = seed
+  return () => {
+    state = (state * 1103515245 + 12345) % 2147483648
+    return state / 2147483648
+  }
+}
+
+export function randomFlow(seed: number): Flow {
+  const random = seededRandom(seed)
+  const pick = <T,>(items: readonly T[]) => items[Math.floor(random() * items.length)] as T
+  const cells = Array.from({ length: 16 }, (_, index): Cell => [`n${index}`, index % 4, Math.floor(index / 4)]).filter(
+    () => random() > 0.3,
+  )
+  const ids = cells.map(([id]) => id)
+  const links = Array.from({ length: 14 }, (_, index): Link => [
+    pick(ids),
+    pick(ids),
+    pick([`go ${index}`, undefined, `기획전 프로그램 선택 ${index}`]),
+  ])
+  return flowOf(`flow-${seed}`, cells, links)
+}

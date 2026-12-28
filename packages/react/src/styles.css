@@ -232,3 +232,39 @@
     var(--muted) 12px
   );
 }
+
+@utility fm-world {
+  --fm-title: 16px;
+  --fm-tag: 12px;
+  --fm-lane: 13px;
+  --fm-edge: 2.25px;
+  --fm-edge-on: 3px;
+  &[data-zoom="mid"] {
+    --fm-title: 20px;
+    --fm-tag: 15px;
+    --fm-lane: 17px;
+    --fm-edge: 3px;
+    --fm-edge-on: 4px;
+  }
+  &[data-zoom="far"] {
+    --fm-title: 27px;
+    --fm-tag: 21px;
+    --fm-lane: 22px;
+    --fm-edge: 4px;
+    --fm-edge-on: 5.5px;
+  }
+  &[data-zoom="tiny"] {
+    --fm-title: 34px;
+    --fm-tag: 25px;
+    --fm-lane: 28px;
+    --fm-edge: 5px;
+    --fm-edge-on: 7px;
+  }
+  &[data-zoom="micro"] {
+    --fm-title: 44px;
+    --fm-tag: 32px;
+    --fm-lane: 36px;
+    --fm-edge: 7px;
+    --fm-edge-on: 9px;
+  }
+}

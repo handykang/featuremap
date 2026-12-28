@@ -91,8 +91,40 @@ describe('CanvasView', () => {
     expect([...seen].filter((value) => value !== '' && value !== 'none')).toEqual([])
   })
 
+  const panBy = (deltaX: number, deltaY = 0) => fireEvent.wheel(screen.getByRole('main'), { deltaX, deltaY })
+  const zoomIn = () => fireEvent.click(screen.getByLabelText('Zoom in'))
+  const openMinimap = () => fireEvent.click(screen.getByRole('button', { name: 'Open the minimap' }))
+
+  it('leaves the minimap out while every card is in view', () => {
+    renderCanvas()
+
+    expect(screen.queryByTestId('canvas-minimap')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open the minimap' })).not.toBeInTheDocument()
+  })
+
+  it('shows the minimap away from cards and folds it as soon as it would cover one', () => {
+    renderCanvas()
+    panBy(3000)
+    expect(screen.getByTestId('canvas-minimap')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText('Fit canvas'))
+    for (let i = 0; i < 6; i++) zoomIn()
+    const firstCard = document.querySelector<HTMLElement>('[data-canvas-node]')!
+    const at = stageTransform(firstCard)!
+    panBy((at.x + parseFloat(firstCard.style.left) * at.zoom - (STAGE.width - 200)) / 0.65, (at.y + parseFloat(firstCard.style.top) * at.zoom - (STAGE.height - 200)) / 0.65)
+
+    expect(screen.queryByTestId('canvas-minimap')).not.toBeInTheDocument()
+    openMinimap()
+    expect(screen.getByTestId('canvas-minimap')).toBeInTheDocument()
+    const foldButton = screen.getByRole('button', { name: 'Fold the minimap' })
+    expect(foldButton).toHaveFocus()
+    fireEvent.click(foldButton)
+    expect(screen.getByRole('button', { name: 'Open the minimap' })).toHaveFocus()
+  })
+
   it('rescales the overview when the viewport is larger than the content', () => {
     renderCanvas()
+    panBy(3000)
     const before = minimapState()
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByLabelText('Zoom out'))
     const zoomedOut = minimapState()
@@ -104,6 +136,7 @@ describe('CanvasView', () => {
 
   it('drags the overview rectangle from where it was grabbed without jumping', () => {
     renderCanvas()
+    panBy(-700)
     const node = document.querySelector('[data-canvas-node]')!
     const minimap = screen.getByTestId('canvas-minimap')
     const start = stageTransform(node)!

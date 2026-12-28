@@ -14,14 +14,13 @@ import {
 } from 'react'
 import { dotGapOnScreen, frameRect, zoomAt, type CanvasCamera, type Insets } from '../model/canvas-camera'
 import {
-  CANVAS_NODE_HEIGHT,
-  CANVAS_NODE_HEIGHT_WITH_CHECKS,
   computeCanvasLayout,
   type CanvasLayout,
   type EdgeStyle,
   type PositionedCard,
 } from '../model/canvas-layout'
 import { acceptsCanvasShortcut, resolveCanvasShortcut, type CanvasShortcut } from '../model/canvas-shortcuts'
+import { chooseCardShape } from '../model/card-shape'
 import {
   hasVisibleCard,
   listNavigatorCards,
@@ -104,15 +103,18 @@ const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
 const DEFAULT_CAMERA: CanvasCamera = { x: 16, y: 54, zoom: 0.92 }
 const DEFAULT_STAGE: Size = { width: 960, height: 600 }
 const CARD_ZOOM = 2
-const FIT_ZOOM = 1.05
-const READABLE_ZOOM = 0.6
+const FIT_ZOOM = 1.4
+const READABLE_ZOOM = 0.3
+const READER_READABLE_ZOOM = 0.6
+const SMALL_ZOOM = 0.6
+const TINY_ZOOM = 0.42
 const PHONE_MAX_STAGE_WIDTH = 640
+const TWO_COLUMNS_ROOM = 72
 const PHONE_START_ZOOM = 0.8
 const BUTTON_ZOOM_STEP = 0.12
 const WHEEL_ZOOM_STEP = 0.08
 const CLICK_SLOP = 4
 const MINIMAP_MIN_STAGE_WIDTH = 760
-const MINIMAP_COLUMN_WIDTH = 208
 const STACKED_MAX_STAGE_WIDTH = 900
 const STORY_TRAY_HEIGHT = 84
 const STACKED_TOGGLE_HEIGHT = 48
@@ -122,15 +124,15 @@ function hasRoomForMinimap({ width }: Size, isPicking: boolean): boolean {
   return width >= (isPicking ? STACKED_MAX_STAGE_WIDTH : MINIMAP_MIN_STAGE_WIDTH)
 }
 
-function stageInsets(stage: Size, hasLegend: boolean, isPicking: boolean, hasMinimap: boolean): Insets {
+function stageInsets(stage: Size, hasLegend: boolean, isPicking: boolean): Insets {
   const isStacked = stage.width < STACKED_MAX_STAGE_WIDTH
   const isLegendStacked = hasLegend && isStacked
   const trayRoom = isPicking ? STORY_TRAY_HEIGHT + (isStacked ? STACKED_TOGGLE_HEIGHT : 0) : 0
   return {
     top: isLegendStacked ? 100 : 64,
     bottom: 76 + trayRoom,
-    left: hasMinimap ? MINIMAP_COLUMN_WIDTH : 16,
-    right: stage.width >= MINIMAP_MIN_STAGE_WIDTH ? 24 : 16,
+    left: 16,
+    right: 16,
   }
 }
 
@@ -219,16 +221,22 @@ export function CanvasView({
 
   const visibleChanges = isDiffEnabled ? cardChangesByKey : NO_CHANGES
   const visibleEdgeChanges = isDiffEnabled ? edgeChangesByKey : NO_CHANGES
-  const nodeHeight = useAreChecksShown() ? CANVAS_NODE_HEIGHT_WITH_CHECKS : CANVAS_NODE_HEIGHT
+  const coverChoice = useCoverChoice()
+  const areChecksShown = useAreChecksShown()
+  const isNarrow = isMeasured && stageSize.width < PHONE_MAX_STAGE_WIDTH
+  const direction = isNarrow && !replaySession ? 'downward' : 'sideways'
+  const cardShape = useMemo(
+    () => chooseCardShape(flows.flatMap((flow) => flow.cards), meta, coverChoice, areChecksShown),
+    [flows, meta, coverChoice, areChecksShown],
+  )
   const layout = useMemo(
-    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, nodeHeight),
-    [flows, visibleEdgeChanges, edgeStyle, nodeHeight],
+    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, cardShape, direction),
+    [flows, visibleEdgeChanges, edgeStyle, cardShape, direction],
   )
   const cards = useMemo(
     () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),
     [layout, visibleChanges, isDiffEnabled],
   )
-  const coverChoice = useCoverChoice()
   const [flowSummaries = [], storySummaries] = useMemo(
     () =>
       [allFlows, storyFlows].map((group) =>
@@ -251,8 +259,8 @@ export function CanvasView({
   const currentCard = cards[currentIndex]
   const isFocusMode = focusSession !== null && currentCard !== undefined
   const currentFlowId = place?.flowId ?? (selectedFlowId === ALL_FLOWS ? null : selectedFlowId)
-  const hasMinimap = !isReader && hasRoomForMinimap(stageSize, picking !== null)
-  const insets = stageInsets(stageSize, isDiffEnabled, picking !== null, hasMinimap)
+  const hasMinimap = isMeasured && !isReader && hasRoomForMinimap(stageSize, picking !== null)
+  const insets = stageInsets(stageSize, isDiffEnabled, picking !== null)
 
   const travelTo = (target: CanvasCamera) => {
     if (shouldReduceMotion || !isMeasured) camera.moveTo(target)
@@ -271,7 +279,7 @@ export function CanvasView({
 
   const frameStart = (area: Rect, first: PositionedCard | undefined): CanvasCamera => {
     const whole = frameArea(area)
-    const isReadable = !isReader || stageSize.width >= PHONE_MAX_STAGE_WIDTH || whole.zoom >= READABLE_ZOOM
+    const isReadable = !isReader || stageSize.width >= PHONE_MAX_STAGE_WIDTH || whole.zoom >= READER_READABLE_ZOOM
     if (isReadable || !first) return whole
     const middle = (insets.top + stageSize.height - insets.bottom) / 2
     return {
@@ -283,10 +291,17 @@ export function CanvasView({
 
   const frameFirstCard = () => frameStart(computeContentBounds(layout.lanes, layout), layout.nodes[0])
 
+  const frameTwoColumns = (): CanvasCamera => {
+    const bounds = computeContentBounds(layout.lanes, layout)
+    const zoom = (stageSize.width - insets.left - insets.right) / (cardShape.width * 2 + TWO_COLUMNS_ROOM)
+    return { zoom, x: insets.left - bounds.x * zoom, y: insets.top - bounds.y * zoom }
+  }
+
   const openingCamera = (): CanvasCamera => {
     if (isReader) return frameFirstCard()
     const whole = frameAll()
     if (whole.zoom >= READABLE_ZOOM) return whole
+    if (isNarrow) return frameTwoColumns()
     const bounds = computeContentBounds(layout.lanes, layout)
     return {
       zoom: READABLE_ZOOM,
@@ -683,6 +698,13 @@ function CanvasDots({ camera }: { camera: CameraController }) {
   return <div ref={ref} aria-hidden className="fm-dot-canvas pointer-events-none absolute inset-0" />
 }
 
+function zoomLevel(zoom: number): 'near' | 'mid' | 'far' | 'tiny' | 'micro' {
+  if (zoom >= 0.8) return 'near'
+  if (zoom >= SMALL_ZOOM) return 'mid'
+  if (zoom >= TINY_ZOOM) return 'far'
+  return zoom >= 0.32 ? 'tiny' : 'micro'
+}
+
 function CanvasWorld({
   camera,
   layout,
@@ -698,6 +720,10 @@ function CanvasWorld({
       const world = ref.current
       if (!world) return
       const { x, y, zoom } = camera.get()
+      const level = zoomLevel(zoom)
+      if (world.dataset.zoom !== level) world.dataset.zoom = level
+      world.toggleAttribute('data-small', zoom < SMALL_ZOOM)
+      world.toggleAttribute('data-tiny', zoom < TINY_ZOOM)
       world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
     }
     paint()
@@ -705,7 +731,7 @@ function CanvasWorld({
   }, [camera])
   const size: CSSProperties = { width: layout.width, height: layout.height }
   return (
-    <div ref={ref} className="relative origin-top-left" style={size}>
+    <div ref={ref} className="fm-world group/world relative origin-top-left" style={size}>
       {children}
     </div>
   )

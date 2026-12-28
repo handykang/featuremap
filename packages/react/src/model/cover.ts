@@ -18,7 +18,7 @@ export type Cover =
   | { status: 'image'; column: Column; view: View; image: string }
   | { status: NoImageReason; column: Column | undefined; view: View | null | undefined }
 
-function isPhoneColumn({ kind, frame }: Column, meta: Meta): boolean {
+export function isPhoneColumn({ kind, frame }: Column, meta: Meta): boolean {
   if (frame === undefined && kind === 'app') return true
   return PHONE_FRAMES.has(frame ?? meta.frame)
 }

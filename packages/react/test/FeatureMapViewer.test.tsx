@@ -2,7 +2,7 @@
 import path from 'node:path'
 import { loadFeatureMap } from '@featuremap/schema'
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { FeatureMapViewer } from '../src/components/FeatureMapViewer'
@@ -262,6 +262,8 @@ describe('dropdown portal + minimap viewport', () => {
   })
 
   it('renders the viewport rectangle inside the canvas overview minimap', () => {
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1200)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(800)
     render(
       <FeatureMapViewer
         document={doc}
@@ -269,6 +271,7 @@ describe('dropdown portal + minimap viewport', () => {
         now={new Date(Date.UTC(2026, 11, 22))}
       />,
     )
+    fireEvent.wheel(document.querySelector('[data-canvas-node]')!, { deltaX: 9000 })
     const rect = screen.getByTestId('minimap-viewport')
     expect(screen.getByTestId('canvas-minimap')).toContainElement(rect)
     expect(rect.style.width).not.toBe('')

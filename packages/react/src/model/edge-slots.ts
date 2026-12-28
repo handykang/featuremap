@@ -11,12 +11,14 @@ export interface SlotPlan {
   entrySlot: (route: SideRoute) => EntrySlot
 }
 
-const SLOT_SPACING = 24
+const SLOT_SPACING = 40
+const LINE_BESIDE_LABEL = 6
 const BELOW_EVERY_ROW = 1e6
 
 interface SlotClaim {
   origin: number
   isTrunk: boolean
+  breadth: number
   place: (slot: EntrySlot) => void
 }
 
@@ -27,10 +29,10 @@ function entryOrigin(route: SideRoute): number {
   return from.row === to.row ? to.row + 0.25 : from.row
 }
 
-function slotOffsets(count: number, trunkIndex: number, reach: number): number[] {
+function slotOffsets(count: number, trunkIndex: number, reach: number, widest: number): number[] {
   const spread = trunkIndex < 0 ? (count - 1) / 2 : Math.max(trunkIndex, count - 1 - trunkIndex)
-  const isTrunkCentered = trunkIndex >= 0 && spread * SLOT_SPACING <= reach
-  const spacing = count > 1 ? Math.min(SLOT_SPACING, (reach * 2) / (count - 1)) : SLOT_SPACING
+  const isTrunkCentered = trunkIndex >= 0 && spread * widest <= reach
+  const spacing = count > 1 ? Math.min(widest, (reach * 2) / (count - 1)) : widest
   const center = isTrunkCentered ? trunkIndex : (count - 1) / 2
   return Array.from({ length: count }, (_, index) => (index - center) * spacing)
 }
@@ -44,11 +46,14 @@ export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reac
     claimsByCorridor.set(corridor, [...(claimsByCorridor.get(corridor) ?? []), next])
   }
 
+  const straightLabels = ({ id }: GridCard) =>
+    routes.filter(({ kind, request }) => kind === 'straight' && request.from.id === id).map(({ request }) => request.labelBreadth)
   const sources = new Map(routes.map(({ request: { from } }) => [from.id, from]))
   for (const from of sources.values()) {
     claim(from, from.col, {
       origin: from.row,
       isTrunk: true,
+      breadth: Math.max(0, ...straightLabels(from)),
       place: (slot) => exitSlots.set(from.id, slot),
     })
   }
@@ -58,15 +63,18 @@ export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reac
     claim(to, route.entrySide === 'right' ? to.col : lookup.previousCol(to), {
       origin: entryOrigin(route),
       isTrunk: false,
+      breadth: route.request.labelBreadth,
       place: (slot) => entrySlots.set(route, slot),
     })
   }
 
   for (const claims of claimsByCorridor.values()) {
     claims.sort((a, b) => a.origin - b.origin)
-    const offsets = slotOffsets(claims.length, claims.findIndex(({ isTrunk }) => isTrunk), reach)
-    const spacing = claims.length > 1 ? (offsets[1] ?? 0) - (offsets[0] ?? 0) : SLOT_SPACING
-    const laneCount = Math.ceil(SLOT_SPACING / spacing)
+    const breadth = Math.max(SLOT_SPACING, ...claims.map((claim) => claim.breadth))
+    const widest = Math.max(SLOT_SPACING, breadth / 2 + LINE_BESIDE_LABEL)
+    const offsets = slotOffsets(claims.length, claims.findIndex(({ isTrunk }) => isTrunk), reach, widest)
+    const spacing = claims.length > 1 ? (offsets[1] ?? 0) - (offsets[0] ?? 0) : widest
+    const laneCount = claims.length > 1 ? Math.ceil(breadth / spacing) : 1
     claims.forEach(({ place }, index) =>
       place({ offset: offsets[index] ?? 0, lane: index % laneCount, laneCount }),
     )

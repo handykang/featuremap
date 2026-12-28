@@ -176,6 +176,18 @@ describe('replay scene', () => {
     expect(y + fitted.screen.height).toBeLessThan(fitted.cardTop)
   })
 
+  it.each([
+    ['wide', STAGE, 92],
+    ['laptop', { width: 1440, height: 760 }, 92],
+    ['phone', { width: 390, height: 760 }, 128],
+  ])('keeps the next card above the replay bar while the current one is shown: %s', (_, stage, barRoom) => {
+    const [current, next] = track.stops
+    const { camera } = sceneAt(track, frameReplay(track, stage), momentAt(timeline, travel.start - 0.01))
+
+    expect(next!.y).toBeGreaterThan(current!.y)
+    expect(camera.y + (next!.y + next!.height) * camera.zoom).toBeLessThanOrEqual(stage.height - barRoom + 1)
+  })
+
   it('moves the camera without a jump between any two frames', () => {
     const cameras = Array.from({ length: Math.floor(timeline.duration * 60) }, (_, frame) => sceneAtTime(frame / 60).camera)
     const steps = cameras.slice(1).map(({ x, y }, index) => Math.hypot(x - cameras[index]!.x, y - cameras[index]!.y))

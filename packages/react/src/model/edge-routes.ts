@@ -9,6 +9,7 @@ export interface EdgeRequest {
   from: GridCard
   to: GridCard
   labelWidth: number
+  labelBreadth: number
   isStoryStep?: boolean
 }
 

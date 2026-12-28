@@ -12,34 +12,52 @@ import {
   type LanePlace,
 } from './edge-router'
 import type { GridCard } from './edge-routes'
+import { WIDE_CARD, type CardShape } from './card-shape'
 import { isStoryFlowId } from './story-flow'
 import { edgeDiffKey } from './versions'
 
 export type EdgeStyle = 'orthogonal' | 'curved'
 
-export const CANVAS_NODE_WIDTH = 264
-export const CANVAS_NODE_HEIGHT = 188
-export const CANVAS_NODE_HEIGHT_WITH_CHECKS = 208
-const COL_GAP = 136
-const ROW_GAP = 64
-const LANE_PAD_X = 28
-const LANE_PAD_TOP = 48
-const LANE_PAD_BOTTOM = 28
+export type FlowDirection = 'sideways' | 'downward'
+
+export const LABEL_LINE_HEIGHT = 16
+const COL_GAP = 72
+const ROW_GAP = 40
+const STACK_GAP = 28
+const LANE_PAD_SIDE = 22
+const LANE_PAD_TOP = 58
+const LANE_PAD_BOTTOM = 22
 const LANE_GAP = 40
 const BOARD_PADDING = 48
-const MIN_BAND_WIDTH = 1520
-const LABEL_PADDING = 18
-const LATIN_CHAR_WIDTH = 6.3
-const WIDE_CHAR_WIDTH = 10
+const BAND_WIDTH_IN_CARDS = 5.75
+const LABEL_PADDING_X = 18
+const LABEL_PADDING_Y = 8
+const LABEL_LINES: Record<FlowDirection, number> = { sideways: 2, downward: 3 }
+const LATIN_CHAR_WIDTH = 7.4
+const WIDE_CHAR_WIDTH = 12
 const FIRST_WIDE_CHAR = '\u1100'
 
-const GRID_METRICS: Omit<GridMetrics, 'nodeHeight'> = {
-  nodeWidth: CANVAS_NODE_WIDTH,
-  colGap: COL_GAP,
-  rowGap: ROW_GAP,
-  padLeft: LANE_PAD_X,
-  padRight: LANE_PAD_X,
-  padBottom: LANE_PAD_BOTTOM,
+function gridMetrics({ width, height }: CardShape, direction: FlowDirection): GridMetrics {
+  if (direction === 'sideways') {
+    return {
+      nodeWidth: width,
+      nodeHeight: height,
+      colGap: COL_GAP,
+      rowGap: ROW_GAP,
+      padLeft: LANE_PAD_SIDE,
+      padRight: LANE_PAD_SIDE,
+      padBottom: LANE_PAD_BOTTOM,
+    }
+  }
+  return {
+    nodeWidth: height,
+    nodeHeight: width,
+    colGap: ROW_GAP,
+    rowGap: STACK_GAP,
+    padLeft: LANE_PAD_TOP,
+    padRight: LANE_PAD_BOTTOM,
+    padBottom: LANE_PAD_SIDE,
+  }
 }
 
 export interface PositionedCard {
@@ -68,6 +86,7 @@ export interface PositionedEdge {
   from: string
   to: string
   label?: string
+  labelLines?: readonly string[]
   path: string
   labelX: number
   labelY: number
@@ -132,15 +151,44 @@ function listFlowEdges(flow: Flow, edgeChangesByKey: ReadonlyMap<string, EdgeCha
   return [...present, ...removed]
 }
 
-function estimateLabelWidth({ edge, diffType }: FlowEdge): number {
-  if (!edge.label) return 0
-  const text = diffType === 'added' ? `+ ${edge.label}` : edge.label
-  const textWidth = [...text].reduce(
-    (sum, char) => sum + (char >= FIRST_WIDE_CHAR ? WIDE_CHAR_WIDTH : LATIN_CHAR_WIDTH),
-    0,
-  )
-  return Math.ceil(textWidth) + LABEL_PADDING
+function textWidth(text: string): number {
+  return [...text].reduce((sum, char) => sum + (char >= FIRST_WIDE_CHAR ? WIDE_CHAR_WIDTH : LATIN_CHAR_WIDTH), 0)
 }
+
+export function breakLabel(text: string, maxLines: number): string[] {
+  const words = text.split(' ').filter(Boolean)
+  if (words.length < 2) return text ? [text] : []
+  const packInto = (width: number) =>
+    words.reduce<string[]>((lines, word) => {
+      const last = lines.at(-1)
+      const joined = last === undefined ? word : `${last} ${word}`
+      if (last !== undefined && textWidth(joined) <= width) return [...lines.slice(0, -1), joined]
+      return [...lines, word]
+    }, [])
+  const widths = words.flatMap((_, start) =>
+    words.slice(start).map((__, length) => textWidth(words.slice(start, start + length + 1).join(' '))),
+  )
+  for (const width of widths.sort((a, b) => a - b)) {
+    const lines = packInto(width)
+    if (lines.length <= maxLines && lines.every((line) => textWidth(line) <= width)) return lines
+  }
+  return [text]
+}
+
+function linesOfLabel({ edge, diffType }: FlowEdge, maxLines: number): string[] {
+  const lines = breakLabel(edge.label ?? '', maxLines)
+  return diffType === 'added' ? lines.map((line, index) => (index === 0 ? `+ ${line}` : line)) : lines
+}
+
+function measureLabel(lines: readonly string[]): { width: number; height: number } {
+  if (lines.length === 0) return { width: 0, height: 0 }
+  return {
+    width: Math.ceil(Math.max(...lines.map((line) => textWidth(line)))) + LABEL_PADDING_X,
+    height: lines.length * LABEL_LINE_HEIGHT + LABEL_PADDING_Y,
+  }
+}
+
+const swapPairs = (path: string) => path.replace(/(-?[\d.e-]+) (-?[\d.e-]+)/g, '$2 $1')
 
 interface PlacedCard extends GridCard {
   flow: Flow
@@ -171,14 +219,14 @@ function connectCards(flowEdges: readonly FlowEdge[], cards: readonly PlacedCard
   })
 }
 
-function packLanes(columns: ColumnPlan, laneCount: number): LanePlace[] {
+function packLanes(columns: ColumnPlan, laneCount: number, { nodeWidth }: GridMetrics, direction: FlowDirection): LanePlace[] {
   const widths = Array.from({ length: laneCount }, (_, lane) => columns.laneWidth(lane))
-  const maxRight = Math.max(MIN_BAND_WIDTH, ...widths) + BOARD_PADDING
+  const maxRight = Math.max(BAND_WIDTH_IN_CARDS * nodeWidth, ...widths) + BOARD_PADDING
   const places: LanePlace[] = []
   let x = BOARD_PADDING
   let band = 0
   for (const width of widths) {
-    if (x > BOARD_PADDING && x + width > maxRight) {
+    if (direction === 'sideways' && x > BOARD_PADDING && x + width > maxRight) {
       x = BOARD_PADDING
       band += 1
     }
@@ -192,17 +240,22 @@ export function computeCanvasLayout(
   flows: Flow[],
   edgeChangesByKey: ReadonlyMap<string, EdgeChange>,
   edgeStyle: EdgeStyle = 'orthogonal',
-  nodeHeight = CANVAS_NODE_HEIGHT,
+  shape: CardShape = WIDE_CARD,
+  direction: FlowDirection = 'sideways',
 ): CanvasLayout {
   if (flows.length === 0) {
     return { width: 960, height: 540, lanes: [], nodes: [], edges: [] }
   }
 
+  const isDownward = direction === 'downward'
   const cards = flows.flatMap(placeOnGrid)
   const flowEdges = flows.flatMap((flow) => listFlowEdges(flow, edgeChangesByKey))
   const edges = connectCards(flowEdges, cards)
+  const metrics = gridMetrics(shape, direction)
+  const rowsPadTop = isDownward ? LANE_PAD_SIDE : LANE_PAD_TOP
+  const labels = edges.map((edge) => linesOfLabel(edge, LABEL_LINES[direction]))
   const plan: EdgePlanInput = {
-    metrics: { ...GRID_METRICS, nodeHeight },
+    metrics,
     lanes: flows.map((_, lane) => {
       const own = cards.filter((card) => card.lane === lane)
       return {
@@ -214,20 +267,24 @@ export function computeCanvasLayout(
     edges:
       edgeStyle === 'curved'
         ? []
-        : edges.map((edge) => ({
-            from: edge.from,
-            to: edge.to,
-            labelWidth: estimateLabelWidth(edge),
-            isStoryStep: isStoryFlowId(edge.flowId),
-          })),
+        : edges.map((edge, index) => {
+            const { width, height } = measureLabel(labels[index] ?? [])
+            return {
+              from: edge.from,
+              to: edge.to,
+              labelWidth: isDownward ? height : width,
+              labelBreadth: isDownward ? width : height,
+              isStoryStep: isStoryFlowId(edge.flowId),
+            }
+          }),
   }
 
   const columns = planColumns(plan)
-  const packed = packLanes(columns, flows.length)
+  const packed = packLanes(columns, flows.length, metrics, direction)
   const outerShift = Math.max(0, outerTracksWidth(columns, packed) - BOARD_PADDING)
   const places = packed.map((place) => ({ ...place, x: place.x + outerShift }))
   const rows = planRows(plan, columns, places)
-  const laneHeight = (lane: number) => LANE_PAD_TOP + rows.rowsHeight(lane)
+  const laneHeight = (lane: number) => rowsPadTop + rows.rowsHeight(lane)
 
   const lastBand = places.at(-1)?.band ?? 0
   const bandTops: number[] = []
@@ -261,9 +318,9 @@ export function computeCanvasLayout(
         flowTitle: flow.title,
         card,
         x: (lanes[lane]?.x ?? 0) + columns.colX(lane, col),
-        y: (lanes[lane]?.y ?? 0) + LANE_PAD_TOP + rows.rowY(lane, row),
-        width: CANVAS_NODE_WIDTH,
-        height: nodeHeight,
+        y: (lanes[lane]?.y ?? 0) + rowsPadTop + rows.rowY(lane, row),
+        width: metrics.nodeWidth,
+        height: metrics.nodeHeight,
       },
     ]),
   )
@@ -276,11 +333,11 @@ export function computeCanvasLayout(
           return fromNode && toNode ? [curveBetween(fromNode, toNode)] : []
         })
       : traceEdges(plan, columns, rows, {
-          lanes: places.map((place, lane) => ({ ...place, y: (lanes[lane]?.y ?? 0) + LANE_PAD_TOP })),
+          lanes: places.map((place, lane) => ({ ...place, y: (lanes[lane]?.y ?? 0) + rowsPadTop })),
           bandBottoms,
         })
 
-  return {
+  const layout: CanvasLayout = {
     width: Math.max(...lanes.map((lane) => lane.x + lane.width)) + BOARD_PADDING,
     height,
     lanes,
@@ -296,10 +353,31 @@ export function computeCanvasLayout(
           from: edge.from,
           to: edge.to,
           ...(edge.label !== undefined ? { label: edge.label } : {}),
+          ...(labels[index]?.length ? { labelLines: labels[index] } : {}),
           ...geometry,
           ...(diffType ? { diffType } : {}),
         },
       ]
     }),
+  }
+  return isDownward ? transposeLayout(layout) : layout
+}
+
+function transposeRect<T extends { x: number; y: number; width: number; height: number }>(rect: T): T {
+  return { ...rect, x: rect.y, y: rect.x, width: rect.height, height: rect.width }
+}
+
+function transposeLayout(layout: CanvasLayout): CanvasLayout {
+  return {
+    width: layout.height,
+    height: layout.width,
+    lanes: layout.lanes.map(transposeRect),
+    nodes: layout.nodes.map(transposeRect),
+    edges: layout.edges.map((edge) => ({
+      ...edge,
+      path: swapPairs(edge.path),
+      labelX: edge.labelY,
+      labelY: edge.labelX,
+    })),
   }
 }
