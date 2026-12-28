@@ -163,7 +163,7 @@ function parseMultiFiles(files: UploadedJsonFile[]): DatasetParseResult {
   return {
     ok: true,
     document: assembled.value,
-    sourceLabel: `${configParsed.value.meta.name} (${files.length} files)`,
+    sourceLabel: `${configParsed.value.meta.name} (${files.length})`,
   }
 }
 

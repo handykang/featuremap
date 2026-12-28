@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import type { Card, Column, View } from '@featuremap/schema/browser'
 import { Check, CreditCard, Lock, Package, Search, ShoppingBag, Sparkles, UserCheck } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { sourceCardId } from '../model/story-flow'
+import type { ViewerText, ViewerTextKey } from '../model/viewer-text'
 
 export interface WireframeMockProps {
   card: Card
@@ -14,14 +16,20 @@ export interface WireframeMockProps {
   className?: string
 }
 
-function headerText(column: Column, view: View | null | undefined, versionLabel?: string): string {
+const SURFACE_NAME: Record<Exclude<Column['kind'], 'figma'>, ViewerTextKey> = { web: 'webSurface', app: 'appSurface', image: 'imageSurface' }
+
+export function surfaceName(kind: Column['kind'], t: ViewerText): string {
+  return kind === 'figma' ? 'Figma' : t(SURFACE_NAME[kind])
+}
+
+function headerText(column: Column, view: View | null | undefined, versionLabel: string | undefined, t: ViewerText): string {
   if (column.kind === 'figma') {
-    return view?.node ? `Node ${view.node}` : 'Frame · 390×844'
+    return view?.node ? t('nodeId', { id: view.node }) : t('mockFrame')
   }
   if (column.kind === 'app') {
-    return versionLabel ? `App · ${versionLabel}` : '9:41 · Native'
+    return versionLabel ? `${t('appSurface')} · ${versionLabel}` : t('mockApp')
   }
-  return view?.path ?? (versionLabel ? `Web · ${versionLabel}` : 'Web')
+  return view?.path ?? (versionLabel ? `${t('webSurface')} · ${versionLabel}` : t('webSurface'))
 }
 
 function SurfaceChrome({
@@ -63,7 +71,7 @@ function SurfaceChrome({
   )
 }
 
-function renderCardBody(card: Card, compact: boolean) {
+function renderCardBody(card: Card, compact: boolean, t: ViewerText) {
   const id = sourceCardId(card.id)
   const hasSheet = (card.conditions?.how ?? '').toLowerCase().includes('sheet')
   const hasProviderGuard = Boolean(card.conditions?.ifBlocked)
@@ -84,7 +92,7 @@ function renderCardBody(card: Card, compact: boolean) {
           )}
         </div>
         <div className={cn('flex items-center justify-center rounded bg-zinc-900 text-[8.5px] font-semibold text-white dark:bg-indigo-500', compact ? 'h-4' : 'h-4.5')}>
-          Sign in
+          {t('mockSignIn')}
         </div>
       </>
     )
@@ -94,15 +102,15 @@ function renderCardBody(card: Card, compact: boolean) {
     return (
       <>
         <div className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[8px] font-semibold text-rose-700 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-300">
-          Invalid email or password
+          {t('mockLoginFailed')}
         </div>
         {!compact && (
           <div className="h-3 rounded border border-border bg-muted/70 px-1.5 text-[7.5px] leading-[12px] text-muted-foreground">
-            {isDeprecated ? 'Legacy banner (deprecated)' : 'Retry email or reset'}
+            {t(isDeprecated ? 'mockOldBanner' : 'mockRetryHint')}
           </div>
         )}
         <div className="flex h-4 items-center justify-center rounded border border-border-strong bg-background text-[8.5px] font-medium text-foreground">
-          Try again
+          {t('mockTryAgain')}
         </div>
       </>
     )
@@ -113,11 +121,11 @@ function renderCardBody(card: Card, compact: boolean) {
       <>
         <div className="flex items-center justify-center gap-1 rounded border border-border bg-muted/60 py-0.5 text-[8px] font-medium text-foreground">
           <Sparkles className="size-2.5 text-indigo-500" />
-          Continue with Apple
+          {t('mockContinue', { name: 'Apple' })}
         </div>
         <div className="flex items-center justify-center gap-1 rounded border border-border bg-muted/60 py-0.5 text-[8px] font-medium text-foreground">
           <UserCheck className="size-2.5 text-sky-500" />
-          {hasProviderGuard ? 'Active providers only' : 'Continue with Google'}
+          {hasProviderGuard ? t('mockActiveProviders') : t('mockContinue', { name: 'Google' })}
         </div>
       </>
     )
@@ -128,7 +136,7 @@ function renderCardBody(card: Card, compact: boolean) {
       <>
         <div className="flex h-3.5 items-center gap-1 rounded border border-border bg-muted/70 px-1.5 text-[8px] text-muted-foreground">
           <Search className="size-2.5" />
-          Browse catalog
+          {t('mockBrowse')}
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           <div className="rounded border border-border bg-muted/60 p-1">
@@ -160,7 +168,7 @@ function renderCardBody(card: Card, compact: boolean) {
           <div className="min-w-0 space-y-0.5">
             <div className={cn('w-16 rounded bg-foreground/25', compact ? 'h-1.5' : 'h-2')} />
             <div className="text-[7.5px] font-semibold leading-none text-emerald-700 dark:text-emerald-300">
-              {hasUpdatedShot ? 'v2 gallery · $128' : 'In stock · $128'}
+              {t(hasUpdatedShot ? 'mockGallery' : 'mockInStock')}
             </div>
           </div>
         </div>
@@ -170,7 +178,7 @@ function renderCardBody(card: Card, compact: boolean) {
             compact ? 'h-4' : 'h-4.5',
           )}
         >
-          Add to cart
+          {t('mockAddToCart')}
         </div>
       </>
     )
@@ -182,12 +190,12 @@ function renderCardBody(card: Card, compact: boolean) {
         <div className="flex items-center justify-between rounded border border-border bg-muted/70 px-1.5 py-1 text-[8px]">
           <span className="inline-flex items-center gap-1 font-medium text-foreground">
             <ShoppingBag className="size-2.5 text-muted-foreground" />
-            2 items
+            {t('mockItems')}
           </span>
           <span className="font-mono font-semibold tabular-nums text-foreground">$128.00</span>
         </div>
         <div className={cn('flex items-center justify-center rounded bg-zinc-900 text-[8.5px] font-semibold text-white dark:bg-indigo-500', compact ? 'h-4' : 'h-4.5')}>
-          Checkout
+          {t('mockCheckout')}
         </div>
       </>
     )
@@ -206,12 +214,12 @@ function renderCardBody(card: Card, compact: boolean) {
         <div className="flex items-center justify-between text-[8px] font-medium text-foreground">
           <span className="inline-flex items-center gap-1">
             <CreditCard className="size-2.5 text-indigo-500" />
-            {hasSheet ? 'Payment sheet' : 'Full-page form'}
+            {t(hasSheet ? 'mockPaymentSheet' : 'mockPaymentForm')}
           </span>
           <span className="font-mono text-[7.5px] text-muted-foreground">•••• 4242</span>
         </div>
         <div className="flex h-4 items-center justify-center rounded bg-indigo-600 text-[8.5px] font-semibold text-white dark:bg-indigo-500">
-          Pay $128.00
+          {t('mockPay')}
         </div>
       </div>
     )
@@ -223,9 +231,9 @@ function renderCardBody(card: Card, compact: boolean) {
         <div className={cn('mx-auto flex items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300', compact ? 'size-5' : 'size-6')}>
           <Check className={compact ? 'size-3 stroke-[2.6]' : 'size-3.5 stroke-[2.6]'} />
         </div>
-        <div className="text-center text-[8.5px] font-semibold text-foreground">Order confirmed</div>
+        <div className="text-center text-[8.5px] font-semibold text-foreground">{t('mockOrdered')}</div>
         <div className="flex h-4 items-center justify-center rounded bg-emerald-600 text-[8.5px] font-semibold text-white dark:bg-emerald-500">
-          Track delivery
+          {t('mockTrack')}
         </div>
       </>
     )
@@ -237,17 +245,17 @@ function renderCardBody(card: Card, compact: boolean) {
         <div className="space-y-1">
           <div className="flex items-center justify-between rounded border border-violet-200/80 bg-violet-50/60 px-1.5 py-0.5 text-[7.5px] dark:border-violet-400/25 dark:bg-violet-500/10">
             <span className="font-mono font-semibold text-violet-700 dark:text-violet-300">#SF-8421</span>
-            <span className="text-emerald-700 dark:text-emerald-300">Paid</span>
+            <span className="text-emerald-700 dark:text-emerald-300">{t('mockPaid')}</span>
           </div>
           {!compact && (
             <div className="flex items-center justify-between rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[7.5px]">
               <span className="font-mono text-muted-foreground">#SF-8420</span>
-              <span className="text-amber-700 dark:text-amber-300">Pending</span>
+              <span className="text-amber-700 dark:text-amber-300">{t('mockPending')}</span>
             </div>
           )}
         </div>
         <div className="flex h-4 items-center justify-center rounded border border-border-strong bg-background text-[8px] font-medium text-foreground">
-          Update status
+          {t('mockUpdateStatus')}
         </div>
       </>
     )
@@ -261,7 +269,7 @@ function renderCardBody(card: Card, compact: boolean) {
         {!compact && <div className="h-2 w-1/2 rounded bg-foreground/10" />}
       </div>
       <div className="flex h-4 items-center justify-center rounded bg-primary/90 text-[8.5px] font-semibold text-primary-foreground">
-        {card.code ?? 'Open'}
+        {card.code ?? t('mockOpen')}
       </div>
     </>
   )
@@ -276,26 +284,27 @@ export function WireframeMock({
   tone = 'default',
   className,
 }: WireframeMockProps): ReactNode {
+  const t = useViewerText()
   const isFigma = column.kind === 'figma'
   const rightTag =
     card.lifecycle?.status === 'draft'
-      ? 'Draft'
+      ? t('draft')
       : card.lifecycle?.status === 'deprecated'
-        ? 'Deprecated'
+        ? t('deprecated')
         : view?.checkedAt
           ? view.checkedAt.slice(5)
           : column.short ?? column.label
 
   return (
     <SurfaceChrome
-      left={headerText(column, view, versionLabel)}
+      left={headerText(column, view, versionLabel, t)}
       right={rightTag}
       isFigma={isFigma}
       tone={tone}
       compact={compact}
       className={className}
     >
-      {renderCardBody(card, compact)}
+      {renderCardBody(card, compact, t)}
     </SurfaceChrome>
   )
 }

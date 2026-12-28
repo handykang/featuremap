@@ -109,7 +109,7 @@ describe('FeatureMapViewer', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     render(<FeatureMapViewer document={doc} defaultFlowId="checkout" buildShareUrl={(state) => `https://x.dev/?flow=${state.flowId}`} />)
 
-    await user.click(screen.getByRole('button', { name: '링크 복사 (Copy link)' }))
+    await user.click(screen.getByRole('button', { name: 'Copy link' }))
 
     expect(writeText).toHaveBeenCalledWith('https://x.dev/?flow=checkout')
   })
@@ -149,7 +149,7 @@ describe('FeatureMapViewer', () => {
     expect(thumbnail).toHaveAttribute('src', '/base/shots/a.webp')
   })
 
-  it('opens detail drawer with 5W1H, 미확인 fallback, before/after slider and copy button', async () => {
+  it('opens detail drawer with 5W1H, before/after slider and copy button', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {
@@ -183,7 +183,7 @@ describe('FeatureMapViewer', () => {
     expect(writeText.mock.calls[0]?.[0]).toContain('# Shopfront — K2 · Payment')
   })
 
-  it('renders 미확인 when condition fields are omitted on a card', () => {
+  it('says so when condition fields are omitted on a card', () => {
     render(
       <FeatureMapViewer
         document={doc}
@@ -193,7 +193,7 @@ describe('FeatureMapViewer', () => {
     )
 
     const dialog = screen.getByRole('dialog', { name: 'Order list details' })
-    expect(within(dialog).getAllByText('미확인').length).toBeGreaterThanOrEqual(3)
+    expect(within(dialog).getAllByText('Not verified').length).toBeGreaterThanOrEqual(3)
   })
 
   it('toggles light and dark theme class on document root', async () => {

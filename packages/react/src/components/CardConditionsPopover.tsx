@@ -1,14 +1,13 @@
 import type { Card, Meta } from '@featuremap/schema/browser'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { MISSING_FIELD_LABEL } from '../model/agent-context'
 import { placeBeside } from '../model/canvas-camera'
-import { formatConditionValue, orderLabels, W5H1_ROWS } from '../model/conditions'
+import { formatConditionValue } from '../model/conditions'
 import type { Rect, Size } from '../model/minimap'
-import { useLocale } from '../lib/i18n'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 
 const POPOVER_WIDTH = 300
-const POPOVER_ROWS = W5H1_ROWS.filter(({ field }) => field === 'who' || field === 'where')
+const POPOVER_FIELDS = ['who', 'where'] as const
 
 export interface CardConditionsPopoverProps {
   id: string
@@ -19,7 +18,7 @@ export interface CardConditionsPopoverProps {
 }
 
 export function CardConditionsPopover({ id, meta, card, anchor, stage }: CardConditionsPopoverProps) {
-  const { locale } = useLocale()
+  const t = useViewerText()
   const ref = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0)
 
@@ -40,9 +39,7 @@ export function CardConditionsPopover({ id, meta, card, anchor, stage }: CardCon
         {card.code ? `${card.code} · ${card.title}` : card.title}
       </div>
       <dl>
-        {POPOVER_ROWS.map((row) => {
-          const { field } = row
-          const [label, sublabel] = orderLabels(row, locale)
+        {POPOVER_FIELDS.map((field) => {
           const value = formatConditionValue(card.conditions?.[field], meta)
           return (
             <div
@@ -50,15 +47,15 @@ export function CardConditionsPopover({ id, meta, card, anchor, stage }: CardCon
               className="grid grid-cols-[72px_1fr] items-baseline gap-2 border-b border-border/60 px-3 py-1.5 text-[11.5px] last:border-b-0"
             >
               <dt className="text-[10px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                {label} <span className="font-medium normal-case">{sublabel}</span>
+                {t(field)}
               </dt>
               <dd
                 className={cn(
                   'leading-snug break-words',
-                  value === MISSING_FIELD_LABEL && 'italic text-muted-foreground',
+                  value === null && 'italic text-muted-foreground',
                 )}
               >
-                {value}
+                {value ?? t('missingValue')}
               </dd>
             </div>
           )

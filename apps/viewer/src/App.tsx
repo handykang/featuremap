@@ -26,6 +26,11 @@ const presentation = present
 
 const LOADING_TEXT = document.documentElement.lang === 'ko' ? '불러오는 중…' : 'Loading…'
 
+function describeIssueCount(count: number): string {
+  if (document.documentElement.lang === 'ko') return `문제 ${count}개: JSON을 고치고 저장하면 다시 보입니다`
+  return `${count} issue${count === 1 ? '' : 's'} — fix the JSON and save to recover`
+}
+
 export function App() {
   const [payload, setPayload] = useState<BundlePayload | null>(null)
   const [revision, setRevision] = useState(0)
@@ -86,6 +91,10 @@ export function App() {
     if (shown?.title) document.title = shown.title
   }, [shown?.title])
 
+  useEffect(() => {
+    if (shownDocument) document.documentElement.lang = shownDocument.meta.lang
+  }, [shownDocument])
+
   return (
     <div className="fm-app-shell">
       {shown ? (
@@ -114,7 +123,7 @@ export function App() {
           }
         >
           <p className="text-xs font-bold">
-            {payload.issues.length} issue{payload.issues.length === 1 ? '' : 's'} — fix the JSON and save to recover
+            {describeIssueCount(payload.issues.length)}
           </p>
           <ul className="mt-1 list-disc pl-4 font-mono text-[11px] whitespace-pre-wrap">
             {payload.issues.map((issue, index) => (

@@ -31,7 +31,7 @@ export function CoverColumnSelect({ columns, columnKey, onChange }: CoverColumnS
         )}
       >
         <Images aria-hidden className={cn('size-3.5 shrink-0', columnKey === null ? 'text-muted-foreground' : 'text-primary')} />
-        <SelectValue className="max-md:hidden" />
+        <SelectValue placeholder={shownLabel} className="max-md:hidden" />
       </SelectTrigger>
       <SelectContent className="z-50 min-w-[172px] border border-border bg-popover text-popover-foreground shadow-lg">
         <SelectItem value={AUTO}>{t('autoColumn')}</SelectItem>

@@ -19,7 +19,7 @@ export const DEMO_TEXT: Record<Language, DemoText> = {
       photosorter: { label: 'PhotoSorter', title: 'PhotoSorter (Real Screenshots)' },
       shopfront: { label: 'Shopfront', title: 'Shopfront (Multi-file)' },
       single: { label: 'Single', title: 'Single-file' },
-      chulgang: { label: '출강이오', title: '출강이오 (한국어 샘플)' },
+      chulgang: { label: '출강이오', title: '출강이오 (Korean sample)' },
     },
   },
   ko: {

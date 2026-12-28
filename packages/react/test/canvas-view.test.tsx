@@ -141,7 +141,7 @@ describe('CanvasView', () => {
 
     fireEvent.pointerEnter(node)
     const popover = screen.getByRole('tooltip')
-    expect([...popover.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Who 누가', 'Where 어디서'])
+    expect([...popover.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Who', 'Where'])
     expect(node).toHaveAttribute('aria-describedby', popover.id)
 
     fireEvent.pointerLeave(node)
