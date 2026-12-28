@@ -427,7 +427,7 @@ export default {
 }
 ```
 
-단계마다 카드 하나와 `click`, `type`(+`value`), `chooseFiles`(+`files`) 중 하나를 적습니다. `type` 은 칸에 있던 글을 지우고 씁니다. 끝에 이어 쓰려면 `append: true` 를 넣으세요. `after` 는 동작이 끝난 뒤 실행되며 스크롤 같은 데 씁니다. `viewport`, `theme`, `hide` 같은 촬영 설정도 그대로 쓸 수 있습니다. 이어지는 두 카드 사이에 연결선이 없으면 `record` 가 알려 줍니다. 브라우저가 답하지 않으면 무엇을 기다리다 멈췄는지 알리고 끝냅니다. 직접 적은 `beforeOpen`, `afterOpen`, `files`, `after` 는 5분까지, `stepTimeout` 이 더 길면 그만큼 기다립니다.
+단계마다 카드 하나와 `click`, `type`(+`value`), `chooseFiles`(+`files`) 중 하나를 적습니다. `type` 은 가리킨 요소(입력칸, 편집기 전체, 편집기 안의 문단 하나)에 있던 글을 지우고 씁니다. 그 요소의 끝에 이어 쓰려면 `append: true` 를 넣으세요. 써도 글자가 그대로면 그 단계는 실패하고 아무것도 저장하지 않습니다. `after` 는 동작이 끝난 뒤 실행되며 스크롤 같은 데 씁니다. `viewport`, `theme`, `hide` 같은 촬영 설정도 그대로 쓸 수 있습니다. 이어지는 두 카드 사이에 연결선이 없으면 `record` 가 알려 줍니다. 브라우저가 답하지 않으면 무엇을 기다리다 멈췄는지 알리고 끝냅니다. 직접 적은 `beforeOpen`, `afterOpen`, `files`, `after` 는 5분까지, `stepTimeout` 이 더 길면 그만큼 기다립니다.
 
 결과는 `replays/<id>.webm` 과 `replays/<id>.json` 입니다. JSON 에는 단계별 카드, 시각, 위치, 값이 들어갑니다. 화면에 보이는 것과 입력한 값이 모두 파일에 남으니 예시 데이터를 쓰세요. 비밀번호 칸에 입력한 값은 점으로 저장합니다.
 

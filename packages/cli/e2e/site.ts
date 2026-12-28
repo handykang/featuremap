@@ -43,6 +43,14 @@ const PAGES: Record<string, string> = {
     <div role="textbox" aria-label="rich" contenteditable="true"><p>문단 하나</p><p>문단 둘</p></div>
     <label>one line <input value="안녕"></label><button onclick="document.title = [...document.querySelectorAll('textarea,input')].map((field) => field.value).concat(document.querySelector('[contenteditable]').innerText).join('|')">Done</button>`,
   ),
+  '/editor': page(
+    `<div id="frame"><div id="editor" contenteditable="true"><p>First</p><p>Second <b>bold</b> </p><p>Third</p><p>Ask <i contenteditable="false">@Kim</i></p><p><br></p><p>Last</p></div></div>
+    <label id="mail">mail <input type="email" value="a@example.com"></label><input id="code" value="7">
+    <input id="locked" readonly value="locked"><div id="deaf" contenteditable="true" onbeforeinput="event.preventDefault()"><p>Deaf</p></div>
+    <form id="chat" onsubmit="event.preventDefault(); sent.textContent = message.value; message.value = ''"><input id="message"></form><p id="sent"></p>
+    <form action="/editor"><input id="search" name="q"></form>
+    <button onclick="document.title = JSON.stringify([...[...editor.children].map((block) => block.textContent.trim()), mail.lastElementChild.value, code.value, sent.textContent])">Done</button>`,
+  ),
   '/login': page('<h1>로그인</h1>'),
 }
 
