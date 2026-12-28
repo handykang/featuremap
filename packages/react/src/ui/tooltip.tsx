@@ -1,7 +1,7 @@
 /* Source: https://beui.dev/r/code-block (MIT) */
 "use client";
 import { AnimatePresence } from "motion/react";
-import { type ComponentProps, type PointerEvent as ReactPointerEvent, cloneElement, createContext, isValidElement, type ReactElement, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from "react";
+import { type ComponentProps, cloneElement, createContext, isValidElement, type ReactElement, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import { createPortal } from "react-dom";
 import { TooltipSurface } from "./tooltip-surface";
 import { devWarn } from "../lib/dev-warn";
@@ -51,8 +51,6 @@ interface TooltipContextValue {
     setTrigger: (element: TooltipAnchor | null) => void;
     setEmpty: (empty: boolean) => void;
     close: () => void;
-    onContentEnter: () => void;
-    onContentLeave: (event: ReactPointerEvent) => void;
 }
 const TooltipContext = createContext<TooltipContextValue | null>(null);
 function useTooltipContext(part: string) {
@@ -377,21 +375,6 @@ function TooltipRoot({ children, open: controlledOpen, defaultOpen = false, onOp
     const insideTooltip = useCallback((target: Element) => Boolean(floatingRef.current?.contains(target)), []);
     const dismiss = useCallback((reason: DismissReason) => finish(reason === "escape"), [finish]);
     useDismiss(open, dismiss, anchorObject, { ignore: insideTooltip, layerRef: floatingRef });
-    const onContentEnter = useCallback(() => {
-        stopGrace();
-        clearTimers();
-    }, [stopGrace, clearTimers]);
-    const onContentLeave = useCallback((event: ReactPointerEvent) => {
-        const floating = floatingRef.current;
-        if (!floating)
-            return;
-        if (anchorRef) {
-            clearTimers();
-            closeTimer.current = setTimeout(close, 100);
-            return;
-        }
-        startGrace({ x: event.clientX, y: event.clientY }, floating, anchorObject.current);
-    }, [anchorRef, clearTimers, close, startGrace]);
     const value = useMemo<TooltipContextValue>(() => ({
         open,
         instant,
@@ -407,8 +390,6 @@ function TooltipRoot({ children, open: controlledOpen, defaultOpen = false, onOp
         setTrigger,
         setEmpty,
         close,
-        onContentEnter,
-        onContentLeave,
     }), [
         open,
         instant,
@@ -421,8 +402,6 @@ function TooltipRoot({ children, open: controlledOpen, defaultOpen = false, onOp
         anchorRef,
         pointer,
         close,
-        onContentEnter,
-        onContentLeave,
     ]);
     return <TooltipContext.Provider value={value}>{children}</TooltipContext.Provider>;
 }
@@ -476,7 +455,7 @@ export interface TooltipContentProps {
     className?: string;
 }
 export function TooltipContent({ children, side = "top", align = "center", sideOffset, arrow = false, anchorPoint, className, }: TooltipContentProps) {
-    const { open, instant, contentId, labelId, asLabel, followCursor, anchor, floatingRef, pointer, setEmpty, close, onContentEnter, onContentLeave, } = useTooltipContext("TooltipContent");
+    const { open, instant, contentId, labelId, asLabel, followCursor, anchor, floatingRef, pointer, setEmpty, close, } = useTooltipContext("TooltipContent");
     const empty = isEmpty(children);
     const arrowRef = useRef<SVGSVGElement | null>(null);
     useLayoutEffect(() => {
@@ -492,7 +471,7 @@ export function TooltipContent({ children, side = "top", align = "center", sideO
       
       <AnimatePresence custom={instant}>
         {open && !empty ? (<TooltipPositioner key="tooltip" anchor={anchor} floatingRef={floatingRef} arrowRef={arrow ? arrowRef : undefined} anchorPoint={anchorPoint} followCursor={followCursor} side={side} align={align} sideOffset={sideOffset} onDismiss={close} pointer={pointer}>
-            {(positioned, isPresent, placedSide) => (<TooltipSurface id={asLabel ? undefined : contentId} aria-hidden={asLabel || undefined} ready={positioned} instant={instant} onPointerEnter={onContentEnter} onPointerLeave={onContentLeave} style={{ pointerEvents: isPresent && !followCursor ? "auto" : "none" }} className={cn("max-w-[min(20rem,calc(100vw-16px))] whitespace-normal break-words", arrow && "relative", className)}>
+            {(positioned, placedSide) => (<TooltipSurface id={asLabel ? undefined : contentId} aria-hidden={asLabel || undefined} ready={positioned} instant={instant} className={cn("max-w-[min(20rem,calc(100vw-16px))] whitespace-normal break-words", arrow && "relative", className)}>
                 {children}
                 {arrow ? <TooltipArrow ref={arrowRef} side={placedSide}/> : null}
               </TooltipSurface>)}

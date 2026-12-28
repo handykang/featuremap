@@ -5,7 +5,7 @@ import { type CSSProperties, type ReactNode, type Ref, useCallback, useState } f
 import { type TooltipSide, useTooltipPosition } from "./use-position";
 type PositionProps = Parameters<typeof useTooltipPosition>[0];
 export function TooltipPositioner({ children, ...position }: Omit<PositionProps, "open" | "onPosition"> & {
-    children: (ready: boolean, present: boolean, side: TooltipSide) => ReactNode;
+    children: (ready: boolean, side: TooltipSide) => ReactNode;
 }) {
     const present = useIsPresent();
     const [ready, setReady] = useState(false);
@@ -16,7 +16,7 @@ export function TooltipPositioner({ children, ...position }: Omit<PositionProps,
     }, []);
     useTooltipPosition({ ...position, open: present, onPosition });
     return (<span ref={position.floatingRef} inert={!present} aria-hidden={!present || undefined} className="pointer-events-none fixed left-0 top-0 z-[9999] w-max" style={{ visibility: "hidden", maxWidth: "calc(100vw - 16px)" }}>
-      {children(ready, present, side)}
+      {children(ready, side)}
     </span>);
 }
 const ARROW: Record<TooltipSide, {
