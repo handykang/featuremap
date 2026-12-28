@@ -1,6 +1,6 @@
 import type { Card, CardChange, Flow, Meta } from '@featuremap/schema/browser'
 import { AlertCircle, Clock } from 'lucide-react'
-import { MISSING_FIELD_LABEL } from '../model/agent-context'
+import { formatConditionValue } from '../model/conditions'
 import { cardMatchesAudience } from '../model/filter'
 import { evaluateFreshness, latestCheckedDate } from '../model/freshness'
 import { useReducedMotion } from 'motion/react'
@@ -39,10 +39,6 @@ export interface ListViewProps {
   onSelectCard: (flowId: string, cardId: string) => void
 }
 
-function summaryText(value: string | undefined): string {
-  return value && value.trim().length > 0 ? value : MISSING_FIELD_LABEL
-}
-
 export function ListView({
   meta,
   flows,
@@ -61,6 +57,7 @@ export function ListView({
   onSelectCard,
 }: ListViewProps) {
   const t = useViewerText()
+  const summaryText = (value: unknown) => formatConditionValue(value, meta) ?? t('missingValue')
   const areChecksShown = useAreChecksShown()
   const listRef = useRef<HTMLElement>(null)
   const shouldReduceMotion = useReducedMotion() ?? false
@@ -149,12 +146,6 @@ export function ListView({
                     const isSelected = selectedCardId === card.id
                     const checkedAt = latestCheckedDate(card.views)
                     const freshness = evaluateFreshness(checkedAt, meta.staleAfterDays, now)
-                    const whoLabel =
-                      card.conditions?.who && card.conditions.who.length > 0
-                        ? card.conditions.who
-                            .map((key) => meta.audiences[key]?.label ?? key)
-                            .join(', ')
-                        : MISSING_FIELD_LABEL
                     const isWhenChanged = Boolean(change?.conditions?.when)
                     const isWhereChanged = Boolean(change?.conditions?.where)
                     const isWhoChanged = Boolean(change?.conditions?.who)
@@ -261,7 +252,7 @@ export function ListView({
                           <div className="grid grid-cols-1 gap-2 border-t border-border/70 pt-2.5 sm:grid-cols-3">
                             <div className="min-w-0">
                               <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
-                                누가 · Who
+                                {t('who')}
                               </div>
                               <div
                                 className={cn(
@@ -270,12 +261,12 @@ export function ListView({
                                     'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
                                 )}
                               >
-                                {whoLabel}
+                                {summaryText(card.conditions?.who)}
                               </div>
                             </div>
                             <div className="min-w-0">
                               <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
-                                언제 · When
+                                {t('when')}
                               </div>
                               <div
                                 className={cn(
@@ -289,7 +280,7 @@ export function ListView({
                             </div>
                             <div className="min-w-0">
                               <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
-                                어디서 · Where
+                                {t('where')}
                               </div>
                               <div
                                 className={cn(

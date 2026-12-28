@@ -142,7 +142,7 @@ export function TopControlBar({
                 <SelectContent className="z-50 min-w-[140px] border border-border bg-popover text-popover-foreground shadow-lg">
                   {comparableBaseVersions.map((option) => (
                     <SelectItem key={option.version} value={option.version}>
-                      <span className="font-mono text-xs">vs v{option.version}</span>
+                      <span className="font-mono text-xs">{t('againstVersion', { version: option.version })}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>

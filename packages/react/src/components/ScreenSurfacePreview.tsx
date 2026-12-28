@@ -12,7 +12,7 @@ import { cn } from '../lib/utils'
 import { columnTagClass, WithoutImage } from './badges'
 import { ImageFailed } from './CardImage'
 import { ShotInfo } from './ShotInfo'
-import { WireframeMock } from './WireframeMock'
+import { surfaceName, WireframeMock } from './WireframeMock'
 import type { ViewerText } from '../model/viewer-text'
 
 type DeviceFrame = 'desktop' | 'tablet' | 'mobile'
@@ -37,7 +37,7 @@ function resolveViewMeta(column: Column, view: View | null | undefined, text: Vi
   if (view?.node) return text('nodeId', { id: view.node })
   if (view?.path) return view.path
   if (view?.note) return view.note
-  return column.kind
+  return surfaceName(column.kind, text)
 }
 
 export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }: ScreenSurfaceGridProps) {

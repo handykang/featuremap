@@ -12,37 +12,46 @@ describe('checkUploadLimits', () => {
     ['exactly the total maximum', files(3, 5 * MB)],
     ['no files', []],
   ])('accepts %s', (_label, input) => {
-    expect(checkUploadLimits(input)).toEqual({ ok: true })
+    expect(checkUploadLimits(input, 'en')).toEqual({ ok: true })
   })
 
   it('rejects one byte over the per-file maximum and names the file', () => {
-    const result = checkUploadLimits([{ name: 'big.json', size: UPLOAD_LIMITS.maxFileBytes + 1 }])
+    const result = checkUploadLimits([{ name: 'big.json', size: UPLOAD_LIMITS.maxFileBytes + 1 }], 'en')
 
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.message).toContain('big.json')
   })
 
   it('rejects more files than the count maximum', () => {
-    const result = checkUploadLimits(files(UPLOAD_LIMITS.maxFileCount + 1, 10))
+    const result = checkUploadLimits(files(UPLOAD_LIMITS.maxFileCount + 1, 10), 'en')
 
     expect(result.ok).toBe(false)
   })
 
   it('rejects when the total exceeds the maximum although each file fits', () => {
-    const result = checkUploadLimits(files(4, 4 * MB))
+    const result = checkUploadLimits(files(4, 4 * MB), 'en')
 
     expect(result.ok).toBe(false)
   })
 
-  it('writes the message in Korean and English', () => {
-    const result = checkUploadLimits(files(UPLOAD_LIMITS.maxFileCount + 1, 10))
+  it.each([
+    ['too many files', files(UPLOAD_LIMITS.maxFileCount + 1, 10)],
+    ['a file that is too large', files(1, UPLOAD_LIMITS.maxFileBytes + 1)],
+    ['files that are too large together', files(4, 4 * MB)],
+  ])('describes %s in the language of the page only', (_label, input) => {
+    const messageIn = (language: 'ko' | 'en') => {
+      const result = checkUploadLimits(input, language)
+      return result.ok ? '' : result.message
+    }
 
-    expect(result.ok ? '' : result.message).toMatch(/너무 많습니다[\s\S]*Too many files/)
+    expect(messageIn('en')).toMatch(/^[^가-힣]+$/)
+    expect(messageIn('ko')).toMatch(/[가-힣]/)
+    expect(messageIn('ko').replace(/f0\.json|MB/g, '')).not.toMatch(/[A-Za-z]/)
   })
 
   it('honours custom limits', () => {
     const limits = { maxFileBytes: 10, maxFileCount: 1, maxTotalBytes: 10 }
 
-    expect(checkUploadLimits(files(2, 1), limits).ok).toBe(false)
+    expect(checkUploadLimits(files(2, 1), 'en', limits).ok).toBe(false)
   })
 })

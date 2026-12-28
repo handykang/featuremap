@@ -9,10 +9,9 @@ import { ChevronDown, Code2, GalleryHorizontalEnd, ShieldAlert, X } from 'lucide
 import {
   formatCardAgentContextJson,
   formatCardAgentContextMarkdown,
-  MISSING_FIELD_LABEL,
 } from '../model/agent-context'
 import { pickCover } from '../model/cover'
-import { formatConditionValue, orderLabels, W5H1_ROWS } from '../model/conditions'
+import { formatConditionValue, W5H1_FIELDS } from '../model/conditions'
 import {
   buildCardFileDiffLines,
   buildConditionFieldDiffs,
@@ -31,7 +30,6 @@ import { CopyButton } from '../ui/copy-button'
 import { Drawer } from '../ui/drawer'
 import { FileDiff } from '../ui/file-diff'
 import { Tooltip } from '../ui/tooltip'
-import { useLocale } from '../lib/i18n'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useCoverChoice } from '../lib/cover'
 import { cn } from '../lib/utils'
@@ -66,6 +64,7 @@ function AgentFieldRow({
   values: string[] | undefined
   tone?: 'default' | 'guard'
 }) {
+  const t = useViewerText()
   return (
     <div className="flex items-baseline gap-2.5">
       <span className="w-[62px] shrink-0 font-mono text-[10.5px] text-muted-foreground">
@@ -88,7 +87,7 @@ function AgentFieldRow({
           ))
         ) : (
           <span className="font-mono text-[11px] text-muted-foreground">
-            {MISSING_FIELD_LABEL}
+            {t('missingValue')}
           </span>
         )}
       </div>
@@ -112,7 +111,6 @@ export function DetailDrawer({
   onToggleStory,
   onOpenChange,
 }: DetailDrawerProps) {
-  const { locale } = useLocale()
   const t = useViewerText()
   const [copyFormat, setCopyFormat] = useState<'markdown' | 'json'>('markdown')
   const [showRawAgentJson, setShowRawAgentJson] = useState(false)
@@ -147,12 +145,9 @@ export function DetailDrawer({
     return JSON.stringify(effectiveCard.agent ?? {}, null, 2)
   }, [effectiveCard])
 
+  const describe = (value: unknown) => formatConditionValue(value, meta) ?? t('missingValue')
   const filledCount = effectiveCard
-    ? W5H1_ROWS.filter(({ field }) => {
-        const value = effectiveCard.conditions?.[field]
-        if (Array.isArray(value)) return value.length > 0
-        return typeof value === 'string' && value.trim().length > 0
-      }).length
+    ? W5H1_FIELDS.filter((field) => formatConditionValue(effectiveCard.conditions?.[field], meta) !== null).length
     : 0
 
   const renderSliderSide = (
@@ -324,37 +319,29 @@ export function DetailDrawer({
                 </span>
               </div>
               <div className="overflow-hidden rounded-xl border border-border bg-background">
-                {W5H1_ROWS.map((row, index) => {
-                  const { field } = row
-                  const [label, sublabel] = orderLabels(row, locale)
+                {W5H1_FIELDS.map((field, index) => {
                   const diff = isDiffEnabled ? conditionDiffs.get(field) : undefined
                   const value = effectiveCard.conditions?.[field]
-                  const displayValue = formatConditionValue(value, meta)
-                  const isMissing = displayValue === MISSING_FIELD_LABEL
+                  const isMissing = formatConditionValue(value, meta) === null
 
                   return (
                     <div
                       key={field}
                       className={cn(
                         'grid grid-cols-[84px_1fr] items-baseline gap-2.5 px-3 py-1.5 text-[12px]',
-                        index < W5H1_ROWS.length - 1 && 'border-b border-border/70',
+                        index < W5H1_FIELDS.length - 1 && 'border-b border-border/70',
                         diff && 'bg-amber-50/45 dark:bg-amber-500/[0.06]',
                       )}
                     >
-                      <span className="flex flex-col leading-tight">
-                        <span className="text-[10.5px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                          {label}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground/80">{sublabel}</span>
-                      </span>
+                      <span className="text-[10.5px] font-bold uppercase tracking-[0.04em] text-muted-foreground">{t(field)}</span>
                       <div className="min-w-0 leading-snug text-foreground">
                         {diff ? (
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="rounded bg-rose-100/80 px-1.5 py-0.5 text-[11.5px] text-rose-700 line-through dark:bg-rose-500/20 dark:text-rose-300">
-                              {formatConditionValue(diff.before, meta)}
+                              {describe(diff.before)}
                             </span>
                             <span className="rounded bg-amber-100/90 px-1.5 py-0.5 text-[11.5px] font-medium text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
-                              {formatConditionValue(diff.after, meta)}
+                              {describe(diff.after)}
                             </span>
                           </div>
                         ) : field === 'who' &&
@@ -367,7 +354,7 @@ export function DetailDrawer({
                           </div>
                         ) : (
                           <span className={cn(isMissing && 'italic text-muted-foreground')}>
-                            {displayValue}
+                            {describe(value)}
                           </span>
                         )}
                       </div>
@@ -393,14 +380,14 @@ export function DetailDrawer({
                     {ifBlockedDiff ? (
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="rounded bg-rose-100 px-1.5 py-0.5 text-rose-800 line-through dark:bg-rose-500/25 dark:text-rose-200">
-                          {formatConditionValue(ifBlockedDiff.before, meta)}
+                          {describe(ifBlockedDiff.before)}
                         </span>
                         <span className="rounded bg-amber-200/70 px-1.5 py-0.5 font-medium text-amber-950 dark:bg-amber-400/25 dark:text-amber-100">
-                          {formatConditionValue(ifBlockedDiff.after, meta)}
+                          {describe(ifBlockedDiff.after)}
                         </span>
                       </div>
                     ) : (
-                      formatConditionValue(effectiveCard.conditions?.ifBlocked, meta)
+                      describe(effectiveCard.conditions?.ifBlocked)
                     )}
                   </AlertDescription>
                 </AlertContent>
@@ -428,8 +415,7 @@ export function DetailDrawer({
                       <ChevronDown className="size-3.5 text-muted-foreground" />
                     </CollapsibleIndicator>
                     <Code2 className="size-3.5 text-primary" />
-                    agent · <span className="font-mono tabular-nums">{agentBindingCount}</span>{' '}
-                    {t('bindings')}
+                    <span className="tabular-nums">{t('agentBindings', { count: agentBindingCount })}</span>
                   </span>
                   <span className="font-mono text-[10.5px] text-muted-foreground">{t('toggle')}</span>
                 </CollapsibleTrigger>
@@ -508,7 +494,7 @@ export function DetailDrawer({
                 value={agentContextText}
                 showLabel
                 labels={{
-                  copy: t('copyAgentContext', { format: copyFormat === 'markdown' ? 'Markdown' : 'JSON' }),
+                  copy: t('copyAgentContext', { format: copyFormat === 'markdown' ? t('markdown') : 'JSON' }),
                   copied: t('agentContextCopied'),
                 }}
                 className="h-9 flex-1 justify-center rounded-lg border-indigo-400/40 bg-primary text-[12.5px] font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground"

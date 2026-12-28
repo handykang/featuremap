@@ -45,5 +45,5 @@ export function formatStoryMarkdown(input: StoryMarkdownInput): string {
   }
 
   const heading = `**${escapeMarkdown(name)}** ${escapeMarkdown(versionLabel)}`
-  return `${storyUrl ? `${heading} · [Open storyline](${storyUrl.replaceAll('(', '%28').replaceAll(')', '%29')})` : heading}\n\n${rows.join('\n')}\n`
+  return `${storyUrl ? `${heading} · [${text('openStoryline')}](${storyUrl.replaceAll('(', '%28').replaceAll(')', '%29')})` : heading}\n\n${rows.join('\n')}\n`
 }

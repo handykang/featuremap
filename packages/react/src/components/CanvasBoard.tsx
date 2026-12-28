@@ -1,6 +1,6 @@
 import type { CardChange, Meta } from '@featuremap/schema/browser'
 import { memo, type ReactNode } from 'react'
-import { MISSING_FIELD_LABEL } from '../model/agent-context'
+import { useViewerText } from '../lib/hooks/use-viewer-text'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
 import { mainColumn, pickCover } from '../model/cover'
@@ -260,7 +260,8 @@ const CanvasNode = memo(function CanvasNode({
   const coverChoice = useCoverChoice()
   const cover = pickCover(node.card, meta, coverChoice)
   const isReader = useIsReader()
-  const primaryRoute = node.card.agent?.routes?.[0] ?? cover.view?.path ?? node.card.views?.[mainColumn(meta)?.key ?? '']?.path ?? MISSING_FIELD_LABEL
+  const t = useViewerText()
+  const primaryRoute = node.card.agent?.routes?.[0] ?? cover.view?.path ?? node.card.views?.[mainColumn(meta)?.key ?? '']?.path ?? t('missingValue')
 
   const storyNumber = picking?.numberByKey.get(nodeKey)
   const activate = (isPath: boolean) => {

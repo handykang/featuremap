@@ -124,7 +124,7 @@ export function App() {
   const handleUploadChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files
     if (!fileList || fileList.length === 0) return
-    const limit = checkUploadLimits(Array.from(fileList))
+    const limit = checkUploadLimits(Array.from(fileList), language)
     if (!limit.ok) {
       setUploadError(limit.message)
       event.target.value = ''
