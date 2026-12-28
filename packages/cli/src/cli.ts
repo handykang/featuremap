@@ -16,7 +16,8 @@ import { UsageError, type CliIo } from './io.js'
 export const USAGE = `featuremap <command> <path> [options]
 
 Commands:
-  validate <path> [--repo <folder>] [--json]   (--repo also checks agent.codeRefs)
+  validate <path> [--repo <folder>] [--coverage] [--json]   (--repo also checks agent.codeRefs,
+                                                            --coverage counts the captured screens)
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
   diff     <path> --from <v1> --to <v2|current> [--format md|json]
   query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]

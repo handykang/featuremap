@@ -8,6 +8,7 @@ import {
   type FeatureMapDocument,
   type ValidationIssue,
 } from '@featuremap/schema'
+import { formatCoverage, measureCoverage } from '../coverage.js'
 import { describeStaleCodeRefs, findStaleCodeRefs } from '../git/affected.js'
 import { requirePath, type CliIo } from '../io.js'
 
@@ -36,23 +37,30 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { repo: { type: 'string' }, json: { type: 'boolean', default: false } },
+    options: {
+      repo: { type: 'string' },
+      coverage: { type: 'boolean', default: false },
+      json: { type: 'boolean', default: false },
+    },
   })
   const target = requirePath(positionals, 'validate')
 
   try {
     const doc = await loadFeatureMap(target)
+    const { root } = await resolveTarget(target)
     const summary = summarize(doc)
     const staleCodeRefs =
       values.repo === undefined
         ? undefined
-        : await findStaleCodeRefs(doc, (await resolveTarget(target)).root, values.repo && path.resolve(io.cwd, values.repo), 'validate')
+        : await findStaleCodeRefs(doc, root, values.repo && path.resolve(io.cwd, values.repo), 'validate')
+    const coverage = values.coverage ? await measureCoverage(doc, root) : undefined
     if (values.json) {
-      io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs }, null, 2)}\n`)
+      io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs, coverage }, null, 2)}\n`)
     } else {
       io.stdout(
         `✓ valid: ${summary.name} (current ${summary.currentVersion}) — ${summary.flows} flows, ${summary.cards} cards, ${summary.edges} edges, ${summary.versions} versions\n`,
       )
+      if (coverage) io.stdout(formatCoverage(coverage, doc.meta))
       io.stderr(describeStaleCodeRefs('these codeRefs match no file in the repository:', staleCodeRefs ?? []))
     }
     return 0

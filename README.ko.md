@@ -163,7 +163,7 @@ export function Flows() {
 `<path>` 는 JSON 파일 또는 `featuremap.config.json` 이 있는 디렉터리입니다.
 
 ```sh
-featuremap validate <path> [--repo <folder>] [--json]
+featuremap validate <path> [--repo <folder>] [--coverage] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
@@ -180,7 +180,7 @@ affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--s
 reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
-- **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1. `--repo` 를 붙이면 맞는 파일이 없는 `codeRefs` 도 알려 줍니다.
+- **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1. `--repo` 를 붙이면 맞는 파일이 없는 `codeRefs` 도 알려 줍니다. `--coverage` 를 붙이면 촬영한 화면도 셉니다. [촬영률](#촬영률)을 보세요.
 - **snapshot**: 현재 flows 를 `versions/<v>.json` 에 쓰고 `meta.currentVersion` 을 갱신하며 `versions[]` 항목을 추가·보완합니다. `--force` 없이는 기존 스냅샷을 덮어쓰지 않습니다.
 - **diff**: 두 버전(또는 버전과 `current`)을 비교해 추가·삭제·변경된 flow, 카드, 엣지를 보고합니다. 변경 카드는 `conditions` 5W1H 필드별, `views` 컬럼별, `lifecycle`, `agent` 변경을 나열합니다.
 - **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다. `--story` 는 저장한 스토리의 카드를 단계 순서대로, 단계 번호와 컬럼을 붙여 보여 줍니다.
@@ -328,6 +328,32 @@ export default {
 전체, `columns.<key>`, `cards.<id>` 에 적을 수 있고 더 자세한 쪽이 이깁니다. 준비 단계와 `mask`, `hide` 는 더해집니다. `cards.<id>` 에는 `path` 와 `skip` 도 쓸 수 있습니다. 다른 사이트 주소는 맵이 아니라 여기에 적었을 때만 엽니다.
 
 CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now` 부터 시작합니다. 초까지 보여 주는 화면은 `mask` 로 가리세요. 글꼴은 운영체제마다 달라서 같은 종류의 컴퓨터에서 찍어야 합니다. 새 이미지는 PNG 이고, 기존 `.webp` 는 무손실 WebP 로 유지합니다. 다만 GitHub 모바일 앱에서는 WebP 가 안 보일 수 있습니다. 설정 파일은 코드로 실행되니 믿을 수 없는 브랜치에서는 이 명령을 돌리지 마세요.
+
+## 촬영률
+
+현재 버전의 화면 중 몇 개에 이미지가 있고, 어떤 화면에 없는지 봅니다.
+
+```sh
+featuremap validate ./map --coverage
+```
+
+```
+✓ valid: Shop (current 1.0.0) — 1 flows, 5 cards, 4 edges, 0 versions
+screens: 2/4 captured (50%) · 1 guide card
+columns: Web 1/2 · Phone app 1/2
+images: 2 files used in 2 places, 2 with different content
+screens not captured: 2
+  checkout  pay-fail  Payment failed  (phone)
+  checkout  receipt  Receipt  (no views, no kind)
+1 card with no views and no kind: set "kind" to "guide" if the card has no screen, or to "screen" if it is not captured yet
+```
+
+- **화면**은 안내 카드(`kind: "guide"`)와 모든 컬럼이 `null` 인 카드를 뺀 카드입니다. 어느 컬럼이든 이미지가 하나 있고 그 파일이 실제로 있으면 촬영한 화면입니다.
+- 컬럼은 `views` 에 그 컬럼을 `null` 이 아닌 값으로 적은 카드만 셉니다. `Web 1/2` 는 적은 두 곳 중 한 곳에 이미지가 있다는 뜻입니다. 적지 않은 카드는 JSON 의 `unset` 에 나옵니다. 안내 카드는 이미지를 적었을 때만 여기에 셉니다.
+- 외부 주소의 이미지는 촬영한 것으로 셉니다. 내려받아 확인하지는 않습니다.
+- 촬영률이 낮아도 오류가 아니므로 종료 코드는 0 입니다.
+
+`--json` 을 함께 쓰면 `coverage` 가 더해집니다: `cards`, `columns`, `images`(`files` 는 경로 기준, `distinct` 는 내용 기준, `reused`, `missingFiles`), `verification`(`shot.verification` 의 값), `missing`. `rate` 는 0~1 이고 화면이 없으면 `null` 입니다.
 
 ## PR 을 열기 전에
 

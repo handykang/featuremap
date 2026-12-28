@@ -33,7 +33,7 @@ conditions = { who: audience keys[], when, where, what, why, how, ifBlocked }.
 
 ## CLI (`featuremap <command> <path>`; <path> is a JSON file or a directory with featuremap.config.json)
 
-- validate <path> [--repo folder] [--json]: load and strictly validate; exit 1 on issues. --repo also reports codeRefs that match no file (staleCodeRefs in --json) and keeps exit 0.
+- validate <path> [--repo folder] [--coverage] [--json]: load and strictly validate; exit 1 on issues. --repo also reports codeRefs that match no file (staleCodeRefs in --json) and keeps exit 0. --coverage adds the captured screens of the current version (coverage in --json: cards, columns, images, verification, missing) and keeps exit 0. Cards with kind "guide" or null in every column are not screens.
 - snapshot <path> --version <v> [--title t] [--summary s] [--released-at YYYY-MM-DD] [--force]: freeze current flows into versions/<v>.json and set meta.currentVersion.
 - diff <path> --from <v1> --to <v2|current> [--format md|json]: added/removed/changed flows, cards, edges; per-field 5W1H changes.
 - query <path> [--who a] [--route /p] [--flow id] [--card id] [--story id] [--keyword q] [--format json|md]: AND-combined slice for agents; --route treats :id, [id], * as wildcards; --story returns the cards in step order with step and column.

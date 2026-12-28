@@ -93,6 +93,19 @@ describe('validate', () => {
     expect(JSON.parse(result.stdout)).toMatchObject({ valid: true, summary: { flows: 4, versions: 3 } })
   })
 
+  it('only adds to the output with --coverage', async () => {
+    const plain = await cli('validate', multi)
+    const plainJson = await cli('validate', multi, '--json')
+    const text = await cli('validate', multi, '--coverage')
+    const json = await cli('validate', multi, '--coverage', '--json')
+
+    const { coverage, ...rest } = JSON.parse(json.stdout)
+    expect(text).toMatchObject({ code: 0, stdout: expect.stringMatching(/^✓ valid.*\nscreens: /), stderr: '' })
+    expect(text.stdout.startsWith(plain.stdout)).toBe(true)
+    expect(`${JSON.stringify(rest, null, 2)}\n`).toBe(plainJson.stdout)
+    expect(coverage.cards).toMatchObject({ total: 9 })
+  })
+
   it('exits 1 and lists every issue when validation fails', async () => {
     const broken = await mkdtemp(path.join(os.tmpdir(), 'featuremap-cli-'))
     const { writeFile } = await import('node:fs/promises')
