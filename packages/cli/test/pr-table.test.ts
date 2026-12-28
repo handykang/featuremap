@@ -1,0 +1,143 @@
+import { readFile, readdir } from 'node:fs/promises'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import type { Card } from '@featuremap/schema'
+import { prTableCommand } from '../src/commands/pr-table.js'
+import type { TableBrowser } from '../src/pr-table/browser.js'
+import { makeGitWorkspace, makeIo, singleFileMap } from './git-workspace.js'
+
+const IMAGE_URL = 'https://github.com/acme/shop/blob/pr-screenshots/cart/{file}?raw=true'
+
+const card = (id: string, title = id): Card => ({ id, title, views: { web: { path: `/${id}`, image: `shots/${id}.png` } } })
+
+const fakeBrowser: TableBrowser = {
+  toPng: async (image) => image,
+  drawSheet: async (html) => Buffer.from(html),
+  close: async () => undefined,
+}
+
+async function prTable(root: string, ...argv: string[]) {
+  const { io, output } = makeIo(root)
+  await prTableCommand(['featuremap.json', '--out', 'table', ...argv], io, async () => fakeBrowser)
+  return output
+}
+
+const makeShop = (cards = [card('home'), card('cart'), card('old')], meta = {}) =>
+  makeGitWorkspace({
+    'featuremap.json': singleFileMap(cards, meta),
+    ...Object.fromEntries(cards.map(({ id }) => [`shots/${id}.png`, `old ${id}`])),
+  })
+
+describe('featuremap pr-table', () => {
+  it('compares every changed, new and removed screen with the point where the branch began', async () => {
+    const { root, write } = await makeShop()
+    await write('featuremap.json', singleFileMap([card('home'), card('cart'), card('fresh')]))
+    await write('shots/cart.png', 'new cart')
+    await write('shots/fresh.png', 'new fresh')
+
+    const { stdout } = await prTable(root, '--image-url', IMAGE_URL)
+
+    expect(stdout.match(/^\*\*.*$/gm)).toEqual(['**cart** · Changed', '**fresh** · New screen', '**old** · Removed'])
+    expect(stdout.match(/cart\/[^?]+/g)).toEqual([
+      'cart/01-cart-web-before.png',
+      'cart/01-cart-web-after.png',
+      'cart/02-fresh-web-after.png',
+      'cart/03-old-web-before.png',
+    ])
+    expect(await readFile(path.join(root, 'table/01-cart-web-before.png'), 'utf8')).toBe('old cart')
+    expect(await readFile(path.join(root, 'table/01-cart-web-after.png'), 'utf8')).toBe('new cart')
+  })
+
+  it('writes each side as its own table so that a phone can stack them', async () => {
+    const { root, write } = await makeShop([card('cart')])
+    await write('shots/cart.png', 'new cart')
+
+    await prTable(root, '--image-url', IMAGE_URL)
+
+    const side = (label: string, file: string) =>
+      `<table align="left"><tr><th align="left">${label}</th></tr><tr><td><img src="https://github.com/acme/shop/blob/pr-screenshots/cart/${file}?raw=true" width="360" alt="cart ${label}"></td></tr></table>`
+    expect(await readFile(path.join(root, 'table/table.md'), 'utf8')).toBe(
+      `**cart** · Changed\n\n${side('Before', '01-cart-web-before.png')}\n${side('After', '01-cart-web-after.png')}\n<br clear="all">\n`,
+    )
+  })
+
+  it('puts every row into the one-image sheet in the map language', async () => {
+    const { root, write } = await makeShop([card('home', '첫 화면'), card('cart', '<장바구니>')], { lang: 'ko' })
+    await write('shots/home.png', 'new home')
+    await write('shots/cart.png', 'new cart')
+
+    await prTable(root)
+
+    const sheet = await readFile(path.join(root, 'table/table.png'), 'utf8')
+    expect(sheet.match(/<tr>/g)).toHaveLength(3)
+    expect(sheet).toContain('&lt;장바구니&gt;<small>변경')
+  })
+
+  it('clears its own earlier files and keeps everything else in the folder', async () => {
+    const { root, write } = await makeShop()
+    await write('table/01-mine-before.png', 'made by hand')
+    await write('table/notes.txt', 'mine')
+    await write('shots/home.png', 'new home')
+    await write('shots/cart.png', 'new cart')
+    await expect(prTable(root)).rejects.toThrow(/not empty/)
+    await prTable(root, '--out', 'again')
+    await write('shots/cart.png', 'old cart')
+    await write('again/notes.txt', 'mine')
+
+    await prTable(root, '--out', 'again')
+
+    expect(await readdir(path.join(root, 'table'))).toEqual(['01-mine-before.png', 'notes.txt'])
+    expect(await readdir(path.join(root, 'again'))).toEqual([
+      '01-home-web-after.png',
+      '01-home-web-before.png',
+      'notes.txt',
+      'table.md',
+      'table.png',
+    ])
+  })
+
+  it('leaves no earlier table behind once the change is undone', async () => {
+    const { root, write } = await makeShop()
+    await write('shots/cart.png', 'new cart')
+    await prTable(root)
+    await write('shots/cart.png', 'old cart')
+
+    await prTable(root)
+
+    expect(await readdir(path.join(root, 'table'))).toEqual([])
+  })
+
+  it('compares a map whose released versions live in another folder', async () => {
+    const flows = [{ id: 'main', title: 'Main', cards: [card('home')] }]
+    const versions = [{ version: '1.0.0', snapshot: 'released/1.json' }]
+    const { root, write } = await makeGitWorkspace({
+      'featuremap.json': JSON.stringify({ ...JSON.parse(singleFileMap([card('home')])), versions }),
+      'released/1.json': JSON.stringify({ schemaVersion: '1.0', version: '1.0.0', flows }),
+      'shots/home.png': 'old home',
+    })
+    await write('shots/home.png', 'new home')
+
+    expect((await prTable(root)).stdout).toContain('**home** · Changed')
+  })
+
+  it('says so when no screenshot changed', async () => {
+    const { root, write } = await makeShop()
+    await write('featuremap.json', singleFileMap([card('home', 'New title'), card('cart'), card('old')]))
+
+    expect(await prTable(root)).toEqual({ stdout: '', stderr: expect.stringMatching(/^no screenshot changed since main/) })
+  })
+
+  it('treats a map that did not exist before as all new', async () => {
+    const { root, write } = await makeGitWorkspace({ 'README.md': 'shop' })
+    await write('featuremap.json', singleFileMap([card('home')]))
+    await write('shots/home.png', 'home')
+
+    expect((await prTable(root)).stdout).toContain('**home** · New screen')
+  })
+
+  it.each(['https://example.com/no-placeholder', 'shots/{file}', 'javascript:{file}'])('refuses the image address %s', async (url) => {
+    const { root } = await makeShop()
+
+    await expect(prTable(root, '--image-url', url)).rejects.toThrow(/--image-url must be/)
+  })
+})

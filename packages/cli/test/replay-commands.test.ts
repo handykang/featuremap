@@ -10,7 +10,7 @@ import { parseSize, videoCommand } from '../src/commands/video.js'
 import { startEncoder } from '../src/replay/encoder.js'
 import { layoutFor } from '../src/replay/film.js'
 import { findMissingConnections, fitToVideo, planRecordings } from '../src/replay/plan.js'
-import { explainScreencastFailure, type Recording } from '../src/replay/recorder.js'
+import { explainScreencastFailure, startScreencast, type Recording } from '../src/replay/recorder.js'
 
 const CONFIG = `export default {
   baseUrl: 'http://localhost:3000',
@@ -134,6 +134,12 @@ describe('featuremap record', () => {
 })
 
 describe('screencast failure', () => {
+  it('gives up with a clear message when the first frame never comes', async () => {
+    const page = { screencast: { start: async () => undefined } } as unknown as Parameters<typeof startScreencast>[0]
+
+    await expect(startScreencast(page, 'screen.webm', RECORDING.size, 10)).rejects.toThrow(/gave up after 0\.01s waiting for the first frame/)
+  })
+
   it('says what to install when only a system browser is there', () => {
     const missing = new Error("screencast.start: Executable doesn't exist at /cache/ffmpeg-1013/ffmpeg-linux")
     const other = new Error('Target closed')

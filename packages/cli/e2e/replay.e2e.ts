@@ -81,3 +81,25 @@ it('records an app and films the map while the recording plays on it', async () 
   expect(frames.length).toBeGreaterThan(replay!.steps.at(-1)!.endsAt)
   expect(new Set(frames.map(String))).toEqual(new Set(['640,360']))
 })
+
+it('goes on writing at the end of the text with append, and replaces it without', async () => {
+  const root = await makeMap()
+  const step = (field: string, value: string, append: boolean) =>
+    `{ card: 'form', title: '${field}', type: (page) => page.getByLabel('${field}'), value: '${value}', append: ${append} }`
+  await writeFile(
+    path.join(root, 'featuremap.capture.mjs'),
+    `import { writeFileSync } from 'node:fs'
+    export default {
+      launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL },
+      replays: { notes: { title: 'Notes', path: '/notes', viewport: { width: 640, height: 400 }, steps: [
+        ${step('plain', '!', true)}, ${step('rich', '?', true)}, ${step('one line', '새 글', false)},
+        { card: 'done', title: 'Done', click: (page) => page.getByRole('button'), after: async (page) => writeFileSync(${JSON.stringify(path.join(root, 'written.txt'))}, await page.title()) },
+      ] } },
+    }`,
+  )
+  const io = { stdout: () => undefined, stderr: () => undefined, now: () => new Date('2026-12-27T00:00:00Z'), cwd: root }
+
+  await recordCommand(['featuremap.json', '--base-url', site.url], io)
+
+  expect((await readFile(path.join(root, 'written.txt'), 'utf8')).replace(/\s+/g, ' ')).toBe('첫 줄 둘째 줄!|새 글|문단 하나 문단 둘?')
+})

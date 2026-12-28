@@ -30,6 +30,8 @@ export interface CaptureSettings {
   mask?: string[]
   hide?: string[]
   allowRedirect?: boolean
+  stepTimeout?: number
+  reducedMotion?: 'reduce' | 'no-preference'
   beforeOpen?: CaptureStep
   afterOpen?: CaptureStep
 }
@@ -53,7 +55,7 @@ export type ReplayStepPlan = {
   after?: (page: Page) => unknown
 } & (
   | { click: ReplayTarget }
-  | { type: ReplayTarget; value: string }
+  | { type: ReplayTarget; value: string; append?: boolean }
   | { chooseFiles: ReplayTarget; files: ReplayFiles | ((page: Page) => ReplayFiles | Promise<ReplayFiles>) }
 )
 
@@ -66,6 +68,7 @@ export interface ReplayPlan extends CaptureSettings {
 
 export interface CaptureConfig extends CaptureSettings {
   baseUrl?: string
+  concurrency?: number
   launchOptions?: LaunchOptions
   columns?: Record<string, ColumnCaptureSettings>
   cards?: Record<string, CardCaptureSettings>
@@ -84,12 +87,16 @@ export interface ResolvedSettings {
   mask: string[]
   hide: string[]
   allowRedirect: boolean
+  stepTimeout: number | undefined
+  reducedMotion: 'reduce' | 'no-preference' | undefined
   beforeOpen: CaptureStep[]
   afterOpen: CaptureStep[]
 }
 
 const StepSchema = z.custom<CaptureStep>((value) => typeof value === 'function', 'must be a function')
 const HttpUrlSchema = z.url({ protocol: /^https?$/, error: 'must be an http(s) URL' })
+
+const LONGEST_TIMER_MS = 2 ** 31 - 1
 
 const SettingsSchema = z
   .object({
@@ -104,6 +111,8 @@ const SettingsSchema = z
     mask: z.array(z.string().min(1)),
     hide: z.array(z.string().min(1)),
     allowRedirect: z.boolean(),
+    stepTimeout: z.number().int().positive().max(LONGEST_TIMER_MS),
+    reducedMotion: z.enum(['reduce', 'no-preference']),
     beforeOpen: StepSchema,
     afterOpen: StepSchema,
   })
@@ -122,7 +131,7 @@ const FilesSchema = z.custom<Extract<ReplayStepPlan, { files: unknown }>['files'
 const ReplayStepPlanSchema = z.union(
   [
     z.object({ ...stepBase, click: TargetSchema }).strict(),
-    z.object({ ...stepBase, type: TargetSchema, value: z.string().min(1) }).strict(),
+    z.object({ ...stepBase, type: TargetSchema, value: z.string().min(1), append: z.boolean().optional() }).strict(),
     z.object({ ...stepBase, chooseFiles: TargetSchema, files: FilesSchema }).strict(),
   ],
   { error: 'must have card, title and one of: click · type with value · chooseFiles with files' },
@@ -136,6 +145,7 @@ const ReplayPlanSchema = SettingsSchema.extend({
 
 const CaptureConfigSchema = SettingsSchema.extend({
   baseUrl: HttpUrlSchema.optional(),
+  concurrency: z.number().int().positive().optional(),
   launchOptions: z.custom<LaunchOptions>((value) => typeof value === 'object' && value !== null).optional(),
   columns: z.record(z.string(), SettingsSchema.extend({ baseUrl: HttpUrlSchema.optional() }).strict()).optional(),
   cards: z
@@ -200,6 +210,8 @@ export function resolveSettings(
     mask: layers.flatMap((layer) => layer.mask ?? []),
     hide: layers.flatMap((layer) => layer.hide ?? []),
     allowRedirect: pick('allowRedirect') ?? false,
+    stepTimeout: pick('stepTimeout'),
+    reducedMotion: pick('reducedMotion'),
     beforeOpen: steps('beforeOpen'),
     afterOpen: steps('afterOpen'),
   }

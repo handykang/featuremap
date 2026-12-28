@@ -1,10 +1,13 @@
+import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadFeatureMap } from '@featuremap/schema'
 import type { CaptureBrowser, ShotOutcome } from '../src/capture/browser.js'
+import { lockFileOf, withMapLock } from '../src/capture/map-lock.js'
 import { captureCommand } from '../src/commands/capture.js'
+import { formatDate } from '../src/io.js'
 
 const CAPTURE_DAY = new Date('2026-12-26T00:00:00Z')
 const BASE = ['--base-url', 'http://localhost:3000']
@@ -74,6 +77,16 @@ describe('capture', () => {
     const [home, cart] = (await loadFeatureMap(root)).flows[0]!.cards
     expect(home!.views!.web!.checkedAt).toBe('2026-01-01')
     expect(cart!.views!.web).toEqual({ path: '/cart', image: 'shots/cart.png', checkedAt: '2026-12-26' })
+  })
+
+  it('dates a card the first time it is checked, even when its screen is the same', async () => {
+    const home = { id: 'home', title: 'Home', views: { web: { path: '/home', image: 'shots/home.png' } } }
+    await writeJson('flows/main.json', { ...flow, cards: [home] })
+
+    const result = await capture(unchanged)
+
+    expect(result.stdout).toContain('0 saved, 1 unchanged')
+    expect((await loadFeatureMap(root)).flows[0]!.cards[0]!.views!.web!.checkedAt).toBe('2026-12-26')
   })
 
   it('leaves the JSON byte for byte when nothing changed', async () => {
@@ -173,5 +186,91 @@ describe('capture', () => {
       failed: 0,
       results: [{ card: 'home', column: 'web', status: 'saved', image: 'shots/home.png' }],
     })
+  })
+})
+
+describe('capture day', () => {
+  const { TZ } = process.env
+  afterEach(() => {
+    process.env.TZ = TZ
+  })
+
+  it.each([
+    ['Asia/Seoul', '2026-12-28'],
+    ['UTC', '2026-12-27'],
+    ['America/New_York', '2026-12-27'],
+  ])('is the day on the clock in %s', (zone, day) => {
+    process.env.TZ = zone
+
+    expect(formatDate(new Date('2026-12-27T15:30:00Z'))).toBe(day)
+  })
+})
+
+describe('capture concurrency', () => {
+  async function countSimultaneous(config: string, ...argv: string[]): Promise<number> {
+    await writeFile(path.join(root, 'featuremap.capture.mjs'), `export default ${config}`)
+    let [open, most] = [0, 0]
+    const browser: CaptureBrowser = {
+      ...fakeBrowser({}),
+      shoot: async () => {
+        open += 1
+        most = Math.max(most, open)
+        await new Promise((resolve) => setImmediate(resolve))
+        open -= 1
+        return { ok: true, png: Buffer.from('screen') }
+      },
+    }
+    const io = { stdout: () => undefined, stderr: () => undefined, now: () => CAPTURE_DAY, cwd: root }
+    await captureCommand([root, ...BASE, ...argv], io, async () => browser)
+    return most
+  }
+
+  it.each([
+    ['opens three cards at once by default', '{}', [], 3],
+    ['opens one at a time when the config says so', '{ concurrency: 1 }', [], 1],
+    ['lets the option win over the config', '{ concurrency: 1 }', ['--concurrency', '2'], 2],
+  ])('%s', async (_name, config, argv, expected) => {
+    expect(await countSimultaneous(config, ...argv)).toBe(expected)
+  })
+
+  it.each(['0', '-1', '1.5', 'many'])('refuses --concurrency=%s', async (value) => {
+    await expect(capture(unchanged, `--concurrency=${value}`)).rejects.toThrow(/--concurrency must be/)
+  })
+
+  it('keeps every result when several runs share one map', async () => {
+    const cards = Array.from({ length: 8 }, (_, index) => ({ id: `card${index}`, title: 'Card', views: { web: { path: '/' } } }))
+    await writeJson('flows/main.json', { ...flow, cards })
+
+    await Promise.all(cards.map(({ id }) => capture({ [id]: id }, '--card', id)))
+
+    const saved = (await loadFeatureMap(root)).flows[0]!.cards.map(({ views }) => views!.web!.image)
+    expect(saved).toEqual(cards.map(({ id }) => `shots/${id}-web.png`))
+  })
+
+  it('never overwrites a shared image when two runs capture the same card', async () => {
+    const [home, cart] = flow.cards
+    await writeJson('flows/main.json', { ...flow, cards: [home, { ...cart, views: view('home') }] })
+
+    await Promise.all([capture({ cart: 'new cart' }, '--card', 'cart'), capture({ cart: 'newer cart' }, '--card', 'cart')])
+
+    expect(await readText('shots/home.png')).toBe('old home')
+    expect((await loadFeatureMap(root)).flows[0]!.cards[1]!.views!.web!.image).toBe('shots/cart-web.png')
+  })
+
+  it('takes over from a run that was killed', async () => {
+    const lock = await lockFileOf(path.join(root, 'featuremap.config.json'))
+    const { pid } = spawnSync(process.execPath, ['--version'])
+    await writeFile(lock, String(pid))
+
+    expect((await capture({ home: 'new home' }, '--card', 'home')).code).toBe(0)
+  })
+
+  it('names the file to delete when another run never finishes', async () => {
+    const entry = path.join(root, 'featuremap.config.json')
+    const lock = await lockFileOf(entry)
+
+    const waiting = withMapLock(entry, () => withMapLock(entry, async () => undefined, 20))
+
+    await expect(waiting).rejects.toThrow(`delete ${lock}`)
   })
 })

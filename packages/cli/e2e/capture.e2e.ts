@@ -104,6 +104,56 @@ describe.concurrent('capture in a real browser', () => {
     expect(Buffer.from(after['home.webp']!, 'base64').subarray(8, 12).toString()).toBe('WEBP')
   })
 
+  it('sees through one-step color noise but not through a tiny real change', async () => {
+    const { writeMap, capture } = await makeWorkspace()
+    await writeMap([
+      { id: 'shimmer', path: '/shimmer' },
+      { id: 'detail', path: '/detail' },
+    ])
+    const captureWith = async (html: string) => {
+      site.detail.html = html
+      return (await capture('--column', 'web')).statuses
+    }
+
+    const statuses = [
+      await captureWith('<p style="font-size:12px">남은 사진 11장</p>'),
+      await captureWith('<p style="font-size:12px">남은 사진 11장</p>'),
+      await captureWith('<p style="font-size:12px">남은 사진 1l장</p>'),
+      await captureWith('<p style="font-size:12px;box-shadow:0 1px #f4f4f4">남은 사진 1l장</p>'),
+    ]
+
+    expect(statuses).toEqual([
+      ['saved', 'saved'],
+      ['unchanged', 'unchanged'],
+      ['unchanged', 'saved'],
+      ['unchanged', 'saved'],
+    ])
+  })
+
+  it('follows stepTimeout and reducedMotion from the config', async () => {
+    const { writeMap, capture } = await makeWorkspace()
+    const waitForText = (text: string) => `{ path: '/motion', afterOpen: ({ page }) => page.getByText('${text}').waitFor() }`
+    const cards = ['calm', 'moving', 'hasty', 'patient'].map((id) => ({ id, path: '/motion' }))
+    await writeMap(
+      cards,
+      `{ cards: {
+        calm: ${waitForText('줄임')},
+        moving: { ...${waitForText('그대로')}, reducedMotion: 'no-preference' },
+        hasty: { ...${waitForText('도착')}, stepTimeout: 100 },
+        patient: { ...${waitForText('도착')}, stepTimeout: 5000 },
+      } }`,
+    )
+
+    const { results } = await capture('--column', 'web')
+
+    expect(results.map((result) => ('reason' in result ? result.reason : result.status))).toEqual([
+      'saved',
+      'saved',
+      expect.stringMatching(/Timeout 100ms/),
+      'saved',
+    ])
+  })
+
   it('runs the steps a card needs before the shot', async () => {
     const { writeMap, capture, readShots } = await makeWorkspace()
     const steps = `{ cards: { picked: { afterOpen: ({ page }) => page.getByRole('button').click() } } }`

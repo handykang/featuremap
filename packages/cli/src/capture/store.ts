@@ -6,7 +6,7 @@ import { UsageError } from '../io.js'
 import { imageFormatOf } from './image-format.js'
 import type { CaptureTarget } from './plan.js'
 
-const DEFAULT_SHOTS_DIR = 'shots'
+export const DEFAULT_SHOTS_DIR = 'shots'
 const DEFAULT_EXTENSION = '.png'
 
 interface RawView {
@@ -22,7 +22,7 @@ async function exists(file: string): Promise<boolean> {
   return access(file).then(() => true, () => false)
 }
 
-function fileNamePart(text: string): string {
+export function fileNamePart(text: string): string {
   return text.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'screen'
 }
 
@@ -76,7 +76,7 @@ export function stringifyLike(original: string, value: unknown): string {
   return `${JSON.stringify(value, null, indent)}${original.endsWith('\n') ? '\n' : ''}`
 }
 
-async function updateView(resolved: ResolvedTarget, target: CaptureTarget, patch: Required<RawView>): Promise<void> {
+async function updateView(resolved: ResolvedTarget, target: CaptureTarget, patch: RawView): Promise<void> {
   for (const file of await flowFiles(resolved)) {
     const original = await readFile(file, 'utf8')
     const raw = JSON.parse(original) as RawFlow & { flows?: RawFlow[] }
@@ -88,6 +88,10 @@ async function updateView(resolved: ResolvedTarget, target: CaptureTarget, patch
     return
   }
   throw new UsageError(`featuremap capture: card "${target.cardId}" disappeared while capturing`)
+}
+
+export function markChecked(resolved: ResolvedTarget, target: CaptureTarget, checkedAt: string): Promise<void> {
+  return updateView(resolved, target, { checkedAt })
 }
 
 export async function saveShot(

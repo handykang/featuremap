@@ -28,7 +28,8 @@ export function requirePath(positionals: string[], command: string): string {
 }
 
 export function formatDate(date: Date): string {
-  return date.toISOString().slice(0, 10)
+  const twoDigits = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
 }
 
 export function assertHttpUrl(value: string | undefined, command: string): void {

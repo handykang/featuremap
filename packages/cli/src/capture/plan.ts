@@ -66,6 +66,7 @@ export function planCaptures(
   config: CaptureConfig,
   selection: CaptureSelection,
   baseUrlOverride: string | undefined,
+  affectedCards?: ReadonlySet<string>,
 ): Array<CaptureShot | CaptureSkip> {
   const cardIds = document.flows.flatMap(({ cards }) => cards.map(({ id }) => id))
   const columnKeys = document.meta.columns.map(({ key }) => key)
@@ -79,6 +80,7 @@ export function planCaptures(
     .filter(({ id }) => selection.flows.length === 0 || selection.flows.includes(id))
     .flatMap((flow) => flow.cards)
     .filter(({ id }) => selection.cards.length === 0 || selection.cards.includes(id))
+    .filter(({ id }) => affectedCards === undefined || affectedCards.has(id))
 
   return cards.flatMap((card) =>
     selectColumns(document, config, selection.columns).flatMap((column): Array<CaptureShot | CaptureSkip> => {

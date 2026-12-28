@@ -169,7 +169,9 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
-featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--config <file>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [--since <ref>]] [--concurrency <n>] [--config <file>] [--json]
+featuremap affected <path> [--since <ref>] [--json]
+featuremap pr-table <path> [--since <ref>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
@@ -184,6 +186,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다.
 - **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다.
 - **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
+- **affected**, **pr-table**: 브랜치가 바꾼 화면을 찾아 PR 에 넣을 표를 만듭니다. [PR 을 열기 전에](#pr-을-열기-전에)를 보세요.
 - **record**, **video**: 흐름을 지도 위에서 재생합니다. [흐름 재생하기](#흐름-재생하기)를 보세요.
 - **migrate**: [`flow-docs`](https://github.com/handykang/handy-skills) 의 `flows.json` 을 엄격한 featuremap 문서로 변환합니다. 기본 출력은 `featuremap.json` 하나이고 `--split` 이면 디렉터리(`featuremap.config.json`, `flows/*.json`, `versions/<v>.json`)를 씁니다. 변환 뒤 다시 검증하며, 손으로 확인할 항목을 리포트로 출력합니다. `--force` 없이는 기존 출력을 덮어쓰지 않습니다.
 
@@ -274,8 +277,8 @@ featuremap capture featuremap --card login --card cart --column mobile
 
 Playwright 는 선택 설치라 이 명령을 쓰지 않으면 아무것도 내려받지 않습니다. 앱은 먼저 띄워 두세요. `web` 종류의 열을 찍고, 크기는 `frame` 을 따릅니다(데스크톱 1280×800, 태블릿 820×1180, 모바일 390×844 2배).
 
-- **바뀐 화면:** 이미지를 바꾸고 `checkedAt` 을 오늘로 적습니다. 배포된 버전이나 다른 카드가 함께 쓰는 이미지는 덮어쓰지 않고 새 파일을 만듭니다.
-- **그대로인 화면:** 아무것도 쓰지 않습니다. 두 번 돌려도 Git 변경이 없습니다.
+- **바뀐 화면:** 이미지를 바꾸고 `checkedAt` 을 내 컴퓨터 시계의 오늘 날짜로 적습니다. 배포된 버전이나 다른 카드가 함께 쓰는 이미지는 덮어쓰지 않고 새 파일을 만듭니다.
+- **그대로인 화면:** 아무것도 쓰지 않습니다. 두 번 돌려도 Git 변경이 없습니다. `checkedAt` 이 비어 있던 카드에만 첫 날짜를 적습니다. GPU 때문에 색이 1단계 흔들리는 것처럼 눈에 보이지 않는 차이는 같은 화면으로 보고, 글자 하나나 가는 선이 바뀐 것은 바뀐 화면으로 봅니다.
 - **실패한 화면:** 이유를 알려 주고 기존 이미지는 그대로 두며 다음 카드로 넘어갑니다. 종료 코드는 1입니다. HTTP 오류, 다른 화면으로 이동(로그인 등), 계속 바뀌는 화면은 실패입니다.
 
 설정과 준비 단계는 맵 옆의 `featuremap.capture.mjs` 에 적습니다.
@@ -312,11 +315,33 @@ export default {
 | `waitFor` | 먼저 보여야 하는 요소 |
 | `mask`, `hide` | 회색으로 덮거나 숨길 요소. 지도, 광고, 알림, 자동으로 넘어가는 배너에 씁니다. |
 | `allowRedirect` | 다른 화면으로 옮겨 가도 허용. `/` → `/ko/` 같은 언어 주소는 항상 허용합니다. |
-| `launchOptions` | Playwright 에 그대로 전달. 예: `{ channel: 'chrome' }` |
+| `stepTimeout` | Playwright 단계 하나를 기다리는 시간(밀리초). 기본값 10000, `record` 는 20000 |
+| `reducedMotion` | `'reduce'` 또는 `'no-preference'`. 정하지 않으면 `capture` 는 `reduce`, `record` 는 `no-preference` |
+| `concurrency` | 동시에 여는 카드 수. 기본값 3. 파일이나 DB 하나를 함께 쓰는 앱이면 1로 두세요. 설정 맨 위에만 적으며 `--concurrency` 가 이깁니다. |
+| `launchOptions` | Playwright 에 그대로 전달. 예: `{ channel: 'chrome' }`. 설정 맨 위에만 적습니다. |
+
+지도 하나에 `capture` 를 여러 개 동시에 돌려도 됩니다. JSON 은 차례대로 씁니다.
 
 전체, `columns.<key>`, `cards.<id>` 에 적을 수 있고 더 자세한 쪽이 이깁니다. 준비 단계와 `mask`, `hide` 는 더해집니다. `cards.<id>` 에는 `path` 와 `skip` 도 쓸 수 있습니다. 다른 사이트 주소는 맵이 아니라 여기에 적었을 때만 엽니다.
 
 CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now` 부터 시작합니다. 초까지 보여 주는 화면은 `mask` 로 가리세요. 글꼴은 운영체제마다 달라서 같은 종류의 컴퓨터에서 찍어야 합니다. 새 이미지는 PNG 이고, 기존 `.webp` 는 무손실 WebP 로 유지합니다. 다만 GitHub 모바일 앱에서는 WebP 가 안 보일 수 있습니다. 설정 파일은 코드로 실행되니 믿을 수 없는 브랜치에서는 이 명령을 돌리지 마세요.
+
+## PR 을 열기 전에
+
+카드마다 `agent.codeRefs` 에 소스 파일을 적어 두세요. 그러면 명령 두 개로 이 브랜치가 건드린 화면만 다시 찍고 전후 비교를 준비합니다.
+
+```sh
+featuremap capture featuremap --affected --base-url http://localhost:3000
+featuremap pr-table featuremap --image-url 'https://github.com/me/shop/blob/pr-screenshots/my-branch/{file}?raw=true' --out /tmp/pr-table
+```
+
+- **`capture --affected`** 는 브랜치가 main 에서 갈라진 뒤 `codeRefs` 파일이 바뀐 카드만 찍습니다. 커밋하지 않은 파일과 새 파일도 봅니다. 브라우저 없이 목록만 보려면 `featuremap affected featuremap` 을 쓰세요. 기준 브랜치 이름이 다르면 `--since <ref>` 를 넣습니다.
+- **`pr-table`** 은 같은 지점의 스크린샷과 비교해 전후 이미지(PNG), PR 본문에 붙일 `table.md`, 표 전체를 한 장에 담은 `table.png` 를 만듭니다. 넓은 화면에서는 전후가 나란히, 휴대폰에서는 위아래로 놓입니다.
+- **이미지는 직접 올립니다.** GitHub 이 읽을 수 있는 곳이면 어디든 됩니다. `--image-url` 에 올릴 주소를 적고 파일 이름 자리에 `{file}` 을 넣으세요.
+
+`codeRefs` 에는 파일, 폴더, `src/cart/*.tsx` 같은 패턴을 저장소 맨 위나 지도보다 위에 있는 폴더 기준으로 적습니다. `src/cart.ts:42`, `src/cart.ts#Cart` 도 됩니다.
+
+**놓칠 수 있는 것:** import 는 따라가지 않습니다. 그래서 `codeRefs` 가 없는 카드, 맞는 파일이 없는 `codeRefs`, 어느 카드에도 적히지 않은 바뀐 파일을 결과에 함께 알려 줍니다. 그중 공용 코드가 있으면 `--card` 로 직접 고르세요.
 
 ## 흐름 재생하기
 
@@ -348,7 +373,7 @@ export default {
 }
 ```
 
-단계마다 카드 하나와 `click`, `type`(+`value`), `chooseFiles`(+`files`) 중 하나를 적습니다. `after` 는 동작이 끝난 뒤 실행되며 스크롤 같은 데 씁니다. `viewport`, `theme`, `hide` 같은 촬영 설정도 그대로 쓸 수 있습니다. 이어지는 두 카드 사이에 연결선이 없으면 `record` 가 알려 줍니다.
+단계마다 카드 하나와 `click`, `type`(+`value`), `chooseFiles`(+`files`) 중 하나를 적습니다. `type` 은 칸에 있던 글을 지우고 씁니다. 끝에 이어 쓰려면 `append: true` 를 넣으세요. `after` 는 동작이 끝난 뒤 실행되며 스크롤 같은 데 씁니다. `viewport`, `theme`, `hide` 같은 촬영 설정도 그대로 쓸 수 있습니다. 이어지는 두 카드 사이에 연결선이 없으면 `record` 가 알려 줍니다. 브라우저가 답하지 않으면 무엇을 기다리다 멈췄는지 알리고 끝냅니다. 직접 적은 `beforeOpen`, `afterOpen`, `files`, `after` 는 5분까지, `stepTimeout` 이 더 길면 그만큼 기다립니다.
 
 결과는 `replays/<id>.webm` 과 `replays/<id>.json` 입니다. JSON 에는 단계별 카드, 시각, 위치, 값이 들어갑니다. 화면에 보이는 것과 입력한 값이 모두 파일에 남으니 예시 데이터를 쓰세요. 비밀번호 칸에 입력한 값은 점으로 저장합니다.
 
