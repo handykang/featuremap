@@ -22,3 +22,11 @@ it('renders on a server with a shared storyline open', async () => {
 
   expect(html).toContain('Storyline')
 })
+
+it('renders a reader page on a server with a linked replay', async () => {
+  const doc = await loadFeatureMap(path.resolve(process.cwd(), 'examples/photosorter'))
+
+  const html = renderToString(<FeatureMapViewer document={doc} isReader defaultReplayId={doc.replays?.[0]?.id} />)
+
+  expect(html).toContain('data-reader')
+})

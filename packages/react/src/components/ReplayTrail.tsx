@@ -34,11 +34,11 @@ export function ReplayTrail({ layout, ...layer }: ReplayLayerProps & { layout: C
       className="pointer-events-none absolute inset-0"
     >
       {layer.track.routes.map(({ connection, isConnected }, index) =>
-        isConnected ? <path key={index} {...LINE} d={pathThrough(connection)} className="stroke-primary/25" /> : null,
+        isConnected ? <path key={index} {...LINE} d={pathThrough(connection)} className="stroke-(--fm-line)/25" /> : null,
       )}
       {trails.map((points, index) =>
         layer.track.routes[index]?.isConnected ? (
-          <path key={index} {...LINE} data-replay-trail="" d={pathThrough(points)} className="stroke-primary" />
+          <path key={index} {...LINE} data-replay-trail="" d={pathThrough(points)} className="stroke-(--fm-line)" />
         ) : null,
       )}
     </svg>
@@ -51,7 +51,7 @@ export function ReplayDot(layer: ReplayLayerProps): ReactNode {
     <span
       aria-hidden
       data-replay-dot=""
-      className="pointer-events-none absolute top-0 left-0 z-20 -mt-3 -ml-3 size-6 rounded-full border-[5px] border-card bg-primary shadow-[0_0_0_5px_rgb(99_102_241/0.28),0_4px_12px_rgb(0_0_0/0.25)]"
+      className="pointer-events-none absolute top-0 left-0 z-20 -mt-3 -ml-3 size-6 rounded-full border-[5px] border-card bg-(--fm-line) shadow-[0_0_0_5px_color-mix(in_srgb,var(--fm-glow)_28%,transparent),0_4px_12px_rgb(0_0_0/0.25)]"
       style={{ transform: `translate(${dot.x}px, ${dot.y}px)` }}
     />
   )

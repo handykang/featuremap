@@ -40,7 +40,7 @@ const EDGE_LABEL: Record<EdgeTone, string> = {
 
 const NODE_RING: Record<ChangeType | 'current' | 'plain', string> = {
   current:
-    'border-primary ring-2 ring-primary/35 shadow-[0_0_28px_rgba(99,102,241,0.22)] dark:border-indigo-400 dark:ring-indigo-400/45 dark:shadow-[0_0_34px_rgba(99,102,241,0.3)]',
+    'border-(--fm-current) ring-2 ring-(--fm-current)/35 shadow-[0_0_28px_color-mix(in_srgb,var(--fm-glow)_22%,transparent)] dark:ring-(--fm-current)/45 dark:shadow-[0_0_34px_color-mix(in_srgb,var(--fm-glow)_30%,transparent)]',
   added:
     'border-emerald-400/80 ring-2 ring-emerald-500/18 shadow-[0_0_26px_rgba(16,185,129,0.16)] dark:border-emerald-400/70 dark:ring-emerald-400/25 dark:shadow-[0_0_30px_rgba(16,185,129,0.22)]',
   changed:
@@ -98,6 +98,7 @@ export const CanvasBoard = memo(function CanvasBoard({
   onLeaveCard,
   onSelectCard,
 }: CanvasBoardProps) {
+  const isReader = useIsReader()
   const fadeOf = (key: string): NodeFade => {
     if (replay) return key === currentKey ? 'none' : replay.stops.has(key) ? 'replay-stop' : 'replay-other'
     return isSpotlit && currentKey !== key ? 'spotlight' : 'none'
@@ -113,7 +114,12 @@ export const CanvasBoard = memo(function CanvasBoard({
             className="pointer-events-none absolute rounded-2xl border border-border bg-[#fcfcfd] dark:bg-[#0f1117]"
             style={{ left: lane.x, top: lane.y, width: lane.width, height: lane.height }}
           >
-            <div className="inline-flex items-center gap-1.5 rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-muted-foreground dark:bg-[#141720]">
+            <div
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-[10.5px] font-bold tracking-[0.06em] text-muted-foreground dark:bg-[#141720]',
+                !isReader && 'uppercase',
+              )}
+            >
               {lane.group ? `${lane.group} · ${lane.title}` : lane.title}
             </div>
           </div>

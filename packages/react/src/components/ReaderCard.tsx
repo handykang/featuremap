@@ -2,6 +2,7 @@ import type { Meta } from '@featuremap/schema/browser'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useIsPhone } from '../lib/phone'
 import { cn } from '../lib/utils'
 import { listReaderImages, type ReaderNext, type ReaderPlace } from '../model/reader'
 import { Drawer } from '../ui/drawer'
@@ -32,8 +33,8 @@ export function ReaderCard({ place, onClose, ...content }: ReaderCardProps) {
         if (!isOpen) onClose()
       }}
       ariaLabel={place?.card.title ?? t('screenDetails')}
-      backdropClassName="bg-black/8 dark:bg-black/35 backdrop-blur-none"
-      className="h-full w-full max-w-[640px] bg-card pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-card-foreground max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
+      backdropClassName="top-[calc(3.5rem+env(safe-area-inset-top))] h-auto bg-black/8 dark:bg-black/35 backdrop-blur-none"
+      className="top-[calc(3.5rem+env(safe-area-inset-top))] h-auto w-full max-w-[640px] bg-card pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] text-card-foreground max-sm:max-w-none max-sm:rounded-none max-sm:border-0"
     >
       {place && <ReaderCardContent {...content} place={place} onClose={onClose} />}
     </Drawer>
@@ -54,7 +55,7 @@ function ReaderCardContent({
   const t = useViewerText()
   const [isZoomed, setIsZoomed] = useState(false)
   const isLast = position === total - 1
-  const { what, when } = card.conditions ?? {}
+  const { what, when, where } = card.conditions ?? {}
   const titleRef = useRef<HTMLHeadingElement>(null)
   const shownCardId = useRef(card.id)
 
@@ -107,6 +108,7 @@ function ReaderCardContent({
         />
         {what && <Section title={t('readerWhat')}>{what}</Section>}
         {when && <Section title={t('readerWhen')}>{when}</Section>}
+        {where && <Section title={t('readerWhere')}>{where}</Section>}
         {nextPlaces.length > 0 && (
           <Section title={t('readerNext')}>
             <ul className="-mx-2 mt-0.5">
@@ -154,7 +156,7 @@ function ReaderCardImages({
   const [columnKey, setColumnKey] = useState<string | null>(null)
   const [size, setSize] = useState({ width: 1280, height: 800 })
   const [isBroken, setIsBroken] = useState(false)
-  const images = listReaderImages(card, meta)
+  const images = listReaderImages(card, meta, useIsPhone())
   const shown = images.find(({ column }) => column.key === columnKey) ?? images[0]
   if (!shown || !resolveImageUrl || isBroken) return null
 

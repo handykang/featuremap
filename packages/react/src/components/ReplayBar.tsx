@@ -143,7 +143,7 @@ function StepSegment({
       style={{ flexGrow: stepSeconds(timeline, step), flexBasis: 0 }}
     >
       <span className="relative h-1.5 w-full overflow-hidden rounded-full bg-foreground/12 transition-[height] duration-150 group-hover:h-2.5 motion-reduce:transition-none">
-        <span className="absolute inset-0 origin-left rounded-full bg-primary" style={{ transform: `scaleX(${progress})` }} />
+        <span className="absolute inset-0 origin-left rounded-full bg-(--fm-line)" style={{ transform: `scaleX(${progress})` }} />
       </span>
     </button>
   )

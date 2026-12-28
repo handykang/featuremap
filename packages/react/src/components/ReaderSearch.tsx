@@ -22,7 +22,7 @@ export function ReaderSearch({ open, places, viewMode, onOpenChange, onSelect, o
         id: `card:${card.id}`,
         label: card.title,
         group: flow.title,
-        keywords: [card.subtitle, card.conditions?.what, card.conditions?.when].filter((text) => text !== undefined),
+        keywords: [card.subtitle, card.conditions?.what, card.conditions?.when, card.conditions?.where].filter((text) => text !== undefined),
         icon: AppWindow,
         onSelect: () => onSelect({ flow, card }),
       })),

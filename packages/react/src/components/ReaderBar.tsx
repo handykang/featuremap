@@ -1,6 +1,7 @@
 import { Play, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { cn } from '../lib/utils'
 import type { BrandLink } from './Brand'
 
 export interface ReaderBarProps {
@@ -17,7 +18,7 @@ export function ReaderBar({ name, brandLink, logoUrl, headerExtra, onStart, onOp
   const brand = (
     <>
       {logoUrl && <img src={logoUrl} alt="" className="h-7 w-auto max-w-24 shrink-0 object-contain" />}
-      <span className="truncate text-[15px] font-bold tracking-tight">{name}</span>
+      <span className={cn('truncate text-[15px] font-bold tracking-tight', logoUrl && headerExtra && 'max-sm:sr-only')}>{name}</span>
     </>
   )
   return (

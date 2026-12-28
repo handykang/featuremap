@@ -4,7 +4,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { FeatureMapValidationError, formatIssue, resolveTarget, type ValidationIssue } from '@featuremap/schema'
-import { renderIndexHtml } from './index-html.js'
+import { renderIndexHtml, toReaderPage } from './index-html.js'
 import { collectAssetReferences, loadBundle, resolveAssetPath, toPayload, type BundlePayload } from './bundle.js'
 import { logoName, toReaderPayload, type ReaderOptions } from './reader-options.js'
 import { createSettledReload } from './settled-reload.js'
@@ -131,7 +131,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const viewerDir = await resolveViewerDir()
   const { root } = await resolveTarget(options.target).catch(() => ({ root: path.resolve(options.target) }))
   const indexTemplate = await readFile(path.join(viewerDir, 'index.html'), 'utf8')
-  const indexHtml = renderIndexHtml(indexTemplate, { theme: options.reader?.theme }).replace(
+  const indexHtml = renderIndexHtml(indexTemplate, { reader: options.reader && toReaderPage(options.reader, `${DEV_PREFIX}/`) }).replace(
     '<head>',
     '<head>\n    <script>window.__FEATUREMAP_DEV__ = true</script>',
   )

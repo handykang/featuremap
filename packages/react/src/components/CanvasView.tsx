@@ -93,6 +93,8 @@ const DEFAULT_STAGE: Size = { width: 960, height: 600 }
 const CARD_ZOOM = 2
 const FIT_ZOOM = 1.05
 const READABLE_ZOOM = 0.6
+const PHONE_MAX_STAGE_WIDTH = 640
+const PHONE_START_ZOOM = 0.8
 const BUTTON_ZOOM_STEP = 0.12
 const WHEEL_ZOOM_STEP = 0.08
 const CLICK_SLOP = 4
@@ -247,9 +249,24 @@ export function CanvasView({
 
   const frameAll = () => frameArea(computeContentBounds(layout.lanes, layout))
 
+  const frameStart = (area: Rect, first: PositionedCard | undefined): CanvasCamera => {
+    const whole = frameArea(area)
+    const isReadable = !isReader || stageSize.width >= PHONE_MAX_STAGE_WIDTH || whole.zoom >= READABLE_ZOOM
+    if (isReadable || !first) return whole
+    const middle = (insets.top + stageSize.height - insets.bottom) / 2
+    return {
+      zoom: PHONE_START_ZOOM,
+      x: insets.left - first.x * PHONE_START_ZOOM,
+      y: Math.min(middle - (first.y + first.height / 2) * PHONE_START_ZOOM, insets.top - area.y * PHONE_START_ZOOM),
+    }
+  }
+
+  const frameFirstCard = () => frameStart(computeContentBounds(layout.lanes, layout), layout.nodes[0])
+
   const openingCamera = (): CanvasCamera => {
+    if (isReader) return frameFirstCard()
     const whole = frameAll()
-    if (isReader || whole.zoom >= READABLE_ZOOM) return whole
+    if (whole.zoom >= READABLE_ZOOM) return whole
     const bounds = computeContentBounds(layout.lanes, layout)
     return {
       zoom: READABLE_ZOOM,
@@ -269,6 +286,12 @@ export function CanvasView({
     const whole = frameAll()
     fittedCamera.current = whole
     travelTo(whole)
+  }
+
+  const showStart = () => {
+    const start = frameFirstCard()
+    fittedCamera.current = isSameCamera(start, frameAll()) ? start : null
+    travelTo(start)
   }
 
   const refitUntouched = () => {
@@ -311,7 +334,7 @@ export function CanvasView({
       fitAll()
     } else if (lane) {
       setPlace({ flowId, cardKey: null })
-      travelTo(frameArea(lane))
+      travelTo(frameStart(lane, layout.nodes.find((node) => node.flowId === flowId)))
     } else {
       onSelectFlow(flowId)
     }
@@ -362,7 +385,7 @@ export function CanvasView({
     if (selectedFlowId !== previous.selectedFlowId) {
       setFocusSession(null)
       setPlace(null)
-      fitAll()
+      showStart()
       return
     }
     if (layout === previous.layout) return

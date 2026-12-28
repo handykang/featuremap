@@ -9,6 +9,7 @@ export interface ReaderPayload {
   theme: ThemeSetting
   home?: string
   logo?: string
+  button?: { label: string; href: string }
 }
 
 export type BundlePayload =

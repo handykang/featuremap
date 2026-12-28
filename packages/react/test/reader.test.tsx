@@ -10,6 +10,36 @@ import { makeReplayDocument, REPLAY } from './replay-fixture'
 
 const DEVELOPER_WORDS = ['5W1H', 'agent', 'codeRefs', 'guards', 'src/login.ts', '육하원칙', '미확인', 'Unverified']
 
+function useScreenWidth(width: number) {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        matches: width <= Number(/max-width: ([\d.]+)px/.exec(query)?.[1] ?? 0),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  )
+}
+
+function makeTwoScreenDocument(): FeatureMapDocument {
+  const base = makeDocument()
+  const [flow] = base.flows
+  const card = { id: 'login', title: 'Login', views: { web: { image: 'login-web.png' }, phone: { image: 'login-phone.png' } } }
+  return {
+    ...base,
+    meta: {
+      ...base.meta,
+      frame: 'desktop',
+      columns: [
+        { key: 'web', label: '컴퓨터', kind: 'web' },
+        { key: 'phone', label: '휴대폰', kind: 'web', frame: 'phone' },
+      ],
+    },
+    flows: [{ ...flow!, cards: [card], edges: [] }],
+  }
+}
+
 function makeDocument({ lang = 'ko', replays = [] }: { lang?: 'ko' | 'en'; replays?: FeatureMapDocument['replays'] } = {}): FeatureMapDocument {
   const base = makeReplayDocument(replays)
   const [flow] = base.flows
@@ -25,7 +55,7 @@ function makeDocument({ lang = 'ko', replays = [] }: { lang?: 'ko' | 'en'; repla
         cards: [
           {
             ...login,
-            conditions: { what: '이름을 적는다', when: '처음 왔을 때', why: 'src/login.ts' },
+            conditions: { what: '이름을 적는다', when: '처음 왔을 때', where: '오른쪽 위 단추', why: 'src/login.ts' },
             agent: { codeRefs: ['src/login.ts'], guards: ['src/login.ts'] },
           },
           ...others,
@@ -58,6 +88,7 @@ describe('reader mode', () => {
     expect(card.getByText('이 화면에서 하는 일')).toBeInTheDocument()
     expect(card.getByText('이름을 적는다')).toBeInTheDocument()
     expect(card.getByText('처음 왔을 때')).toBeInTheDocument()
+    expect(card.getByRole('heading', { name: '어디서 여나요' }).nextSibling).toHaveTextContent('오른쪽 위 단추')
     for (const word of DEVELOPER_WORDS) expect(document.body).not.toHaveTextContent(word)
   })
 
@@ -67,6 +98,40 @@ describe('reader mode', () => {
     expect(screen.queryByText('이 화면에서 하는 일')).not.toBeInTheDocument()
     expect(screen.queryByText('언제 보이나요')).not.toBeInTheDocument()
     expect(screen.queryByText('여기서 갈 수 있는 화면')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [390, 'login-phone.png'],
+    [1440, 'login-web.png'],
+  ])('opens a card at %ipx with %s', (width, image) => {
+    useScreenWidth(width)
+    show({ document: makeTwoScreenDocument(), defaultSelectedCardId: 'login', resolveImageUrl: (path) => path })
+
+    expect(within(screen.getByRole('dialog', { name: 'Login' })).getByRole('img', { name: 'Login 화면' })).toHaveAttribute('src', image)
+  })
+
+  it('writes flow titles as they are', () => {
+    show()
+
+    expect(screen.getAllByText('Main').some((title) => title.classList.contains('uppercase'))).toBe(false)
+  })
+
+  it('closes the card when the tour starts from the top bar', () => {
+    const onLinkStateChange = vi.fn()
+    show({ document: makeDocument({ replays: [REPLAY] }), defaultSelectedCardId: 'home', onLinkStateChange })
+
+    click('순서대로 보기')
+
+    expect(onLinkStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ cardId: null, replayId: REPLAY.id }))
+  })
+
+  it('goes back to the list after a tour that started there', () => {
+    show({ document: makeDocument({ replays: [REPLAY] }), defaultView: 'list' })
+    click('순서대로 보기')
+
+    click(VIEWER_TEXT.ko('closeReplay'))
+
+    expect(screen.getByRole('tab', { name: '목록', selected: true })).toBeInTheDocument()
   })
 
   it('has no developer tools', () => {
