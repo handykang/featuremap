@@ -103,3 +103,72 @@ it('goes on writing at the end of the text with append, and replaces it without'
 
   expect((await readFile(path.join(root, 'written.txt'), 'utf8')).replace(/\s+/g, ' ')).toBe('첫 줄 둘째 줄!|새 글|문단 하나 문단 둘?')
 })
+
+interface Typing {
+  selector: string
+  value: string
+  append?: boolean
+}
+
+async function recordTyping(typings: Typing[]) {
+  const root = await makeMap()
+  const written = path.join(root, 'written.json')
+  const steps = typings.map(
+    ({ selector, ...typing }) =>
+      `{ card: 'form', title: 'Type', type: (page) => page.locator(${JSON.stringify(selector)}), ...${JSON.stringify(typing)} }`,
+  )
+  await writeFile(
+    path.join(root, 'featuremap.capture.mjs'),
+    `import { writeFileSync } from 'node:fs'
+    export default {
+      launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL },
+      replays: { editor: { title: 'Editor', path: '/editor', viewport: { width: 640, height: 640 }, steps: [
+        ${steps.join(',\n')},
+        { card: 'done', title: 'Done', click: (page) => page.getByRole('button'), after: async (page) => writeFileSync(${JSON.stringify(written)}, await page.title()) },
+      ] } },
+    }`,
+  )
+  const io = { stdout: () => undefined, stderr: () => undefined, now: () => new Date('2026-12-27T00:00:00Z'), cwd: root }
+  await recordCommand(['featuremap.json', '--base-url', site.url], io)
+  return JSON.parse(await readFile(written, 'utf8')) as string[]
+}
+
+it.concurrent('writes in the paragraph a step points at, not elsewhere in the editor', async () => {
+  const written = await recordTyping([
+    { selector: '#editor p:nth-child(1)', value: ' 하나', append: true },
+    { selector: '#editor p:nth-child(2)', value: '!', append: true },
+    { selector: '#editor p:nth-child(3)', value: 'New' },
+    { selector: '#editor p:nth-child(4)', value: '?', append: true },
+    { selector: '#editor p:nth-child(5)', value: 'Was empty', append: true },
+  ])
+
+  expect(written.slice(0, 6)).toEqual(['First 하나', 'Second bold!', 'New', 'Ask @Kim?', 'Was empty', 'Last'])
+})
+
+it.concurrent('still writes through a whole editor, its frame, a label and a form that empties itself', async () => {
+  const written = await recordTyping([
+    { selector: '#editor', value: '1', append: true },
+    { selector: '#frame', value: '2', append: true },
+    { selector: '#mail', value: '.kr', append: true },
+    { selector: '#code', value: '7' },
+    { selector: '#message', value: 'Hi\n' },
+  ])
+
+  expect(written.slice(5)).toEqual(['Last12', 'a@example.com.kr', '7', 'Hi'])
+})
+
+it.concurrent('starts a new paragraph after the one a step points at', async () => {
+  const written = await recordTyping([{ selector: '#editor p:nth-child(1)', value: '\nNext', append: true }])
+
+  expect(written.slice(0, 3)).toEqual(['First', 'Next', 'Second bold'])
+})
+
+it.concurrent('goes on when typing leads to another page', async () => {
+  const written = await recordTyping([{ selector: '#search', value: 'Hi\n' }])
+
+  expect(written).toContain('First')
+})
+
+it.concurrent.each(['#locked', '#deaf p'])('fails a step that leaves the text of %s as it was', async (selector) => {
+  await expect(recordTyping([{ selector, value: 'x', append: true }])).rejects.toThrow(/step 1 "Type": the text did not change/)
+})
