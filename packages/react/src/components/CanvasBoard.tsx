@@ -1,36 +1,32 @@
 import type { CardChange, Meta } from '@featuremap/schema/browser'
-import { memo, type ReactNode } from 'react'
-import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { memo, useMemo, type ReactNode } from 'react'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
-import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
-import { mainColumn, pickCover } from '../model/cover'
+import { LABEL_LINE_HEIGHT, type CanvasLayout, type PositionedCard, type PositionedEdge } from '../model/canvas-layout'
+import { findLinkedPath, findStartCards, type LinkedPath } from '../model/linked-path'
 import { isUnmappedLink, stopOf, type StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
-import { useCoverChoice } from '../lib/cover'
-import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
-import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
-import { CardCheckCounts } from './CheckMarks'
-import { CardThumbnail } from './CardThumbnail'
-import { StepNumber } from './StepNumber'
+import { CanvasCardFace } from './CanvasCardFace'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
 
 type ChangeType = CardChange['type']
-type EdgeTone = ChangeType | 'neutral'
+type EdgeTone = ChangeType | 'neutral' | 'linked'
 
 const EDGE_STROKE: Record<EdgeTone, string> = {
   added: 'stroke-emerald-500',
   changed: 'stroke-amber-500',
   removed: 'stroke-rose-500',
-  neutral: 'stroke-zinc-400 dark:stroke-zinc-500/80',
+  neutral: 'stroke-zinc-500 dark:stroke-zinc-400',
+  linked: 'stroke-(--fm-current)',
 }
 
 const EDGE_ARROW: Record<EdgeTone, string> = {
-  neutral: 'fill-zinc-400 dark:fill-zinc-500',
+  neutral: 'fill-zinc-500 dark:fill-zinc-400',
   added: 'fill-[#10b981]',
   changed: 'fill-[#f59e0b]',
   removed: 'fill-[#f43f5e]',
+  linked: 'fill-(--fm-current)',
 }
 
 const EDGE_LABEL: Record<EdgeTone, string> = {
@@ -40,8 +36,11 @@ const EDGE_LABEL: Record<EdgeTone, string> = {
     'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-400/45 dark:bg-amber-950/90 dark:text-amber-300',
   removed:
     'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-400/45 dark:bg-rose-950/90 dark:text-rose-300',
-  neutral: 'border-border-strong bg-card text-secondary-foreground dark:bg-[#141720]',
+  neutral: 'border-zinc-400 bg-card text-foreground dark:border-zinc-500 dark:bg-[#141720]',
+  linked: 'border-(--fm-current) bg-card text-(--fm-current) dark:bg-[#141720]',
 }
+
+const FADED_EDGE_LABEL = 'border-border bg-card text-muted-foreground dark:bg-[#141720]'
 
 const NODE_RING: Record<ChangeType | 'current' | 'plain', string> = {
   current:
@@ -54,13 +53,16 @@ const NODE_RING: Record<ChangeType | 'current' | 'plain', string> = {
   plain: 'border-border shadow-sm hover:border-border-strong',
 }
 
+const CURRENT_OUTLINE = 'outline-solid outline-(--fm-current) [outline-width:var(--fm-edge-on)]'
+
 const SPOTLIGHT_FADE = 'transition-opacity duration-200 motion-reduce:transition-none'
 const DIMMED = 'opacity-15'
 
-type NodeFade = 'none' | 'spotlight' | 'replay-stop' | 'replay-other'
+type NodeFade = 'none' | 'unlinked' | 'spotlight' | 'replay-stop' | 'replay-other'
 
 const NODE_FADE: Record<NodeFade, string | null> = {
   none: null,
+  unlinked: null,
   spotlight: DIMMED,
   'replay-stop': 'transition-none opacity-[calc(1-0.4*var(--fm-replay-stops,1))]',
   'replay-other': 'transition-none opacity-[calc(1-0.8*var(--fm-replay-others,1))]',
@@ -105,10 +107,13 @@ export const CanvasBoard = memo(function CanvasBoard({
   onLeaveCard,
   onSelectCard,
 }: CanvasBoardProps) {
-  const isReader = useIsReader()
+  const starts = useMemo(() => findStartCards(layout), [layout])
+  const linkedKey = !replay && !picking ? currentKey : null
+  const path = useMemo(() => (linkedKey ? findLinkedPath(layout, linkedKey) : null), [layout, linkedKey])
   const fadeOf = (key: string): NodeFade => {
     if (replay) return key === currentKey ? 'none' : replay.stops.has(key) ? 'replay-stop' : 'replay-other'
-    return isSpotlit && currentKey !== key ? 'spotlight' : 'none'
+    if (isSpotlit && currentKey !== key) return 'spotlight'
+    return path && !path.cards.has(key) ? 'unlinked' : 'none'
   }
   const isOnRoute = ({ flowId, from, to }: PositionedEdge) =>
     replay !== null && [from, to].every((cardId) => replay.stops.has(cardKey(flowId, cardId)))
@@ -122,20 +127,18 @@ export const CanvasBoard = memo(function CanvasBoard({
             style={{ left: lane.x, top: lane.y, width: lane.width, height: lane.height }}
           >
             <div
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-[10.5px] font-bold tracking-[0.06em] text-muted-foreground dark:bg-[#141720]',
-                !isReader && 'uppercase',
-              )}
+              data-flow-name=""
+              className="inline-block max-w-full truncate rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-(length:--fm-lane) leading-tight font-bold text-secondary-foreground dark:bg-[#141720]"
             >
               {lane.group ? `${lane.group} · ${lane.title}` : lane.title}
             </div>
           </div>
         ))}
-        <CanvasEdges layout={layout} storyFlow={storyFlow} />
-        <CanvasEdgeLabels edges={layout.edges.filter((edge) => !isOnRoute(edge))} />
+        <CanvasEdges layout={layout} storyFlow={storyFlow} path={path} />
+        <CanvasEdgeLabels edges={layout.edges.filter((edge) => !isOnRoute(edge))} path={path} />
       </div>
       {replay?.trail}
-      <CanvasEdgeLabels edges={layout.edges.filter(isOnRoute)} />
+      <CanvasEdgeLabels edges={layout.edges.filter(isOnRoute)} path={null} />
       {layout.nodes.map((node) => {
         const key = cardKey(node.flowId, node.card.id)
         return (
@@ -147,6 +150,7 @@ export const CanvasBoard = memo(function CanvasBoard({
             step={stopOf(storyFlow, node.card.id)?.step}
             changeType={cardChangesByKey.get(key)?.type}
             isCurrent={currentKey === key}
+            isStart={starts.has(key)}
             fade={fadeOf(key)}
             picking={picking}
             describedBy={describedKey === key ? popoverId : undefined}
@@ -166,7 +170,8 @@ function edgeDash({ key, diffType }: PositionedEdge, storyFlow: StoryFlow | null
   return isUnmappedLink(storyFlow, key) ? '6 6' : undefined
 }
 
-function CanvasEdges({ layout, storyFlow }: { layout: CanvasLayout; storyFlow: StoryFlow | null }) {
+function CanvasEdges({ layout, storyFlow, path }: { layout: CanvasLayout; storyFlow: StoryFlow | null; path: LinkedPath | null }) {
+  const ordered = path ? [...layout.edges].sort((a, b) => Number(path.edges.has(a)) - Number(path.edges.has(b))) : layout.edges
   return (
     <svg
       width={layout.width}
@@ -190,17 +195,22 @@ function CanvasEdges({ layout, storyFlow }: { layout: CanvasLayout; storyFlow: S
           </marker>
         ))}
       </defs>
-      {layout.edges.map((edge) => {
-        const tone = edge.diffType ?? 'neutral'
+      {ordered.map((edge) => {
+        const isLinked = path?.edges.has(edge) ?? false
+        const tone = edge.diffType ?? (isLinked ? 'linked' : 'neutral')
         return (
           <path
             key={edge.key}
             d={edge.path}
             fill="none"
-            strokeWidth={edge.diffType ? 2.2 : 1.75}
             strokeDasharray={edgeDash(edge, storyFlow)}
             markerEnd={`url(#fm-arrow-${tone})`}
-            className={EDGE_STROKE[tone]}
+            data-linked={isLinked || undefined}
+            className={cn(
+              EDGE_STROKE[tone],
+              isLinked ? '[stroke-width:var(--fm-edge-on)]' : '[stroke-width:var(--fm-edge)]',
+              path && !isLinked && 'opacity-20',
+            )}
           />
         )
       })}
@@ -208,20 +218,28 @@ function CanvasEdges({ layout, storyFlow }: { layout: CanvasLayout; storyFlow: S
   )
 }
 
-function CanvasEdgeLabels({ edges }: { edges: readonly PositionedEdge[] }) {
-  return edges.map((edge) => (edge.label ? <CanvasEdgeLabel key={edge.key} edge={edge} /> : null))
+function CanvasEdgeLabels({ edges, path }: { edges: readonly PositionedEdge[]; path: LinkedPath | null }) {
+  return edges.map((edge) => {
+    const isLinked = path?.edges.has(edge) ?? false
+    if (!edge.label) return null
+    return <CanvasEdgeLabel key={edge.key} edge={edge} isLinked={isLinked} isFaded={path !== null && !isLinked} />
+  })
 }
 
-function CanvasEdgeLabel({ edge }: { edge: PositionedEdge }) {
+function CanvasEdgeLabel({ edge, isLinked, isFaded }: { edge: PositionedEdge; isLinked: boolean; isFaded: boolean }) {
+  const tone = edge.diffType ?? (isLinked ? 'linked' : 'neutral')
   return (
     <div
+      data-edge-label=""
       className={cn(
-        'pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold shadow-xs',
-        EDGE_LABEL[edge.diffType ?? 'neutral'],
+        'pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-lg border px-2 py-[3px] text-center text-[12px] font-semibold whitespace-nowrap shadow-xs group-data-[small]/world:opacity-0',
+        isFaded ? FADED_EDGE_LABEL : EDGE_LABEL[tone],
       )}
-      style={{ left: edge.labelX, top: edge.labelY }}
+      style={{ left: edge.labelX, top: edge.labelY, lineHeight: `${LABEL_LINE_HEIGHT}px` }}
     >
-      {edge.diffType === 'added' ? `+ ${edge.label}` : edge.label}
+      {(edge.labelLines ?? [edge.label]).map((line, index) => (
+        <div key={index}>{line}</div>
+      ))}
     </div>
   )
 }
@@ -233,6 +251,7 @@ interface CanvasNodeProps {
   step: number | undefined
   changeType: ChangeType | undefined
   isCurrent: boolean
+  isStart: boolean
   fade: NodeFade
   picking: StoryPicking | null
   describedBy: string | undefined
@@ -249,6 +268,7 @@ const CanvasNode = memo(function CanvasNode({
   step,
   changeType,
   isCurrent,
+  isStart,
   fade,
   picking,
   describedBy,
@@ -257,12 +277,6 @@ const CanvasNode = memo(function CanvasNode({
   onLeaveCard,
   onSelectCard,
 }: CanvasNodeProps) {
-  const coverChoice = useCoverChoice()
-  const cover = pickCover(node.card, meta, coverChoice)
-  const isReader = useIsReader()
-  const t = useViewerText()
-  const primaryRoute = node.card.agent?.routes?.[0] ?? cover.view?.path ?? node.card.views?.[mainColumn(meta)?.key ?? '']?.path ?? t('missingValue')
-
   const storyNumber = picking?.numberByKey.get(nodeKey)
   const activate = (isPath: boolean) => {
     if (picking) picking.pick(node.card.id, isPath ? 'path' : undefined)
@@ -273,6 +287,7 @@ const CanvasNode = memo(function CanvasNode({
     <>
       <BeuiCard
         data-canvas-node="true"
+        data-unlinked={fade === 'unlinked' || undefined}
         size="compact"
         role="button"
         tabIndex={0}
@@ -298,43 +313,23 @@ const CanvasNode = memo(function CanvasNode({
           }
         }}
         className={cn(
-          'absolute flex cursor-pointer flex-col justify-between gap-2 rounded-xl border bg-card p-2.5 text-left transition-[border-color,box-shadow,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+          'group/node absolute flex cursor-pointer flex-col rounded-xl border bg-card p-2 text-left transition-[border-color,box-shadow,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
           NODE_FADE[fade],
           NODE_RING[isCurrent ? 'current' : (changeType ?? 'plain')],
+          isCurrent && CURRENT_OUTLINE,
+          isStart && !isCurrent && !changeType && fade !== 'unlinked' && 'border-foreground/70 ring-1 ring-foreground/70 hover:border-foreground',
         )}
         style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <StepNumber step={step} />
-            {node.card.code && (
-              <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-foreground">
-                {node.card.code}
-              </span>
-            )}
-            <span className="truncate text-[13px] font-semibold tracking-tight text-foreground">{node.card.title}</span>
-          </div>
-          {changeType ? (
-            <DiffStatusBadge type={changeType} className="px-1.5 py-0 text-[10px]" />
-          ) : (
-            <LifecycleBadge lifecycle={node.card.lifecycle} />
-          )}
-        </div>
-
-        <CardThumbnail meta={meta} card={node.card} resolveImageUrl={resolveImageUrl} className={isReader ? 'min-h-0 flex-1' : 'h-[82px]'} />
-
-        <CardCheckCounts cardId={node.card.id} />
-
-        {!isReader && (
-          <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">
-            <div className="flex min-w-0 items-center gap-1 overflow-hidden">
-              {(node.card.conditions?.who ?? []).slice(0, 2).map((key) => (
-                <AudienceBadge key={key} meta={meta} audienceKey={key} />
-              ))}
-            </div>
-            <span className="truncate font-mono text-[10px] text-muted-foreground">{primaryRoute}</span>
-          </div>
-        )}
+        <CanvasCardFace
+          meta={meta}
+          card={node.card}
+          step={step}
+          changeType={changeType}
+          isStart={isStart}
+          isCurrent={isCurrent}
+          resolveImageUrl={resolveImageUrl}
+        />
         {picking && (
           <StoryPickMark number={storyNumber} className="absolute -top-5 -left-5 size-9 text-[16px]" />
         )}

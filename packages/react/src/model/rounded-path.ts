@@ -3,7 +3,7 @@ export interface Point {
   y: number
 }
 
-const CORNER_RADIUS = 8
+const CORNER_RADIUS = 4
 
 function isSamePoint(a: Point, b: Point): boolean {
   return a.x === b.x && a.y === b.y

@@ -78,7 +78,6 @@ const SLOT_EDGE_MARGIN = 16
 const ROW_LEVELS = 1000
 const BELOW_LANE = 1e6
 const ARRIVING_ORDER = 1e4
-const LABEL_HEIGHT = 21
 const BAND_MARGIN = 14
 const OUTER_MARGIN = 14
 const MIN_OUTER_X = 6
@@ -185,20 +184,49 @@ function trackX(columns: ColumnPlan, metrics: GridMetrics, lane: number, col: nu
   return channelX + gap.trackAt(tracks.indexOf(net))
 }
 
+function canInterleaveRows(lane: number, routes: readonly EdgeRoute[]): boolean {
+  return routes.every(({ kind, request: { from, to } }) => {
+    if (from.lane !== lane && to.lane !== lane) return true
+    if (kind === 'around' || kind === 'cross-flow') return false
+    return Math.abs(to.col - from.col) <= 1
+  })
+}
+
+function nextRowStart(
+  row: number,
+  rowStarts: readonly number[],
+  channels: readonly TracedChannel[],
+  colsInRow: (row: number) => ReadonlySet<number>,
+  nodeHeight: number,
+): number {
+  const own = colsInRow(row)
+  const pitch = (index: number) => nodeHeight + (channels[index]?.gap.size ?? 0)
+  return Math.max(
+    ...rowStarts.map((start, index) => {
+      const isSharingColumn = [...colsInRow(index)].some((col) => own.has(col))
+      const isEmpty = own.size === 0 || colsInRow(index).size === 0
+      return start + (isSharingColumn || isEmpty ? pitch(index) : index === row - 1 ? pitch(index) / 2 : 0)
+    }),
+  )
+}
+
 export function planRows(
-  { metrics, lanes }: EdgePlanInput,
+  { metrics, lanes, cards }: EdgePlanInput,
   columns: ColumnPlan,
   places: readonly LanePlace[],
 ): RowPlan {
   const runs = new RunCollector()
   const bandRuns = new RunCollector()
-  const labelledDrops = new Set<string>()
+  const labelledDrops = new Map<string, number>()
   const addRun = (target: RunCollector, key: string, net: string, start: number, end: number) =>
     target.add(key, { net, low: Math.min(start, end), high: Math.max(start, end), order: 0 })
 
   for (const route of columns.routes) {
-    const { from, to, labelWidth } = route.request
-    if (route.kind === 'drop' && labelWidth > 0) labelledDrops.add(channelKey(from.lane, from.row))
+    const { from, to, labelWidth, labelBreadth } = route.request
+    if (route.kind === 'drop' && labelWidth > 0) {
+      const key = channelKey(from.lane, from.row)
+      labelledDrops.set(key, Math.max(labelledDrops.get(key) ?? 0, labelBreadth))
+    }
     if (route.kind !== 'around' && route.kind !== 'cross-flow') continue
     const leaving = trackX(columns, metrics, from.lane, from.col, from.id)
     const arriving = trackX(columns, metrics, to.lane, arrivalChannel(route), from.id)
@@ -219,6 +247,9 @@ export function planRows(
   const lanePlans = lanes.map(({ rows }, lane) => {
     const rowStarts: number[] = []
     const channels: TracedChannel[] = []
+    const isInterleaved = canInterleaveRows(lane, columns.routes)
+    const colsInRow = (row: number) =>
+      new Set(cards.filter((card) => card.lane === lane && card.row === row).map(({ col }) => col))
     let y = 0
     for (let row = 0; row < rows; row += 1) {
       const key = channelKey(lane, row)
@@ -228,11 +259,13 @@ export function planRows(
         minSize: isLast ? metrics.padBottom : metrics.rowGap,
         trackCount: tracks.count,
         before: emptyRoom(tracks, false),
-        after: labelledDrops.has(key) ? labelRoom(LABEL_HEIGHT) : emptyRoom(tracks, isLast),
+        after: labelledDrops.has(key) ? labelRoom(labelledDrops.get(key) ?? 0) : emptyRoom(tracks, isLast),
       })
       rowStarts.push(y)
       channels.push({ gap, tracks })
-      y += metrics.nodeHeight + gap.size
+      const bottom = y + metrics.nodeHeight + gap.size
+      if (isLast) return { rowStarts, channels, height: Math.max(...rowStarts) + metrics.nodeHeight + gap.size }
+      y = isInterleaved ? nextRowStart(row + 1, rowStarts, channels, colsInRow, metrics.nodeHeight) : bottom
     }
     return { rowStarts, channels, height: y }
   })

@@ -40,8 +40,12 @@ const REPLAY_BAR_ROOM = 92
 const STACKED_REPLAY_BAR_ROOM = 128
 export const SCREEN_HEADER_HEIGHT = 40
 export const SCREEN_GAP = 16
-const CARD_ZOOM = 0.85
-const NARROW_CARD_ZOOM = 0.6
+const CARD_ZOOM = 0.7
+const NARROW_CARD_ZOOM = 0.45
+const SMALLEST_CARD_ZOOM = 0.35
+const CARDS_ROOM = 190
+const NARROW_CARDS_ROOM = 120
+const NEXT_ROW_REACH = 2.3
 const OVERVIEW_MAX_ZOOM = 1.2
 const SMALLEST_POINTER = 0.65
 
@@ -78,10 +82,19 @@ function barRoom({ width }: Size): number {
   return width < WIDE_STAGE ? STACKED_REPLAY_BAR_ROOM : REPLAY_BAR_ROOM
 }
 
+function reachBelow(stops: readonly PositionedCard[]): number {
+  const own = stops[0]?.height ?? 0
+  const reaches = stops.slice(1).map((next, index) => next.y + next.height - (stops[index]?.y ?? next.y))
+  return Math.max(own, ...reaches.filter((reach) => reach <= own * NEXT_ROW_REACH))
+}
+
 export function frameReplay({ replay, stops }: ReplayTrack, stage: Size): ReplayFraming {
   const aspect = replay.size.width / replay.size.height
-  const cardZoom = stage.width < WIDE_STAGE ? NARROW_CARD_ZOOM : CARD_ZOOM
-  const cardHeight = (stops[0]?.height ?? 0) * cardZoom
+  const isNarrow = stage.width < WIDE_STAGE
+  const reach = Math.max(1, reachBelow(stops))
+  const fitting = (isNarrow ? NARROW_CARDS_ROOM : CARDS_ROOM) / reach
+  const cardZoom = Math.min(isNarrow ? NARROW_CARD_ZOOM : CARD_ZOOM, Math.max(SMALLEST_CARD_ZOOM, fitting))
+  const cardHeight = reach * cardZoom
   const usableHeight = stage.height - STAGE_MARGIN - barRoom(stage)
   const roomForVideo = usableHeight - SCREEN_HEADER_HEIGHT - SCREEN_GAP - cardHeight
   const width = Math.max(1, Math.min(WIDEST_SCREEN, stage.width - STAGE_MARGIN * 2, roomForVideo * aspect))

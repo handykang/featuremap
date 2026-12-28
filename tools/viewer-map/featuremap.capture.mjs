@@ -6,6 +6,11 @@ async function showOnlyProblems({ page, column }) {
   await page.getByRole('button', { name: '문제 있는 화면만' }).last().click()
 }
 
+async function pickPayment({ page }) {
+  for (let step = 0; step < 5; step += 1) await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('0')
+}
+
 export default {
   launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL },
   waitFor: '[data-featuremap-viewer]',
@@ -19,6 +24,7 @@ export default {
       'phone-list': { path: `${readerUrl}/` },
     }),
     ...(checksUrl && {
+      linked: { path: `${checksUrl}/`, afterOpen: pickPayment },
       checks: { path: `${checksUrl}/` },
       'checks-detail': { path: `${checksUrl}/?view=list&card=payment` },
       'checks-problems': { path: `${checksUrl}/`, afterOpen: showOnlyProblems },

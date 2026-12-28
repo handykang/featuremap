@@ -39,6 +39,19 @@ export function computeContentBounds(rects: ReadonlyArray<Rect>, fallback: Size)
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }
 
+export function coversAnyCard(panel: Rect, cards: readonly Rect[], { panX, panY, zoom }: CanvasViewState): boolean {
+  return cards.some((card) => {
+    const left = panX + card.x * zoom
+    const top = panY + card.y * zoom
+    return (
+      left < panel.x + panel.width &&
+      left + card.width * zoom > panel.x &&
+      top < panel.y + panel.height &&
+      top + card.height * zoom > panel.y
+    )
+  })
+}
+
 export function unionRects(a: Rect, b: Rect): Rect {
   const x = Math.min(a.x, b.x)
   const y = Math.min(a.y, b.y)

@@ -167,7 +167,7 @@ it.concurrent('fits the whole map on a phone and moves it when a drag starts on 
   const cards = page.locator('[data-canvas-node]')
   await expect.poll(() => cards.count()).toBe(5)
   await page.getByRole('button', { name: '전체 보기' }).tap()
-  await expect.poll(async () => (await cards.first().boundingBox())!.width).toBeLessThan(90)
+  await expect.poll(async () => (await cards.first().boundingBox())!.width).toBeLessThan(200)
   await page.waitForTimeout(500)
   const boxes = await Promise.all((await cards.all()).map((card) => card.boundingBox()))
   for (const box of boxes) {

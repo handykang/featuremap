@@ -12,12 +12,16 @@ export function countCheckMarks(checks: readonly ShownCheck[]): Array<{ mark: Ch
   return MARKS_IN_ORDER.map((mark) => ({ mark, count: summary[mark] })).filter(({ count }) => count > 0)
 }
 
+export function findWorstMark(checks: readonly ShownCheck[]): CheckMark | undefined {
+  return countCheckMarks(checks).find(({ mark }) => PROBLEMS.has(mark))?.mark
+}
+
 export function checksOfCard(checks: ShownChecks, cardId: string): readonly ShownCheck[] {
   return (Object.hasOwn(checks, cardId) && checks[cardId]) || NO_CHECKS
 }
 
 export function listProblemCards(checks: ShownChecks, flows: readonly Flow[]): ReadonlySet<string> {
-  const hasProblem = (cardId: string) => countCheckMarks(checksOfCard(checks, cardId)).some(({ mark }) => PROBLEMS.has(mark))
+  const hasProblem = (cardId: string) => findWorstMark(checksOfCard(checks, cardId)) !== undefined
   return new Set(flows.flatMap(({ cards }) => cards.map(({ id }) => id)).filter(hasProblem))
 }
 

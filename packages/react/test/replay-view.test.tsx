@@ -67,6 +67,23 @@ describe('replay on the map', () => {
     expect(world()).toBe(before)
   })
 
+  it('comes back to the same place on a phone, where the replay turns the map', () => {
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(390)
+    const [flow] = doc.flows
+    const cards = flow!.cards.map((card, index) => ({ ...card, position: { col: index * 4, row: 0 } }))
+    show({ document: { ...doc, flows: [{ ...flow!, cards }] } })
+    for (let step = 0; step < 3; step++) key({ key: 'ArrowRight' })
+    advance(2000)
+    const before = world()
+
+    open()
+    advance(1500)
+    expect(world()).not.toBe(before)
+    key({ key: 'Escape' })
+
+    expect(world()).toBe(before)
+  })
+
   it('fades cards by how close they are to the replayed route', () => {
     show()
     open()

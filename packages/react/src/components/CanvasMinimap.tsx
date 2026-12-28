@@ -1,10 +1,12 @@
 import type { CardChange } from '@featuremap/schema/browser'
-import { useMemo, useState, type PointerEvent } from 'react'
+import { Map as MapIcon, Minimize2 } from 'lucide-react'
+import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useCameraValue, type CameraController } from '../lib/hooks/use-canvas-camera'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import type { CanvasLayout } from '../model/canvas-layout'
 import {
   clampToSize,
+  coversAnyCard,
   computeContentBounds,
   computeMinimapTransform,
   computeViewportRect,
@@ -20,6 +22,12 @@ import { cardKey } from '../model/versions'
 import { cn } from '../lib/utils'
 
 const MINIMAP_SIZE: Size = { width: 154, height: 72 }
+const PANEL_SIZE: Size = { width: 176, height: 122 }
+const PANEL_MARGIN = 16
+const STACKED_PANEL_BOTTOM = 68
+const STACKED_MAX_STAGE_WIDTH = 900
+
+type Fold = 'auto' | 'folded' | 'opened'
 
 export interface CanvasMinimapProps {
   layout: CanvasLayout
@@ -44,6 +52,16 @@ export function CanvasMinimap({
     grabX: number
     grabY: number
   } | null>(null)
+  const [fold, setFold] = useState<Fold>('auto')
+  const isFocusMoving = useRef(false)
+  const toggleTo = (next: Fold) => {
+    isFocusMoving.current = true
+    setFold(next)
+  }
+  const takeFocus = (button: HTMLButtonElement | null) => {
+    if (button && isFocusMoving.current) button.focus()
+    if (button) isFocusMoving.current = false
+  }
   const contentBounds = useMemo(() => computeContentBounds(layout.nodes, layout), [layout])
   const viewState = { container: stageSize, panX: x, panY: y, zoom }
   const visibleWorld = computeVisibleWorldRect(viewState)
@@ -51,6 +69,34 @@ export function CanvasMinimap({
     minimapDrag?.transform ??
     computeMinimapTransform(unionRects(contentBounds, visibleWorld), MINIMAP_SIZE)
   const viewportRect = computeViewportRect(minimapTransform, viewState, MINIMAP_SIZE)
+
+  const isAllVisible =
+    visibleWorld.x <= contentBounds.x &&
+    visibleWorld.y <= contentBounds.y &&
+    visibleWorld.x + visibleWorld.width >= contentBounds.x + contentBounds.width &&
+    visibleWorld.y + visibleWorld.height >= contentBounds.y + contentBounds.height
+  const isHidden = isAllVisible && !minimapDrag
+  const panelBottom = stageSize.width < STACKED_MAX_STAGE_WIDTH ? STACKED_PANEL_BOTTOM : PANEL_MARGIN
+  const panel = { x: stageSize.width - PANEL_MARGIN - PANEL_SIZE.width, y: stageSize.height - panelBottom - PANEL_SIZE.height, ...PANEL_SIZE }
+  if (isHidden && fold === 'folded') setFold('auto')
+  if (!isHidden && !minimapDrag && fold === 'auto' && !camera.isFlying() && coversAnyCard(panel, layout.nodes, viewState)) setFold('folded')
+  if (isHidden) return null
+  if (fold === 'folded') {
+    return (
+      <button
+        ref={takeFocus}
+        type="button"
+        data-canvas-ui="true"
+        aria-expanded={false}
+        aria-label={t('openMinimap')}
+        title={t('openMinimap')}
+        onClick={() => toggleTo('opened')}
+        className="glass absolute right-4 bottom-[68px] z-20 grid size-9 cursor-pointer place-items-center rounded-xl text-secondary-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @min-[900px]:bottom-4"
+      >
+        <MapIcon aria-hidden className="size-4" />
+      </button>
+    )
+  }
 
   const minimapPoint = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -116,11 +162,24 @@ export function CanvasMinimap({
   return (
     <div
       data-canvas-ui="true"
-      className="glass absolute bottom-[120px] left-4 z-20 flex w-[176px] flex-col gap-1.5 rounded-xl p-2.5 @min-[900px]:bottom-[68px]"
+      className="glass absolute right-4 bottom-[68px] z-20 flex w-[176px] flex-col gap-1.5 rounded-xl p-2.5 @min-[900px]:bottom-4"
     >
       <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
         <span>{t('minimap')}</span>
-        <span className="font-mono tabular-nums">{layout.nodes.length}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="font-mono tabular-nums">{layout.nodes.length}</span>
+          <button
+            ref={takeFocus}
+            type="button"
+            aria-expanded
+            aria-label={t('foldMinimap')}
+            title={t('foldMinimap')}
+            onClick={() => toggleTo('folded')}
+            className="-my-1 grid size-6 cursor-pointer place-items-center rounded-md outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Minimize2 aria-hidden className="size-3" />
+          </button>
+        </span>
       </div>
       <div
         data-testid="canvas-minimap"

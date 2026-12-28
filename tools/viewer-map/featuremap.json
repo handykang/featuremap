@@ -46,11 +46,35 @@
             "codeRefs": [
               "packages/react/src/components/CanvasView.tsx",
               "packages/react/src/components/CanvasBoard.tsx",
-              "packages/react/src/components/CardThumbnail.tsx",
+              "packages/react/src/components/CanvasCardFace.tsx",
               "packages/react/src/components/TopControlBar.tsx",
               "packages/react/src/components/SidebarNav.tsx",
               "packages/react/src/components/CardImage.tsx",
-              "packages/react/src/components/badges.tsx"
+              "packages/react/src/components/badges.tsx",
+              "packages/react/src/components/CanvasMinimap.tsx"
+            ]
+          }
+        },
+        {
+          "id": "linked",
+          "title": "고른 카드의 길",
+          "position": {
+            "col": 2,
+            "row": 0
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/CanvasBoard.tsx",
+              "packages/react/src/components/CanvasCardFace.tsx",
+              "packages/react/src/model/linked-path.ts"
             ]
           }
         },
@@ -163,7 +187,7 @@
           "agent": {
             "codeRefs": [
               "packages/react/src/components/CoverColumnSelect.tsx",
-              "packages/react/src/components/CardThumbnail.tsx"
+              "packages/react/src/components/CanvasCardFace.tsx"
             ]
           }
         },
@@ -232,7 +256,8 @@
               "packages/react/src/components/CanvasView.tsx",
               "packages/react/src/components/CanvasBoard.tsx",
               "packages/react/src/components/SidebarStories.tsx",
-              "packages/react/src/components/StepNumber.tsx"
+              "packages/react/src/components/StepNumber.tsx",
+              "packages/react/src/components/CanvasCardFace.tsx"
             ]
           }
         },
@@ -321,7 +346,8 @@
             "codeRefs": [
               "packages/react/src/components/CheckMarks.tsx",
               "packages/react/src/components/CanvasBoard.tsx",
-              "packages/react/src/components/CanvasView.tsx"
+              "packages/react/src/components/CanvasView.tsx",
+              "packages/react/src/components/CanvasCardFace.tsx"
             ]
           }
         },
@@ -447,6 +473,10 @@
         {
           "from": "checks",
           "to": "checks-list"
+        },
+        {
+          "from": "canvas",
+          "to": "linked"
         }
       ]
     }

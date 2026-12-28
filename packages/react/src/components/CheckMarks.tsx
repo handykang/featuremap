@@ -4,10 +4,13 @@ import type { ReactNode } from 'react'
 import { useCardChecks } from '../lib/checks'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
-import { countCheckMarks, type CheckMark } from '../model/checks'
+import { countCheckMarks, findWorstMark, type CheckMark } from '../model/checks'
 import type { ViewerTextKey } from '../model/viewer-text'
 
 const MOST_LABELS_ON_CARD = 3
+const LABEL_ROOM_ON_CARD = 13
+const LATIN_WIDTH = 0.55
+const FIRST_WIDE_CHAR = '\u1100'
 
 const MARKS: Record<CheckMark, { icon: LucideIcon; label: ViewerTextKey; className: string }> = {
   passed: { icon: SquareCheck, label: 'checkPassed', className: 'text-emerald-700 dark:text-emerald-300' },
@@ -18,12 +21,14 @@ const MARKS: Record<CheckMark, { icon: LucideIcon; label: ViewerTextKey; classNa
   unknownFreshness: { icon: FileQuestion, label: 'checkUnknownFreshness', className: 'text-muted-foreground' },
 }
 
+const widthInEms = (text: string) => [...text].reduce((sum, char) => sum + (char >= FIRST_WIDE_CHAR ? 1 : LATIN_WIDTH), 0)
+
 export function CheckLabel({ mark, count, isLabelHidden = false }: { mark: CheckMark; count?: number; isLabelHidden?: boolean }): ReactNode {
   const t = useViewerText()
   const { icon: Icon, label, className } = MARKS[mark]
   return (
-    <span data-check-mark={mark} title={t(label)} className={cn('inline-flex shrink-0 items-center gap-1 text-[10.5px] leading-tight font-semibold whitespace-nowrap tabular-nums', className)}>
-      <Icon aria-hidden className="size-3" />
+    <span data-check-mark={mark} title={t(label)} className={cn('inline-flex shrink-0 items-center gap-1 text-(length:--fm-check,10.5px) leading-tight font-semibold whitespace-nowrap tabular-nums', className)}>
+      <Icon aria-hidden className="size-(--fm-check-icon,12px)" />
       <span className={isLabelHidden ? 'sr-only' : undefined}>{t(label)}</span>
       {count !== undefined && <span>{count}</span>}
     </span>
@@ -45,6 +50,18 @@ export function CardCheckCounts({ cardId }: { cardId: string }): ReactNode {
   const t = useViewerText()
   const checks = useCardChecks(cardId)
   if (!checks) return null
-  if (checks.length === 0) return <div className="text-[10.5px] leading-tight text-muted-foreground">{t('noScenarios')}</div>
-  return <CheckCounts checks={checks} mostLabels={MOST_LABELS_ON_CARD} />
+  if (checks.length === 0) return <div className="truncate text-(length:--fm-check,10.5px) leading-tight text-muted-foreground">{t('noScenarios')}</div>
+  const width = countCheckMarks(checks).reduce((sum, { mark }) => sum + widthInEms(t(MARKS[mark].label)), 0)
+  return <CheckCounts checks={checks} mostLabels={width > LABEL_ROOM_ON_CARD ? 0 : MOST_LABELS_ON_CARD} />
+}
+
+export function CardProblemMark({ cardId }: { cardId: string }): ReactNode {
+  const mark = findWorstMark(useCardChecks(cardId) ?? [])
+  if (!mark) return null
+  const { icon: Icon, className } = MARKS[mark]
+  return (
+    <span aria-hidden data-card-problem={mark} className={cn('hidden text-(length:--fm-tag) group-data-[small]/world:block', className)}>
+      <Icon className="size-[1.45em]" strokeWidth={2.75} />
+    </span>
+  )
 }

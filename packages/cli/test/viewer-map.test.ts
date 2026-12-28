@@ -20,6 +20,8 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
     expect(plan.map(({ cardId, column }) => `${cardId} ${column}`)).toEqual([
       'canvas desktop',
       'canvas phone',
+      'linked desktop',
+      'linked phone',
       'list desktop',
       'detail desktop',
       'reader desktop',
