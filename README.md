@@ -163,12 +163,12 @@ Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.
 
 ```sh
-featuremap validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [--json]
+featuremap validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [checks options] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
-featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [--format json|md]
-featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
-featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
+featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [checks options] [--format json|md]
+featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
+featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
@@ -177,6 +177,7 @@ featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 
 affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]...
+checks options: [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]... [--config <file>]
 reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
@@ -186,7 +187,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references. `--story` lists the cards of a saved story in step order, with the step number and column.
 
 - **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json` and `stories/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
-- **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
+- **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). With `--checks` it also shows [what was tried on each screen](#see-the-records-in-the-viewer). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
 - **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
 - **affected** and **pr-table** find the screens a branch changes and put them in the pull request. See [Before you open a pull request](#before-you-open-a-pull-request).
 - **record** and **video** replay a flow on the map. See [Replay a flow](#replay-a-flow).
@@ -409,7 +410,8 @@ screens not captured: 2
       "ranAt": "2026-01-02T09:00:00Z",
       "actual": "The receipt opened",
       "result": "passed",
-      "environment": "staging"
+      "environment": "staging",
+      "commit": "0f1e2d3c4b5a69788796a5b4c3d2e1f001234567"
     }
   ]
 }
@@ -418,6 +420,7 @@ screens not captured: 2
 ```sh
 featuremap validate examples/multi-file --checks checks.json
 featuremap query examples/multi-file --card payment --checks checks.json --format md
+featuremap dev examples/multi-file --checks checks.json
 ```
 
 ```
@@ -430,9 +433,40 @@ scenarios with a run of their current version: 1/2 (1 passed, 0 failed, 0 blocke
 - `--checks` can be given more than once, and the files are read as one. A run with the same `id` and content counts once; the same `id` with other content is an error. The same scenario version in two files counts once when it is identical, but twice in one file is always an error.
 - `validate --checks` also fails for a card, scenario or scenario version that does not exist. For cards it looks only at the current version of a scenario. When a card leaves the map, move its scenarios and runs to a file you no longer pass.
 - Edges have no id, so a scenario finds its edge by `from` and `to`. No edge, or more than one, is a warning with the possible labels: the record stays and the exit code is 0. A scenario that stays on its card needs no edge.
-- `query --checks` adds `checks` to each card and a total to the result. `validate --checks --json` adds `checks` with the counts and `unlinkedScenarios`.
+- `query --checks` adds `checks` to each card and a total to the result. `validate --checks --json` adds `checks` with the counts, `unlinkedScenarios`, `staleScenarios` and `unknownFreshness`.
 
-Only `validate` and `query` read the file, and only with `--checks`. `build` never reads or copies it. You can keep it next to the map, but not in `flows/`, `versions/`, `replays/` or `stories/`, where every JSON file is part of the map. Do not write names of people or personal data in it.
+The file is read only when you pass `--checks`, by `validate`, `query`, `dev` and `build`. You can keep it next to the map, but not in `flows/`, `versions/`, `replays/` or `stories/`, where every JSON file is part of the map. Do not write names of people or personal data in it.
+
+### Has the code changed since the run?
+
+A pass from last month says little if the code changed last week. Write the commit you tried in the run as `commit`: the full output of `git rev-parse HEAD`, not a short one. Commit your work before you try it, or the edits you had not committed are missing from the record.
+
+`--checks` then compares that commit with the code you have now, including files you have not committed. It looks at the `agent.codeRefs` of both cards of the scenario (`from` and `to`), because the expected result usually shows on the second one. The mark is worked out each time and never written to the file. It stands next to `passed`, `failed` or `blocked` and does not replace it. The exit code does not change.
+
+- **Stale:** a file of one of the two cards changed. The changed files are listed. When the change is taken back, the mark goes away.
+- **Cannot tell:** never shown as up to date, always with the reason.
+
+| `reason` | Meaning |
+| --- | --- |
+| `no-commit` | The run has no `commit`. `ranAt` is not used to guess: the app you tried may have been built from older code. |
+| `commit-not-found` | The commit is not in this repository. In a shallow clone (the default in CI), fetch the full history. |
+| `no-repository` | The code is not in a Git repository, or Git cannot open it (missing, or it refuses a folder owned by another user). |
+| `no-code-refs` | One of the cards has no `agent.codeRefs`. |
+| `unmatched-code-refs` | One of the `agent.codeRefs` matches no file. |
+
+If the code is in another repository, pass `--repo <folder>`. `--ignore`, `--shared` and the `affected` settings of `featuremap.capture.mjs` work as in [`affected`](#before-you-open-a-pull-request); that file runs as code. As there, imports are not followed: name shared code with `--shared`.
+
+### See the records in the viewer
+
+`dev --checks` and `build --checks` show the records on the map:
+
+- A canvas card counts what passed, failed, was blocked or has no run, and what is stale. Every mark has its own icon, so you do not need the color.
+- An open card lists each scenario with the expected and the actual result, the time, the reason it was blocked and the last result of an earlier version.
+- A filter in the sidebar keeps only the cards with something failed, blocked, without a run or stale. A record whose age cannot be told is marked, but is not counted as a problem.
+
+The marks belong to the current version and are hidden while an earlier one is open. `dev` updates when a checks file changes; after a code change, refresh the page.
+
+**A page built with `--checks` contains your notes.** Do not publish it if they are only for the team. `--reader` pages are public, so `--reader` together with `--checks` is an error and nothing is written.
 
 ## Before you open a pull request
 

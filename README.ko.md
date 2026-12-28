@@ -163,12 +163,12 @@ export function Flows() {
 `<path>` 는 JSON 파일 또는 `featuremap.config.json` 이 있는 디렉터리입니다.
 
 ```sh
-featuremap validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [--json]
+featuremap validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [checks options] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
-featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [--format json|md]
-featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
-featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
+featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [checks options] [--format json|md]
+featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
+featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
@@ -177,6 +177,7 @@ featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 
 affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]...
+checks options: [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]... [--config <file>]
 reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
@@ -185,7 +186,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **diff**: 두 버전(또는 버전과 `current`)을 비교해 추가·삭제·변경된 flow, 카드, 엣지를 보고합니다. 변경 카드는 `conditions` 5W1H 필드별, `views` 컬럼별, `lifecycle`, `agent` 변경을 나열합니다.
 - **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다. `--story` 는 저장한 스토리의 카드를 단계 순서대로, 단계 번호와 컬럼을 붙여 보여 줍니다.
 - **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json`, `stories/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다.
-- **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다.
+- **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. `--checks` 를 붙이면 [화면마다 해 본 동작](#뷰어에서-기록-보기)도 보여 줍니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다.
 - **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
 - **affected**, **pr-table**: 브랜치가 바꾼 화면을 찾아 PR 에 넣을 표를 만듭니다. [PR 을 열기 전에](#pr-을-열기-전에)를 보세요.
 - **record**, **video**: 흐름을 지도 위에서 재생합니다. [흐름 재생하기](#흐름-재생하기)를 보세요.
@@ -401,7 +402,8 @@ screens not captured: 2
       "ranAt": "2026-01-02T09:00:00Z",
       "actual": "The receipt opened",
       "result": "passed",
-      "environment": "staging"
+      "environment": "staging",
+      "commit": "0f1e2d3c4b5a69788796a5b4c3d2e1f001234567"
     }
   ]
 }
@@ -410,6 +412,7 @@ screens not captured: 2
 ```sh
 featuremap validate examples/multi-file --checks checks.json
 featuremap query examples/multi-file --card payment --checks checks.json --format md
+featuremap dev examples/multi-file --checks checks.json
 ```
 
 ```
@@ -422,9 +425,40 @@ scenarios with a run of their current version: 1/2 (1 passed, 0 failed, 0 blocke
 - `--checks` 는 여러 번 쓸 수 있고, 여러 파일을 하나로 읽습니다. 실행의 `id` 와 내용이 같으면 한 번만 세고, `id` 는 같은데 내용이 다르면 오류입니다. 같은 시나리오 버전이 두 파일에 똑같이 있으면 한 번만 세고, 한 파일에 두 번 있으면 항상 오류입니다.
 - `validate --checks` 는 없는 카드, 없는 시나리오, 없는 시나리오 버전도 오류로 알립니다. 카드는 시나리오의 현재 버전만 검사합니다. 카드가 지도에서 없어지면 그 시나리오와 실행을 `--checks` 로 넘기지 않는 파일로 옮기세요.
 - 연결선에는 id 가 없어서 `from` 과 `to` 로 찾습니다. 연결선이 없거나 여러 개면 후보의 이름과 함께 경고합니다. 기록은 그대로 읽고 종료 코드는 0 입니다. 같은 카드에 머무는 시나리오는 연결선이 없어도 됩니다.
-- `query --checks` 는 카드마다 `checks` 를, 결과에 합계를 더합니다. `validate --checks --json` 은 개수와 `unlinkedScenarios` 가 든 `checks` 를 더합니다.
+- `query --checks` 는 카드마다 `checks` 를, 결과에 합계를 더합니다. `validate --checks --json` 은 개수와 `unlinkedScenarios`, `staleScenarios`, `unknownFreshness` 가 든 `checks` 를 더합니다.
 
-이 파일은 `validate` 와 `query` 가 `--checks` 를 받았을 때만 읽습니다. `build` 는 읽지도 복사하지도 않습니다. 지도 옆에 두어도 되지만 `flows/`, `versions/`, `replays/`, `stories/` 안에는 두지 마세요. 그 안의 JSON 은 모두 지도의 일부로 읽습니다. 사람 이름이나 개인정보는 적지 마세요.
+이 파일은 `validate`, `query`, `dev`, `build` 가 `--checks` 를 받았을 때만 읽습니다. 지도 옆에 두어도 되지만 `flows/`, `versions/`, `replays/`, `stories/` 안에는 두지 마세요. 그 안의 JSON 은 모두 지도의 일부로 읽습니다. 사람 이름이나 개인정보는 적지 마세요.
+
+### 해 본 뒤에 코드가 바뀌었는지
+
+지난달에 통과했어도 지난주에 코드가 바뀌었다면 믿기 어렵습니다. 실행에 그때의 커밋을 `commit` 으로 적으세요. 짧은 값이 아니라 `git rev-parse HEAD` 의 전체 값입니다. 커밋한 뒤에 해 보세요. 커밋하지 않은 코드로 해 보면 그 내용이 기록에 남지 않습니다.
+
+그러면 `--checks` 가 그 커밋과 지금 코드를 비교합니다. 아직 커밋하지 않은 파일도 봅니다. 기대한 결과는 보통 도착한 화면에 나타나므로 시나리오의 두 카드(`from`, `to`)의 `agent.codeRefs` 를 모두 봅니다. 낡음 표시는 읽을 때마다 계산하고 파일에 적지 않습니다. `passed`, `failed`, `blocked` 옆에 따로 붙고 그 결과를 바꾸지 않습니다. 종료 코드도 그대로입니다.
+
+- **낡음:** 두 카드 중 하나의 파일이 바뀌었습니다. 바뀐 파일을 함께 보여 줍니다. 변경을 되돌리면 표시도 없어집니다.
+- **알 수 없음:** 최신이라고 하지 않고 이유를 보여 줍니다.
+
+| `reason` | 뜻 |
+| --- | --- |
+| `no-commit` | 실행에 `commit` 이 없습니다. 해 본 앱이 더 예전 코드로 만든 것일 수 있어 `ranAt` 으로 짐작하지 않습니다. |
+| `commit-not-found` | 이 저장소에 없는 커밋입니다. 얕은 복제(CI 의 기본값)라면 전체 기록을 받으세요. |
+| `no-repository` | 코드가 Git 저장소에 없거나 Git 이 열지 못했습니다(Git 이 없음, 다른 사용자가 소유한 폴더). |
+| `no-code-refs` | 두 카드 중 하나에 `agent.codeRefs` 가 없습니다. |
+| `unmatched-code-refs` | `agent.codeRefs` 중 맞는 파일이 없는 것이 있습니다. |
+
+코드가 다른 저장소에 있으면 `--repo <폴더>` 를 붙이세요. `--ignore`, `--shared` 와 `featuremap.capture.mjs` 의 `affected` 설정은 [`affected`](#pr-을-열기-전에) 와 똑같이 동작합니다. 설정 파일은 코드로 실행됩니다. import 를 따라가지 않는 점도 같으니 공용 코드는 `--shared` 로 알려 주세요.
+
+### 뷰어에서 기록 보기
+
+`dev --checks` 와 `build --checks` 는 기록을 지도 위에 보여 줍니다.
+
+- 캔버스 카드에 통과, 실패, 막힘, 기록 없음, 낡음의 개수가 나옵니다. 표시마다 아이콘이 달라 색을 몰라도 구분됩니다.
+- 카드를 열면 시나리오마다 기대한 결과와 실제 결과, 시각, 막힌 이유, 예전 버전의 마지막 결과가 나옵니다.
+- 사이드바의 **문제 있는 화면만** 은 실패, 막힘, 기록 없음, 낡음이 있는 카드만 남깁니다. 낡았는지 알 수 없는 기록은 표시만 하고 문제로 세지 않습니다.
+
+표시는 현재 버전의 것이라 예전 버전을 보는 동안에는 숨깁니다. `dev` 는 확인 기록 파일이 바뀌면 바로 갱신합니다. 코드를 바꾼 뒤에는 페이지를 새로 고치세요.
+
+**`--checks` 로 만든 페이지에는 적은 내용이 들어 있습니다.** 팀만 볼 내용이라면 공개하지 마세요. `--reader` 페이지는 공개용이라 `--reader` 와 `--checks` 를 함께 쓰면 오류를 내고 아무것도 만들지 않습니다.
 
 ## PR 을 열기 전에
 

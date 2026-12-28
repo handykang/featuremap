@@ -19,6 +19,7 @@ export type EdgeStyle = 'orthogonal' | 'curved'
 
 export const CANVAS_NODE_WIDTH = 264
 export const CANVAS_NODE_HEIGHT = 188
+export const CANVAS_NODE_HEIGHT_WITH_CHECKS = 208
 const COL_GAP = 136
 const ROW_GAP = 64
 const LANE_PAD_X = 28
@@ -32,9 +33,8 @@ const LATIN_CHAR_WIDTH = 6.3
 const WIDE_CHAR_WIDTH = 10
 const FIRST_WIDE_CHAR = '\u1100'
 
-const GRID_METRICS: GridMetrics = {
+const GRID_METRICS: Omit<GridMetrics, 'nodeHeight'> = {
   nodeWidth: CANVAS_NODE_WIDTH,
-  nodeHeight: CANVAS_NODE_HEIGHT,
   colGap: COL_GAP,
   rowGap: ROW_GAP,
   padLeft: LANE_PAD_X,
@@ -192,6 +192,7 @@ export function computeCanvasLayout(
   flows: Flow[],
   edgeChangesByKey: ReadonlyMap<string, EdgeChange>,
   edgeStyle: EdgeStyle = 'orthogonal',
+  nodeHeight = CANVAS_NODE_HEIGHT,
 ): CanvasLayout {
   if (flows.length === 0) {
     return { width: 960, height: 540, lanes: [], nodes: [], edges: [] }
@@ -201,7 +202,7 @@ export function computeCanvasLayout(
   const flowEdges = flows.flatMap((flow) => listFlowEdges(flow, edgeChangesByKey))
   const edges = connectCards(flowEdges, cards)
   const plan: EdgePlanInput = {
-    metrics: GRID_METRICS,
+    metrics: { ...GRID_METRICS, nodeHeight },
     lanes: flows.map((_, lane) => {
       const own = cards.filter((card) => card.lane === lane)
       return {
@@ -262,7 +263,7 @@ export function computeCanvasLayout(
         x: (lanes[lane]?.x ?? 0) + columns.colX(lane, col),
         y: (lanes[lane]?.y ?? 0) + LANE_PAD_TOP + rows.rowY(lane, row),
         width: CANVAS_NODE_WIDTH,
-        height: CANVAS_NODE_HEIGHT,
+        height: nodeHeight,
       },
     ]),
   )

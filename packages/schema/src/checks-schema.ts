@@ -26,6 +26,10 @@ const runFields = {
   actual: RequiredTextSchema,
   environment: ShotSchema.shape.environment,
   build: ShotSchema.shape.build,
+  commit: z
+    .string()
+    .regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, 'must be the full commit SHA, as git rev-parse HEAD prints it')
+    .optional(),
 }
 
 export const ScenarioRunSchema = z.discriminatedUnion('result', [

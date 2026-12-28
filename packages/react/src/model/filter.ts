@@ -6,6 +6,7 @@ import {
   type Flow,
   type QueryMatch,
 } from '@featuremap/schema/browser'
+import { sourceCardId } from './story-flow'
 import { cardKey, type VersionViewModel } from './versions'
 import { VIEWER_TEXT, type ViewerText } from './viewer-text'
 
@@ -14,6 +15,7 @@ export interface FlowFilterOptions {
   selectedAudience: string | null
   onlyChanged: boolean
   cardChangesByKey: ReadonlyMap<string, CardChange>
+  onlyCardIds?: ReadonlySet<string> | null
 }
 
 export interface SearchCardEntry {
@@ -73,6 +75,7 @@ export function filterFlowsForView(flows: Flow[], options: FlowFilterOptions): F
     flow,
     cards: flow.cards.filter((card) => {
       if (!cardMatchesAudience(card, options.selectedAudience)) return false
+      if (options.onlyCardIds && !options.onlyCardIds.has(sourceCardId(card.id))) return false
       return !options.onlyChanged || options.cardChangesByKey.has(cardKey(flow.id, card.id))
     }),
   }))

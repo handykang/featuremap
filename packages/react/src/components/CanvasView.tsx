@@ -13,7 +13,14 @@ import {
   type ReactNode,
 } from 'react'
 import { dotGapOnScreen, frameRect, zoomAt, type CanvasCamera, type Insets } from '../model/canvas-camera'
-import { computeCanvasLayout, type CanvasLayout, type EdgeStyle, type PositionedCard } from '../model/canvas-layout'
+import {
+  CANVAS_NODE_HEIGHT,
+  CANVAS_NODE_HEIGHT_WITH_CHECKS,
+  computeCanvasLayout,
+  type CanvasLayout,
+  type EdgeStyle,
+  type PositionedCard,
+} from '../model/canvas-layout'
 import { acceptsCanvasShortcut, resolveCanvasShortcut, type CanvasShortcut } from '../model/canvas-shortcuts'
 import {
   hasVisibleCard,
@@ -35,6 +42,7 @@ import { useReplayCamera } from '../lib/hooks/use-replay-camera'
 import type { ReplayControls, ReplaySession } from '../lib/hooks/use-replay-session'
 import { useCameraValue, useCanvasCamera, type CameraController } from '../lib/hooks/use-canvas-camera'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useAreChecksShown } from '../lib/checks'
 import { useCoverChoice } from '../lib/cover'
 import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
@@ -211,9 +219,10 @@ export function CanvasView({
 
   const visibleChanges = isDiffEnabled ? cardChangesByKey : NO_CHANGES
   const visibleEdgeChanges = isDiffEnabled ? edgeChangesByKey : NO_CHANGES
+  const nodeHeight = useAreChecksShown() ? CANVAS_NODE_HEIGHT_WITH_CHECKS : CANVAS_NODE_HEIGHT
   const layout = useMemo(
-    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle),
-    [flows, visibleEdgeChanges, edgeStyle],
+    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, nodeHeight),
+    [flows, visibleEdgeChanges, edgeStyle, nodeHeight],
   )
   const cards = useMemo(
     () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),

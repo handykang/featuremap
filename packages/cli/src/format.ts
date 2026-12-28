@@ -1,16 +1,16 @@
 import type {
   CardChange,
-  CardCheck,
   ChecksSummary,
   EdgeChange,
   FeatureMapDiff,
   FieldChange,
   FieldChanges,
   FlowChange,
+  JudgedCheck,
   QueryMatch,
   QueryResult,
 } from '@featuremap/schema'
-import { describeCandidates, type CheckedQueryResult } from './checks.js'
+import { describeCandidates, describeStaleFiles, describeUnknownFreshness, type CheckedQueryResult } from './checks.js'
 
 function show(value: unknown): string {
   if (value === undefined) return '_(none)_'
@@ -91,7 +91,18 @@ function describeRunShare({ scenarios, withCurrentRun, passed, failed, blocked }
   return `scenarios with a run of their current version: ${withCurrentRun}/${scenarios}${results}`
 }
 
-function edgeNote({ edge }: CardCheck): string[] {
+function describeStaleShare({ withCurrentRun, stale, unknownFreshness }: ChecksSummary): string[] {
+  if (withCurrentRun === 0) return []
+  return [`runs that are stale because the code changed after them: ${stale}${unknownFreshness > 0 ? ` (cannot tell for ${unknownFreshness})` : ''}`]
+}
+
+function freshnessNote({ freshness }: JudgedCheck): string[] {
+  if (freshness?.status === 'stale') return [`**stale**, the code changed after this run: ${describeStaleFiles(freshness.files)}`]
+  if (freshness?.status === 'unknown') return [`cannot tell whether the code changed after this run: ${describeUnknownFreshness(freshness)}`]
+  return []
+}
+
+function edgeNote({ edge }: JudgedCheck): string[] {
   if (edge.status === 'linked') return edge.label ? [`edge: "${edge.label}"`] : []
   if (edge.status === 'missing') return ['edge: none on the map']
   return [`edge: one of ${describeCandidates(edge.candidates)}`]
@@ -102,7 +113,7 @@ function describeRunPlace({ environment, build }: { environment?: string; build?
   return parts.length > 0 ? ` (${parts.join(', ')})` : ''
 }
 
-function checkLines(check: CardCheck): string[] {
+function checkLines(check: JudgedCheck): string[] {
   const { earlierRun } = check
   const details = [
     ...(check.given ? [`given: ${check.given}`] : []),
@@ -110,6 +121,7 @@ function checkLines(check: CardCheck): string[] {
     ...(check.actual ? [`actual: ${check.actual}`] : []),
     ...(check.reason ? [`reason: ${check.reason}`] : []),
     ...(check.ranAt ? [`ran at: ${check.ranAt}${describeRunPlace(check)}`] : []),
+    ...freshnessNote(check),
     ...edgeNote(check),
     ...(earlierRun
       ? [
@@ -125,7 +137,7 @@ function checkLines(check: CardCheck): string[] {
   return [`- **${check.verdict}** \`${check.id}\` (version ${check.version}) → ${check.to}: ${check.action}`, ...details.map((line) => `  - ${line}`)]
 }
 
-function matchLines(match: QueryMatch & { checks?: CardCheck[] }): string[] {
+function matchLines(match: QueryMatch & { checks?: JudgedCheck[] }): string[] {
   const conditions = match.conditions
   const lines = [`## ${match.title} (\`${match.id}\`) — ${match.flowTitle}`]
   if (match.subtitle) lines.push(match.subtitle)
@@ -153,6 +165,6 @@ function matchLines(match: QueryMatch & { checks?: CardCheck[] }): string[] {
 
 export function formatQueryMarkdown(result: QueryResult | CheckedQueryResult): string {
   const header = `# featuremap query: ${result.total} card${result.total === 1 ? '' : 's'}`
-  const share = 'checks' in result ? ['', describeRunShare(result.checks)] : []
+  const share = 'checks' in result ? ['', describeRunShare(result.checks), ...describeStaleShare(result.checks)] : []
   return `${[header, ...share, '', ...result.matches.flatMap(matchLines)].join('\n').trimEnd()}\n`
 }

@@ -9,6 +9,7 @@ import {
   type FeatureMapDocument,
   type Flow,
   type HiddenField,
+  type ShownChecks,
   type ValidationIssue,
 } from '@featuremap/schema'
 
@@ -27,7 +28,7 @@ export interface ReaderPayload {
 }
 
 export type BundlePayload =
-  | { ok: true; document: FeatureMapDocument; assetBase: string; title: string; reader?: ReaderPayload }
+  | { ok: true; document: FeatureMapDocument; assetBase: string; title: string; reader?: ReaderPayload; checks?: ShownChecks }
   | { ok: false; issues: ValidationIssue[] }
 
 export interface LoadedBundle {
@@ -117,7 +118,9 @@ export async function loadBundle(targetPath: string, isReader = false): Promise<
   }
 }
 
-export function toPayload(bundle: LoadedBundle, assetBase: string, options: { title?: string; reader?: ReaderPayload } = {}): BundlePayload {
-  const { title = bundle.document.meta.name, reader } = options
-  return { ok: true, document: bundle.document, assetBase, title, ...(reader ? { reader } : {}) }
+type PayloadOptions = { title?: string } & ({ reader: ReaderPayload; checks?: undefined } | { reader?: undefined; checks?: ShownChecks })
+
+export function toPayload(bundle: LoadedBundle, assetBase: string, options: PayloadOptions = {}): BundlePayload {
+  const { title = bundle.document.meta.name, reader, checks } = options
+  return { ok: true, document: bundle.document, assetBase, title, ...(reader ? { reader } : {}), ...(checks ? { checks } : {}) }
 }

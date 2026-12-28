@@ -8,6 +8,8 @@ const USUAL_BASES = ['origin/HEAD', 'origin/main', 'origin/master', 'main', 'mas
 
 const VARIABLES_THAT_NAME_A_REPOSITORY = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_OBJECT_DIRECTORY']
 
+export class NoRepositoryError extends UsageError {}
+
 export interface Repository {
   top: string
   folder: string
@@ -41,7 +43,7 @@ async function openAt(start: string, env?: NodeJS.ProcessEnv): Promise<Repositor
 
 export async function openRepository(root: string, command: string, hint = ''): Promise<Repository> {
   return openAt(root).catch((error: unknown) => {
-    throw new UsageError(`featuremap ${command} needs a Git repository: ${reasonOf(error)}${hint}`)
+    throw new NoRepositoryError(`featuremap ${command} needs a Git repository: ${reasonOf(error)}${hint}`)
   })
 }
 
@@ -61,7 +63,7 @@ export async function locateInRepository({ top }: Repository, folder: string): P
   return relative.split(path.sep).join('/')
 }
 
-function findSha({ git }: Repository, name: string): Promise<string | null> {
+export function findSha({ git }: Repository, name: string): Promise<string | null> {
   return git('rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`).then(lineIn, () => null)
 }
 

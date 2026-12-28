@@ -92,6 +92,7 @@ export function App() {
         <FeatureMapViewer
           key={revision}
           document={shown.document}
+          checks={shown.checks}
           resolveImageUrl={resolveImageUrl}
           {...viewerDefaults}
           {...presentation}

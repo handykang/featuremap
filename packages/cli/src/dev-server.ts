@@ -6,6 +6,7 @@ import path from 'node:path'
 import { FeatureMapValidationError, formatIssue, resolveTarget, STORIES_DIR_NAME, type ValidationIssue } from '@featuremap/schema'
 import { renderIndexHtml, toReaderPage } from './index-html.js'
 import { collectAssetReferences, loadBundle, resolveAssetPath, toPayload, type BundlePayload } from './bundle.js'
+import { loadShownChecks, type ChecksRequest } from './checks.js'
 import { logoName, toReaderPayload, type ReaderOptions } from './reader-options.js'
 import { createSettledReload } from './settled-reload.js'
 import { resolveViewerDir } from './viewer-dir.js'
@@ -39,8 +40,10 @@ export interface DevServerOptions {
   portExplicit: boolean
   host: string
   reader?: ReaderOptions
+  checks?: ChecksRequest
   pollIntervalMs?: number
   onReload?: (payload: BundlePayload) => void
+  onChecksWarning?: (text: string) => void
 }
 
 export interface DevServer {
@@ -61,11 +64,14 @@ function toIssues(error: unknown): ValidationIssue[] {
   return [{ path: '', message: error instanceof Error ? error.message : String(error) }]
 }
 
-async function loadPayload(target: string, reader: ReaderOptions | undefined): Promise<BundlePayload> {
+async function loadPayload({ target, reader, checks }: DevServerOptions, warn: (text: string) => void): Promise<BundlePayload> {
   try {
-    return toPayload(await loadBundle(target, reader !== undefined), ASSET_PREFIX, {
-      ...(reader ? { reader: toReaderPayload(reader, `${DEV_PREFIX}/`) } : {}),
-    })
+    const bundle = await loadBundle(target, reader !== undefined)
+    return toPayload(
+      bundle,
+      ASSET_PREFIX,
+      reader ? { reader: toReaderPayload(reader, `${DEV_PREFIX}/`) } : { checks: await loadShownChecks(checks, bundle.document, warn) },
+    )
   } catch (error) {
     return { ok: false, issues: toIssues(error) }
   }
@@ -82,9 +88,10 @@ async function watchedFiles(target: string): Promise<string[]> {
   return files
 }
 
-async function signature(target: string): Promise<string> {
+async function signature({ target, checks }: DevServerOptions): Promise<string> {
   const parts: string[] = []
-  for (const file of await watchedFiles(target)) {
+  const checksFiles = checks?.files.map((file) => path.resolve(checks.cwd, file)) ?? []
+  for (const file of [...(await watchedFiles(target)), ...checksFiles]) {
     const info = await stat(file).catch(() => null)
     parts.push(`${file}:${info ? `${info.mtimeMs}:${info.size}` : 'missing'}`)
   }
@@ -138,13 +145,18 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
 
   const clients = new Set<http.ServerResponse>()
   let readerFiles: ReadonlySet<string | null> = new Set()
+  let lastWarning = ''
+  const warnOnce = (text: string) => {
+    if (text !== lastWarning) options.onChecksWarning?.(text)
+    lastWarning = text
+  }
   const load = async () => {
-    const payload = await loadPayload(options.target, options.reader)
+    const payload = await loadPayload(options, warnOnce)
     if (payload.ok) readerFiles = new Set(collectAssetReferences(payload.document).map((file) => resolveAssetPath(root, file)))
     return payload
   }
   const reload = await createSettledReload<BundlePayload>({
-    readSignature: () => signature(options.target),
+    readSignature: () => signature(options),
     load,
     onReload: (payload) => {
       options.onReload?.(payload)
@@ -161,6 +173,11 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     })
   })
 
+  async function latestPayload(): Promise<BundlePayload> {
+    const settled = reload.current()
+    return options.checks && settled.ok ? loadPayload(options, warnOnce) : settled
+  }
+
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const method = req.method ?? 'GET'
     if (method !== 'GET' && method !== 'HEAD') {
@@ -171,7 +188,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
 
     if (pathname === `${DEV_PREFIX}/data.json`) {
       res.writeHead(200, { 'content-type': MIME['.json']!, 'cache-control': 'no-store' })
-      res.end(method === 'HEAD' ? undefined : JSON.stringify(reload.current()))
+      res.end(method === 'HEAD' ? undefined : JSON.stringify(await latestPayload()))
       return
     }
     if (pathname === `${DEV_PREFIX}/events`) {

@@ -301,6 +301,94 @@
               "packages/react/src/components/ReaderFlowMenu.tsx"
             ]
           }
+        },
+        {
+          "id": "checks",
+          "title": "해 본 동작, 캔버스",
+          "position": {
+            "col": 0,
+            "row": 4
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/CheckMarks.tsx",
+              "packages/react/src/components/CanvasBoard.tsx",
+              "packages/react/src/components/CanvasView.tsx"
+            ]
+          }
+        },
+        {
+          "id": "checks-detail",
+          "title": "해 본 동작, 상세 패널",
+          "position": {
+            "col": 1,
+            "row": 4
+          },
+          "views": {
+            "desktop": {
+              "path": "/?view=list&card=payment"
+            },
+            "phone": {
+              "path": "/?view=list&card=payment"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/CardChecks.tsx",
+              "packages/react/src/components/CheckMarks.tsx",
+              "packages/react/src/components/DetailDrawer.tsx"
+            ]
+          }
+        },
+        {
+          "id": "checks-problems",
+          "title": "해 본 동작, 문제 있는 화면만",
+          "position": {
+            "col": 2,
+            "row": 4
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/SidebarChecks.tsx",
+              "packages/react/src/components/SidebarNav.tsx"
+            ]
+          }
+        },
+        {
+          "id": "checks-list",
+          "title": "해 본 동작, 목록",
+          "position": {
+            "col": 3,
+            "row": 4
+          },
+          "views": {
+            "desktop": {
+              "path": "/?view=list"
+            },
+            "phone": null
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/CheckMarks.tsx",
+              "packages/react/src/components/ListView.tsx"
+            ]
+          }
         }
       ],
       "edges": [
@@ -343,6 +431,22 @@
         {
           "from": "reader-story",
           "to": "reader-story-list"
+        },
+        {
+          "from": "canvas",
+          "to": "checks"
+        },
+        {
+          "from": "checks",
+          "to": "checks-detail"
+        },
+        {
+          "from": "checks",
+          "to": "checks-problems"
+        },
+        {
+          "from": "checks",
+          "to": "checks-list"
         }
       ]
     }

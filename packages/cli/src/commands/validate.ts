@@ -8,7 +8,15 @@ import {
   type FeatureMapDocument,
   type ValidationIssue,
 } from '@featuremap/schema'
-import { describeChecks, describeEdgeWarnings, loadChecksOption, reportChecks } from '../checks.js'
+import {
+  CHECKS_OPTIONS,
+  describeChecks,
+  describeEdgeWarnings,
+  describeFreshnessWarnings,
+  judgeChecks,
+  parseChecksOptions,
+  reportChecks,
+} from '../checks.js'
 import { formatCoverage, measureCoverage } from '../coverage.js'
 import { describeStaleCodeRefs, findStaleCodeRefs } from '../git/affected.js'
 import { requirePath, type CliIo } from '../io.js'
@@ -39,9 +47,8 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
     args,
     allowPositionals: true,
     options: {
-      repo: { type: 'string' },
       coverage: { type: 'boolean', default: false },
-      checks: { type: 'string', multiple: true },
+      ...CHECKS_OPTIONS,
       json: { type: 'boolean', default: false },
     },
   })
@@ -49,7 +56,8 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
 
   try {
     const doc = await loadFeatureMap(target)
-    const loadedChecks = await loadChecksOption(values.checks, doc, io)
+    const request = await parseChecksOptions(values, target, { command: 'validate', cwd: io.cwd }, ['repo'])
+    const judged = request && (await judgeChecks(request, doc))
     const { root } = await resolveTarget(target)
     const summary = summarize(doc)
     const staleCodeRefs =
@@ -57,7 +65,7 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
         ? undefined
         : await findStaleCodeRefs(doc, root, values.repo && path.resolve(io.cwd, values.repo), 'validate')
     const coverage = values.coverage ? await measureCoverage(doc, root) : undefined
-    const checks = loadedChecks && reportChecks(loadedChecks, doc)
+    const checks = judged && reportChecks(judged, doc)
     if (values.json) {
       io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs, coverage, checks }, null, 2)}\n`)
     } else {
@@ -67,7 +75,7 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
       if (coverage) io.stdout(formatCoverage(coverage, doc.meta))
       if (checks) io.stdout(describeChecks(checks))
       io.stderr(describeStaleCodeRefs('these codeRefs match no file in the repository:', staleCodeRefs ?? []))
-      if (checks) io.stderr(describeEdgeWarnings(checks))
+      if (checks) io.stderr(describeEdgeWarnings(checks) + describeFreshnessWarnings(checks))
     }
     return 0
   } catch (error) {

@@ -47,7 +47,7 @@ describe('ChecksFileSchema', () => {
     ChecksFileSchema.safeParse({ schemaVersion: 1, scenarios, runs, ...rest }).success
 
   it('accepts a complete file', () => {
-    const run = makeRun({ result: 'blocked', reason: 'No test account', environment: 'staging', build: '12', ranAt: '2026-01-02T18:00:00.250+09:00' })
+    const run = makeRun({ result: 'blocked', reason: 'No test account', environment: 'staging', build: '12', commit: 'a'.repeat(40), ranAt: '2026-01-02T18:00:00.250+09:00' })
 
     expect(accepts([makeScenario({ given: 'Signed in' })], [run], { $schema: './v1-checks.json' })).toBe(true)
   })
@@ -56,6 +56,8 @@ describe('ChecksFileSchema', () => {
     ['a blocked run without a reason', { result: 'blocked' }],
     ['unverified as a written result', { result: 'unverified' }],
     ['an address as the environment', { environment: 'https://example.com' }],
+    ['a short commit, which can become ambiguous', { commit: 'abc1234' }],
+    ['a branch as the commit', { commit: 'main' }],
     ['a day without a time', { ranAt: '2026-01-02' }],
     ['a time without a time zone', { ranAt: '2026-01-02T09:00:00' }],
     ['the name of the person who ran it', { ranBy: 'Someone' }],
@@ -244,6 +246,16 @@ describe('summarizeCardChecks', () => {
     const scenarios = [makeScenario({ version: 2 }), makeScenario(), makeScenario({ id: 'skip' })]
     const checks = listCardChecks('card-a', { scenarios, runs: [makeRun(), makeRun({ id: 'run-2', scenarioId: 'skip' })] }, doc)
 
-    expect(summarizeCardChecks(checks)).toEqual({ scenarios: 2, withCurrentRun: 1, passed: 1, failed: 0, blocked: 0, unverified: 1 })
+    expect(summarizeCardChecks(checks)).toEqual({ scenarios: 2, withCurrentRun: 1, passed: 1, failed: 0, blocked: 0, unverified: 1, stale: 0, unknownFreshness: 0 })
+  })
+
+  it('counts stale runs beside the verdicts, not instead of them', () => {
+    const checks = [
+      { verdict: 'passed', freshness: { status: 'stale' } },
+      { verdict: 'passed', freshness: { status: 'fresh' } },
+      { verdict: 'failed', freshness: { status: 'unknown' } },
+    ] as const
+
+    expect(summarizeCardChecks(checks)).toMatchObject({ passed: 2, failed: 1, stale: 1, unknownFreshness: 1 })
   })
 })

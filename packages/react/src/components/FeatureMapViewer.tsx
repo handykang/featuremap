@@ -1,4 +1,4 @@
-import type { FeatureMapDocument, Replay } from '@featuremap/schema/browser'
+import type { Card, FeatureMapDocument, Replay, ShownChecks } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { buildSearchEntries, filterFlowsForView, withRemovedCards } from '../model/filter'
 import {
@@ -9,6 +9,7 @@ import {
   listVersionOptions,
 } from '../model/versions'
 import type { EdgeStyle } from '../model/canvas-layout'
+import { listProblemCards } from '../model/checks'
 import { listImageColumns } from '../model/cover'
 import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
 import {
@@ -28,6 +29,7 @@ import {
 import type { StoryStep } from '../model/storyline'
 import type { Language } from '../model/viewer-text'
 import { acceptsCanvasShortcut, isStorylineShortcut } from '../model/canvas-shortcuts'
+import { ChecksProvider } from '../lib/checks'
 import { CoverColumnProvider } from '../lib/cover'
 import { useStoryline, type StoryPicking } from '../lib/hooks/use-storyline'
 import { useReplaySession, type ReplayControls } from '../lib/hooks/use-replay-session'
@@ -55,6 +57,7 @@ import { ViewModeToggle } from './ViewModeToggle'
 
 export interface FeatureMapViewerProps {
   document: FeatureMapDocument
+  checks?: ShownChecks
   defaultView?: ViewerMode
   isReader?: boolean
   language?: Language
@@ -88,6 +91,7 @@ export interface FeatureMapViewerProps {
 }
 
 const NO_STORY: readonly string[] = []
+const NO_REMOVED_CARDS: ReadonlyMap<string, Card[]> = new Map()
 
 function findCardSelection(
   document: FeatureMapDocument,
@@ -105,6 +109,7 @@ function findCardSelection(
 
 function ViewerShell({
   document,
+  checks,
   defaultView = 'canvas',
   defaultDiffEnabled = false,
   defaultTargetVersion,
@@ -150,6 +155,7 @@ function ViewerShell({
   const [isSavedPreviewRequested, setSavedPreviewRequested] = useState(defaultStorylineOpen)
   const [selectedAudience, setSelectedAudience] = useState<string | null>(null)
   const [onlyChanged, setOnlyChanged] = useState<boolean>(false)
+  const [isProblemFilterOn, setProblemFilterOn] = useState(false)
   const [selection, setSelection] = useState<StoryPlace | null>(() =>
     findCardSelection(document, defaultSelectedCardId, defaultStorylineStep),
   )
@@ -167,6 +173,7 @@ function ViewerShell({
     setSelection(findCardSelection(document, defaultSelectedCardId, defaultStorylineStep))
     setSelectedAudience(null)
     setOnlyChanged(false)
+    setProblemFilterOn(false)
   }, [document, defaultTargetVersion, defaultBaseVersion, openingFlowId, defaultSelectedCardId, defaultStorylineStep])
 
   useEffect(() => setSavedPreviewRequested(defaultStorylineOpen), [document, defaultStorylineOpen])
@@ -215,14 +222,23 @@ function ViewerShell({
     setCardRequest(null)
   }, [document, defaultStoryKey, defaultStoryOpen, restore])
 
+  const shownChecks = viewModel.targetVersion === document.meta.currentVersion ? (checks ?? null) : null
+  const problemCards = useMemo(() => shownChecks && listProblemCards(shownChecks, viewModel.targetFlows), [shownChecks, viewModel.targetFlows])
+  const onlyCardIds = isProblemFilterOn ? problemCards : null
+  const titleOf = useCallback(
+    (cardId: string) => document.flows.flatMap(({ cards }) => cards).find(({ id }) => id === cardId)?.title ?? cardId,
+    [document],
+  )
+
   const flowFilter = useMemo(
     () => ({
       selectedFlowId,
       selectedAudience,
       onlyChanged: viewModel.isDiffEnabled && onlyChanged,
       cardChangesByKey: boardModel.cardChangesByKey,
+      onlyCardIds,
     }),
-    [viewModel.isDiffEnabled, boardModel, selectedFlowId, selectedAudience, onlyChanged],
+    [viewModel.isDiffEnabled, boardModel, selectedFlowId, selectedAudience, onlyChanged, onlyCardIds],
   )
   const visibleFlows = useMemo(
     () => filterFlowsForView(boardModel.targetFlows, flowFilter),
@@ -250,6 +266,7 @@ function ViewerShell({
     setSelectedFlowId(ALL_FLOWS)
     setSelectedAudience(null)
     setOnlyChanged(false)
+    setProblemFilterOn(false)
     setViewMode('canvas')
     openReplay(replay)
   }
@@ -335,6 +352,7 @@ function ViewerShell({
     setSelectedFlowId(flowId)
     setSelectedAudience(null)
     setOnlyChanged(false)
+    setProblemFilterOn(false)
     setSelection({ flowId, cardId })
   }, [])
 
@@ -345,6 +363,7 @@ function ViewerShell({
       setSelectedFlowId(ALL_FLOWS)
       setSelectedAudience(null)
       setOnlyChanged(false)
+      setProblemFilterOn(false)
     }
     setCardRequest({ cardId: isShown ? shownId : id })
   }
@@ -402,6 +421,15 @@ function ViewerShell({
     versions: versionOptions,
     targetVersion: viewModel.targetVersion,
     baseVersion: viewModel.baseVersion,
+    checks:
+      shownChecks && problemCards
+        ? {
+            checks: Object.values(shownChecks).flat(),
+            problemCount: problemCards.size,
+            onlyProblems: isProblemFilterOn,
+            onToggleOnlyProblems: () => setProblemFilterOn((prev) => !prev),
+          }
+        : null,
     onSelectFlow: setSelectedFlowId,
     onSelectAudience: setSelectedAudience,
     onToggleOnlyChanged: () => setOnlyChanged((prev) => !prev),
@@ -409,7 +437,7 @@ function ViewerShell({
   }
 
   return (
-    <CoverColumnProvider value={columnKey}>
+    <CardFaceProvider columnKey={columnKey} checks={shownChecks}>
       <div
         ref={shellRef}
         data-featuremap-viewer=""
@@ -460,7 +488,7 @@ function ViewerShell({
                 targetVersion={viewModel.targetVersion}
                 baseVersion={viewModel.baseVersion}
                 cardChangesByKey={boardModel.cardChangesByKey}
-                removedCardsByFlow={boardModel.removedCardsByFlow}
+                removedCardsByFlow={onlyCardIds ? NO_REMOVED_CARDS : boardModel.removedCardsByFlow}
                 resolveImageUrl={resolveImageUrl}
                 now={effectiveNow}
                 picking={picking}
@@ -553,6 +581,7 @@ function ViewerShell({
           targetVersion={viewModel.targetVersion}
           baseVersion={viewModel.baseVersion}
           isDiffEnabled={viewModel.isDiffEnabled}
+          titleOf={titleOf}
           isInStory={drawerKey !== null && numberByKey.has(drawerKey)}
           resolveImageUrl={resolveImageUrl}
           onToggleStory={() => {
@@ -602,7 +631,15 @@ function ViewerShell({
           onDiffToggle={setIsDiffEnabled}
         />
       </div>
-    </CoverColumnProvider>
+    </CardFaceProvider>
+  )
+}
+
+function CardFaceProvider({ columnKey, checks, children }: { columnKey: string | null; checks: ShownChecks | null; children: ReactNode }) {
+  return (
+    <ChecksProvider value={checks}>
+      <CoverColumnProvider value={columnKey}>{children}</CoverColumnProvider>
+    </ChecksProvider>
   )
 }
 

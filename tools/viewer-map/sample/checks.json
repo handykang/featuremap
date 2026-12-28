@@ -1,0 +1,199 @@
+{
+  "$schema": "../../../packages/schema/schema/v1-checks.json",
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "open-product",
+      "version": 1,
+      "from": "product-list",
+      "to": "product-detail",
+      "action": "상품 카드를 누른다",
+      "expected": "그 상품의 상세가 열린다"
+    },
+    {
+      "id": "add-to-cart",
+      "version": 1,
+      "from": "product-detail",
+      "to": "cart",
+      "action": "「담기」를 누른다",
+      "expected": "장바구니에 1개가 담긴다"
+    },
+    {
+      "id": "order",
+      "version": 1,
+      "from": "cart",
+      "to": "payment",
+      "given": "상품을 1개 담았다",
+      "action": "「주문하기」를 누른다",
+      "expected": "결제 화면이 열린다"
+    },
+    {
+      "id": "remove-by-zero",
+      "version": 1,
+      "from": "cart",
+      "to": "cart",
+      "action": "수량을 0으로 바꾼다",
+      "expected": "상품이 장바구니에서 빠진다"
+    },
+    {
+      "id": "pay",
+      "version": 1,
+      "from": "payment",
+      "to": "order-done",
+      "given": "주소를 골랐다",
+      "action": "「결제하기」를 누른다",
+      "expected": "주문 번호가 보인다"
+    },
+    {
+      "id": "pay-twice",
+      "version": 1,
+      "from": "payment",
+      "to": "order-done",
+      "action": "「결제하기」를 빠르게 두 번 누른다",
+      "expected": "주문이 1개만 만들어진다"
+    },
+    {
+      "id": "cancel-payment",
+      "version": 1,
+      "from": "payment",
+      "to": "payment",
+      "action": "카드사 창에서 취소한다",
+      "expected": "결제 화면에 그대로 남는다"
+    },
+    {
+      "id": "back-to-cart",
+      "version": 1,
+      "from": "payment",
+      "to": "cart",
+      "action": "뒤로 간다",
+      "expected": "장바구니가 비어 있다"
+    },
+    {
+      "id": "back-to-cart",
+      "version": 2,
+      "from": "payment",
+      "to": "cart",
+      "action": "뒤로 간다",
+      "expected": "담은 상품이 그대로 있다"
+    },
+    {
+      "id": "keep-shopping",
+      "version": 1,
+      "from": "order-done",
+      "to": "product-list",
+      "action": "「계속 쇼핑하기」를 누른다",
+      "expected": "상품 목록이 열린다"
+    },
+    {
+      "id": "save-receipt",
+      "version": 1,
+      "from": "receipt",
+      "to": "receipt",
+      "action": "「저장」을 누른다",
+      "expected": "영수증 파일이 저장된다"
+    }
+  ],
+  "runs": [
+    {
+      "id": "2025-12-20-open-product",
+      "scenarioId": "open-product",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-20T01:00:00Z",
+      "actual": "머그컵 상세가 열렸다",
+      "result": "passed",
+      "environment": "staging",
+      "build": "2.0.0-rc1"
+    },
+    {
+      "id": "2025-12-20-add-to-cart",
+      "scenarioId": "add-to-cart",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-20T01:05:00Z",
+      "actual": "장바구니 숫자가 1이 됐다",
+      "result": "passed",
+      "environment": "staging",
+      "build": "2.0.0-rc1"
+    },
+    {
+      "id": "2025-12-20-order",
+      "scenarioId": "order",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-20T01:10:00Z",
+      "actual": "결제 화면이 열렸다",
+      "result": "passed",
+      "environment": "staging",
+      "build": "2.0.0-rc1"
+    },
+    {
+      "id": "2025-12-20-remove-by-zero",
+      "scenarioId": "remove-by-zero",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-20T01:12:00Z",
+      "actual": "수량이 1로 돌아가고 상품이 남았다",
+      "result": "failed",
+      "environment": "staging",
+      "build": "2.0.0-rc1"
+    },
+    {
+      "id": "2025-12-20-pay",
+      "scenarioId": "pay",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-20T01:20:00Z",
+      "actual": "주문 번호가 나왔다",
+      "result": "passed",
+      "environment": "staging",
+      "build": "2.0.0-rc1"
+    },
+    {
+      "id": "2025-12-20-pay-twice",
+      "scenarioId": "pay-twice",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-20T01:25:00Z",
+      "actual": "같은 주문이 2개 만들어졌다",
+      "result": "failed",
+      "reason": "누른 뒤에도 단추가 꺼지지 않음",
+      "environment": "staging",
+      "build": "2.0.0-rc1"
+    },
+    {
+      "id": "2025-12-20-cancel-payment",
+      "scenarioId": "cancel-payment",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-20T01:30:00Z",
+      "actual": "카드사 창을 열지 못했다",
+      "result": "blocked",
+      "reason": "연습용 카드가 없음",
+      "environment": "staging",
+      "build": "2.0.0-rc1"
+    },
+    {
+      "id": "2025-12-10-back-to-cart",
+      "scenarioId": "back-to-cart",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-10T01:00:00Z",
+      "actual": "상품이 남아 있었다",
+      "result": "failed",
+      "environment": "local"
+    },
+    {
+      "id": "2025-12-20-keep-shopping",
+      "scenarioId": "keep-shopping",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-20T01:40:00Z",
+      "actual": "상품 목록이 열렸다",
+      "result": "passed",
+      "environment": "staging",
+      "build": "2.0.0-rc1"
+    },
+    {
+      "id": "2025-12-20-save-receipt",
+      "scenarioId": "save-receipt",
+      "scenarioVersion": 1,
+      "ranAt": "2025-12-20T01:45:00Z",
+      "actual": "영수증 그림이 저장됐다",
+      "result": "passed",
+      "environment": "staging",
+      "build": "2.0.0-rc1"
+    }
+  ]
+}

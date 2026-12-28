@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { loadFeatureMap } from '@featuremap/schema'
+import { loadChecks, loadFeatureMap } from '@featuremap/schema'
 import { loadBundle } from '../src/bundle.js'
 import { loadCaptureConfig } from '../src/capture/config.js'
 import { planCaptures } from '../src/capture/plan.js'
@@ -33,6 +33,13 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
       'saved-story-list desktop',
       'reader-story desktop',
       'reader-story-list phone',
+      'checks desktop',
+      'checks phone',
+      'checks-detail desktop',
+      'checks-detail phone',
+      'checks-problems desktop',
+      'checks-problems phone',
+      'checks-list desktop',
     ])
   })
 
@@ -41,6 +48,12 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
     const files = flows.flatMap(({ cards }) => cards.flatMap(({ agent }) => agent?.codeRefs ?? []))
 
     await expect(Promise.all(files.map((file) => stat(path.join(repository, file))))).resolves.toHaveLength(files.length)
+  })
+
+  it('has checks that fit the sample map', async () => {
+    const sample = path.join(viewerMap, 'sample')
+
+    await expect(loadChecks(['checks.json'], await loadFeatureMap(path.join(sample, 'featuremap.json')), sample)).resolves.toMatchObject({ runs: { length: 10 } })
   })
 
   it('opens a sample map whose images are all there', async () => {

@@ -23,18 +23,28 @@ import {
   type Repository,
 } from './repository.js'
 
-export const AFFECTED_OPTIONS = {
-  since: { type: 'string' },
+export const CODE_OPTIONS = {
   repo: { type: 'string' },
   ignore: { type: 'string', multiple: true, default: [] as string[] },
   shared: { type: 'string', multiple: true, default: [] as string[] },
 } as const
 
-export interface AffectedValues {
-  since?: string
+export const AFFECTED_OPTIONS = { since: { type: 'string' }, ...CODE_OPTIONS } as const
+
+export interface CodeValues {
   repo?: string
   ignore: string[]
   shared: string[]
+}
+
+export interface AffectedValues extends CodeValues {
+  since?: string
+}
+
+export interface CodeContext {
+  command: string
+  cwd: string
+  settings: AffectedSettings | undefined
 }
 
 export interface AffectedCard {
@@ -148,42 +158,64 @@ function foldersOfCodeRefs(repository: Repository, mapFolder: string | null): st
   return mapFolder === null ? [repository.folder] : [repository.folder, mapFolder]
 }
 
-export async function reportAffectedCards(
+export interface CodeOfMap {
+  repository: Repository
+  findCardsChangedSince: (sha: string) => Promise<AffectedCards>
+}
+
+export async function openCodeOfMap(
   document: FeatureMapDocument,
   resolved: ResolvedTarget,
-  values: AffectedValues,
-  { command, cwd, settings = {} }: { command: string; cwd: string; settings: AffectedSettings | undefined },
-): Promise<AffectedReport> {
+  values: CodeValues,
+  { command, cwd, settings = {} }: CodeContext,
+  filesBesideCode: readonly string[] = [],
+): Promise<CodeOfMap> {
   const shared = [...(settings.shared ?? []), ...(values.shared.length > 0 ? [{ files: values.shared }] : [])]
   const flowIds = document.flows.map(({ id }) => id)
   assertKnown('flow in the capture config', shared.flatMap(({ flows }) => flows ?? []), flowIds, command)
 
   const repository = await openCode(values.repo && path.resolve(cwd, values.repo), resolved.root, command)
-  const { name, sha } = await findBranchPoint(repository, values.since, command)
-  const [changed, trackedFiles, mapFolder] = await Promise.all([
-    listChangedFiles(repository, sha),
-    listTrackedFiles(repository),
-    locateInRepository(repository, resolved.root),
-  ])
+  const mapFolder = await locateInRepository(repository, resolved.root)
+  const besideCode = new Set(await Promise.all(filesBesideCode.map((file) => locateFile(repository, file))))
   const folders = foldersOfCodeRefs(repository, mapFolder)
   const isMapFile = mapFolder === null ? () => false : recognizeMapFiles(document, resolved, mapFolder)
-  const codeFiles = changed.filter((file) => !isMapFile(file))
-  const ignored = new Set([...(settings.ignore ?? []), ...values.ignore].flatMap((pattern) => filesOfCodeRef(pattern, folders, codeFiles)))
-  const code = {
-    folders,
-    changedFiles: codeFiles.filter((file) => !ignored.has(file)),
-    allFiles: [...trackedFiles, ...codeFiles],
-    shared,
+
+  const findCardsChangedSince = async (sha: string) => {
+    const [changed, trackedFiles] = await Promise.all([listChangedFiles(repository, sha), listTrackedFiles(repository)])
+    const codeFiles = changed.filter((file) => !isMapFile(file) && !besideCode.has(file))
+    const ignored = new Set([...(settings.ignore ?? []), ...values.ignore].flatMap((pattern) => filesOfCodeRef(pattern, folders, codeFiles)))
+    return findAffectedCards(document, {
+      folders,
+      changedFiles: codeFiles.filter((file) => !ignored.has(file)),
+      allFiles: [...trackedFiles, ...codeFiles],
+      shared,
+    })
   }
-  const affected = findAffectedCards(document, code)
+  return { repository, findCardsChangedSince }
+}
+
+async function locateFile(repository: Repository, file: string): Promise<string | null> {
+  const folder = await locateInRepository(repository, path.dirname(file))
+  return folder === null ? null : path.posix.join(folder, path.basename(file))
+}
+
+export function hintAtCodeElsewhere(document: FeatureMapDocument, repo: string | undefined, { top }: Repository, staleCodeRefs: readonly StaleCodeRef[]): string | undefined {
   const codeRefCount = document.flows.flatMap(({ cards }) => cards.flatMap(({ agent }) => agent?.codeRefs ?? [])).length
-  const isCodeElsewhere = values.repo === undefined && codeRefCount > 0 && affected.staleCodeRefs.length === codeRefCount
-  return {
-    since: name,
-    sha,
-    ...affected,
-    ...(isCodeElsewhere ? { hint: `no codeRef matches a file in ${repository.top}: ${REPO_HINT}` } : {}),
-  }
+  const isCodeElsewhere = repo === undefined && codeRefCount > 0 && staleCodeRefs.length === codeRefCount
+  return isCodeElsewhere ? `no codeRef matches a file in ${top}: ${REPO_HINT}` : undefined
+}
+
+export async function reportAffectedCards(
+  document: FeatureMapDocument,
+  resolved: ResolvedTarget,
+  values: AffectedValues,
+  context: CodeContext,
+): Promise<AffectedReport> {
+  const { repository, findCardsChangedSince } = await openCodeOfMap(document, resolved, values, context)
+  const { name, sha } = await findBranchPoint(repository, values.since, context.command)
+  const affected = await findCardsChangedSince(sha)
+  const hint = hintAtCodeElsewhere(document, values.repo, repository, affected.staleCodeRefs)
+  return { since: name, sha, ...affected, ...(hint ? { hint } : {}) }
 }
 
 export async function findStaleCodeRefs(document: FeatureMapDocument, root: string, repo: string, command: string): Promise<StaleCodeRef[]> {
@@ -192,7 +224,7 @@ export async function findStaleCodeRefs(document: FeatureMapDocument, root: stri
   return listStaleCodeRefs(document, foldersOfCodeRefs(repository, mapFolder), files)
 }
 
-function section(heading: string, items: readonly string[]): string {
+export function section(heading: string, items: readonly string[]): string {
   return items.length > 0 ? `! ${heading}\n${items.map((item) => `    ${item}\n`).join('')}` : ''
 }
 
@@ -200,11 +232,15 @@ export function describeStaleCodeRefs(heading: string, staleCodeRefs: readonly S
   return section(heading, staleCodeRefs.map(({ card, codeRef }) => `${card}: ${codeRef}`))
 }
 
+export function describeStaleSharedFiles(staleSharedFiles: readonly string[]): string {
+  return section('may be missed, because these shared patterns match no file:', staleSharedFiles)
+}
+
 export function describeBlindSpots(report: AffectedReport): string {
   return [
     section('may be missed, because these cards have no agent.codeRefs:', report.cardsWithoutCodeRefs),
     describeStaleCodeRefs('may be missed, because these codeRefs match no file:', report.staleCodeRefs),
-    section('may be missed, because these shared patterns match no file:', report.staleSharedFiles),
+    describeStaleSharedFiles(report.staleSharedFiles),
     section(
       'changed, but no card names these files (for shared code, pass --shared <pattern> or choose the cards with capture --card):',
       report.unlinkedFiles,
