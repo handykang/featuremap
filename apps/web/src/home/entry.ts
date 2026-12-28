@@ -32,12 +32,12 @@ function firstSupportedLanguage(languages: readonly string[]): Language {
 
 type DemoVisit = Pick<HomeVisit, 'search' | 'browserLanguages' | 'savedLanguage'>
 
-export function demoLanguage({ search, browserLanguages, savedLanguage }: DemoVisit): Language {
-  return (
-    parseLanguage(new URLSearchParams(search).get(CHOSEN_LANGUAGE_PARAM)) ??
-    parseLanguage(savedLanguage) ??
-    firstSupportedLanguage(browserLanguages)
-  )
+export function chosenLanguage({ search, savedLanguage }: Pick<HomeVisit, 'search' | 'savedLanguage'>): Language | null {
+  return parseLanguage(new URLSearchParams(search).get(CHOSEN_LANGUAGE_PARAM)) ?? parseLanguage(savedLanguage)
+}
+
+export function demoLanguage({ browserLanguages, ...visit }: DemoVisit): Language {
+  return chosenLanguage(visit) ?? firstSupportedLanguage(browserLanguages)
 }
 
 export function resolveRedirect({ page, search, hash, browserLanguages, savedLanguage }: HomeVisit): string | null {

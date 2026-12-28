@@ -6,10 +6,10 @@
 
 [![CI](https://github.com/handykang/featuremap/actions/workflows/ci.yml/badge.svg)](https://github.com/handykang/featuremap/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Live Demo](https://img.shields.io/badge/live%20demo-featuremap.handykang.com-6366f1)](https://featuremap.handykang.com/demo/)
+[![Live Demo](https://img.shields.io/badge/live%20demo-featuremap.handykang.com-6366f1)](https://featuremap.handykang.com/demo/?lang=en)
 [![한국어 README](https://img.shields.io/badge/README-한국어-lightgrey)](README.ko.md)
 
-[**Website**](https://featuremap.handykang.com/) · [**Live Demo**](https://featuremap.handykang.com/demo/) · [Quick Start](#quick-start-60-seconds) · [CLI](#cli-reference) · [Customize](#configuration--customization-guide) · [For AI agents](#for-ai-agents) · [한국어](README.ko.md)
+[**Website**](https://featuremap.handykang.com/) · [**Live Demo**](https://featuremap.handykang.com/demo/?lang=en) · [Quick Start](#quick-start-60-seconds) · [CLI](#cli-reference) · [Customize](#configuration--customization-guide) · [For AI agents](#for-ai-agents) · [한국어](README.ko.md)
 
 <img src="docs/assets/viewer-canvas-dark.webp" alt="featuremap viewer: canvas of PhotoSorter screen cards with a 1.0.0 to 1.1.0 version diff (dark theme)" width="900">
 
