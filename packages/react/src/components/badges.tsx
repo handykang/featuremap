@@ -3,6 +3,7 @@ import type { CardChange, Lifecycle, Meta } from '@featuremap/schema/browser'
 import { AnimatedBadge, type AnimatedBadgeStatus } from '../ui/animated-badge'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
+import type { NoImageReason } from '../model/cover'
 
 const AUDIENCE_TONE_CLASSES: Record<string, string> = {
   neutral: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-white/10 dark:text-zinc-200 dark:border-white/12',
@@ -102,6 +103,20 @@ export function DiffStatusBadge({
     >
       {text}
     </AnimatedBadge>
+  )
+}
+
+export function WithoutImage({ reason, children }: { reason: NoImageReason; children: ReactNode }): ReactNode {
+  const t = useViewerText()
+  return (
+    <div className="relative">
+      <div className="opacity-45">{children}</div>
+      <span className="pointer-events-none absolute inset-0 grid place-items-center">
+        <span className="rounded-md border border-border-strong bg-card px-2 py-1 text-[11px] leading-tight font-semibold whitespace-nowrap text-foreground shadow-xs">
+          {t(reason)}
+        </span>
+      </span>
+    </div>
   )
 }
 

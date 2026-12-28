@@ -232,15 +232,16 @@ export function Select({ value, defaultValue, onValueChange, open: openProp, def
     </SelectContext.Provider>);
 }
 export interface SelectTriggerProps {
+    ariaLabel?: string;
     className?: string;
     children: ReactNode;
 }
-export function SelectTrigger({ className, children }: SelectTriggerProps) {
+export function SelectTrigger({ ariaLabel, className, children }: SelectTriggerProps) {
     const ctx = useSelectContext("SelectTrigger");
     const isTop = ctx.placement === "top";
     const nearRadius = useTransform(ctx.progress, [0, 0.2, 0.4, 1], [TRIGGER_RADIUS, 0, 0, TRIGGER_RADIUS]);
     const rotate = useTransform(ctx.progress, (p) => ctx.reduce ? (ctx.open ? 180 : 0) : Math.min(1, Math.max(0, p)) * 180);
-    return (<motion.button type="button" id={ctx.triggerId} disabled={ctx.disabled} aria-haspopup="listbox" aria-expanded={ctx.open} aria-controls={ctx.listId} onClick={(event) => ctx.setOpen(!ctx.open, false, event.detail === 0)} onKeyDown={(event) => {
+    return (<motion.button type="button" id={ctx.triggerId} disabled={ctx.disabled} aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={ctx.open} aria-controls={ctx.listId} onClick={(event) => ctx.setOpen(!ctx.open, false, event.detail === 0)} onKeyDown={(event) => {
             if (!ctx.open &&
                 (event.key === "ArrowDown" || event.key === "ArrowUp")) {
                 event.preventDefault();

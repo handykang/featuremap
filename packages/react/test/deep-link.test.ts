@@ -2,7 +2,7 @@ import path from 'node:path'
 import { loadFeatureMap } from '@featuremap/schema'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { FeatureMapDocument } from '@featuremap/schema/browser'
-import { applyViewerLink, parseViewerLink, toViewerDefaults, type ViewerLinkState } from '../src/model/deep-link'
+import { applyViewerLink, isSameLinkState, parseViewerLink, toViewerDefaults, type ViewerLinkState } from '../src/model/deep-link'
 
 let doc: FeatureMapDocument
 
@@ -87,6 +87,27 @@ describe('applyViewerLink', () => {
     const restored = parseViewerLink(new URL(applyViewerLink(base, state, doc)).search, doc)
 
     expect(restored).toEqual(state)
+  })
+})
+
+describe('the chosen column', () => {
+  it('travels in the link and leaves it when the choice is automatic again', () => {
+    const columnKey = doc.meta.columns.at(-1)!.key
+    const url = applyViewerLink(base, stateOf({ columnKey }), doc)
+
+    expect(new URL(url).searchParams.get('column')).toBe(columnKey)
+    expect(parseViewerLink(new URL(url).search, doc)).toEqual(stateOf({ columnKey }))
+    expect(toViewerDefaults(stateOf({ columnKey })).defaultColumnKey).toBe(columnKey)
+    expect(applyViewerLink(url, stateOf(), doc)).toBe(base)
+  })
+
+  it('is ignored when the map has no such column', () => {
+    expect(parseViewerLink('?column=nope', doc)).toEqual(stateOf())
+  })
+
+  it('makes two link states different', () => {
+    expect(isSameLinkState(stateOf({ columnKey: 'web' }), stateOf())).toBe(false)
+    expect(isSameLinkState(stateOf({ columnKey: null }), stateOf())).toBe(true)
   })
 })
 

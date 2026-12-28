@@ -1,10 +1,12 @@
 import type { CardChange, Meta } from '@featuremap/schema/browser'
-import { memo, useMemo, type ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { MISSING_FIELD_LABEL } from '../model/agent-context'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
+import { mainColumn, pickCover } from '../model/cover'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
+import { useCoverChoice } from '../lib/cover'
 import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
@@ -242,13 +244,10 @@ const CanvasNode = memo(function CanvasNode({
   onLeaveCard,
   onSelectCard,
 }: CanvasNodeProps) {
-  const primaryColumn = useMemo(
-    () => meta.columns.find((column) => column.kind === 'web') ?? meta.columns[0],
-    [meta.columns],
-  )
-  const view = primaryColumn ? node.card.views?.[primaryColumn.key] : undefined
+  const coverChoice = useCoverChoice()
+  const cover = pickCover(node.card, meta, coverChoice)
   const isReader = useIsReader()
-  const primaryRoute = node.card.agent?.routes?.[0] ?? view?.path ?? MISSING_FIELD_LABEL
+  const primaryRoute = node.card.agent?.routes?.[0] ?? cover.view?.path ?? node.card.views?.[mainColumn(meta)?.key ?? '']?.path ?? MISSING_FIELD_LABEL
 
   const storyNumber = picking?.numberByKey.get(nodeKey)
   const activate = (isPath: boolean) => {

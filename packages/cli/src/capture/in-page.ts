@@ -19,6 +19,12 @@ export function areFontsAndImagesReady(): boolean {
   )
 }
 
+export function loadEveryImage(): boolean {
+  const images = [...document.images]
+  for (const image of images) image.loading = 'eager'
+  return images.every(({ complete }) => complete)
+}
+
 export async function decodeInPage(images: Array<string | null>) {
   const toDataUrl = (blob: Blob) =>
     new Promise<string>((resolve, reject) => {

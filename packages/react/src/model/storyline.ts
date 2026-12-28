@@ -1,4 +1,5 @@
 import type { Card, CardChange, Column, Edge, Flow, Meta } from '@featuremap/schema/browser'
+import { listImageColumns, pickCover, type Cover } from './cover'
 import { cardKey, type VersionViewModel } from './versions'
 import { VIEWER_TEXT, type ViewerText } from './viewer-text'
 
@@ -99,7 +100,8 @@ export interface StoryPanel {
 }
 
 export interface StoryPanelOptions {
-  column: Column | undefined
+  meta: Meta
+  columnKey: string | null
   isShowingChanges: boolean
   isShowingBefore: boolean
   targetVersion: string
@@ -107,24 +109,27 @@ export interface StoryPanelOptions {
 }
 
 export function listStoryColumns(steps: readonly StoryStep[], meta: Meta): Column[] {
-  return meta.columns.filter((column) =>
-    steps.some(({ card, baseCard }) => card.views?.[column.key]?.image ?? baseCard?.views?.[column.key]?.image),
+  return listImageColumns(
+    steps.flatMap(({ card, baseCard }) => (baseCard ? [card, baseCard] : [card])),
+    meta,
   )
 }
 
-function frameOf(card: Card, column: Column | undefined, text: ViewerText): StoryFrame {
-  const view = column ? card.views?.[column.key] : undefined
+function frameOf(cover: Cover, text: ViewerText): StoryFrame {
+  if (cover.status === 'image') return { image: cover.image, caption: undefined, emptyText: '' }
+  const { column, view, status } = cover
   return {
-    image: view?.image,
+    image: undefined,
     caption: undefined,
-    emptyText: view === null && column ? text('notOn', { surface: column.label }) : (view?.path ?? text('noImage')),
+    emptyText: view === null && column ? text('notOn', { surface: column.label }) : (view?.path ?? text(status)),
   }
 }
 
 function framesOf({ card, baseCard, changeType }: StoryStep, options: StoryPanelOptions, text: ViewerText): StoryFrame[] {
-  const after = frameOf(card, options.column, text)
+  const cover = pickCover(card, options.meta, { columnKey: options.columnKey })
+  const after = frameOf(cover, text)
   if (!options.isShowingBefore || changeType !== 'changed' || !baseCard) return [after]
-  const before = frameOf(baseCard, options.column, text)
+  const before = frameOf(pickCover(baseCard, options.meta, { columnKey: cover.column?.key }), text)
   if (!before.image || !after.image || before.image === after.image) return [after]
   return [
     { ...before, caption: `v${options.baseVersion}` },

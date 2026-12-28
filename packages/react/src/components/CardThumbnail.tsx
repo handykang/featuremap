@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import type { Card, Meta } from '@featuremap/schema/browser'
 import { AppWindow } from 'lucide-react'
+import { useCoverChoice } from '../lib/cover'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
-import { primaryViewImage } from '../model/card-navigator'
-import { listReaderImages } from '../model/reader'
+import { pickCover } from '../model/cover'
+import { WithoutImage } from './badges'
+import { CardImage } from './CardImage'
 import { WireframeMock } from './WireframeMock'
 
 export interface CardThumbnailProps {
@@ -13,23 +15,22 @@ export interface CardThumbnailProps {
   card: Card
   resolveImageUrl?: (path: string) => string
   isCompact?: boolean
+  isTiny?: boolean
   className?: string
 }
 
-export function CardThumbnail({ meta, card, resolveImageUrl, isCompact = true, className }: CardThumbnailProps): ReactNode {
+export function CardThumbnail({ meta, card, resolveImageUrl, isCompact = true, isTiny, className }: CardThumbnailProps): ReactNode {
   const t = useViewerText()
   const isReader = useIsReader()
-  const image = isReader ? listReaderImages(card, meta)[0]?.path : primaryViewImage(card, meta)
-  if (image && resolveImageUrl) {
+  const cover = pickCover(card, meta, useCoverChoice())
+  if (cover.status === 'image' && resolveImageUrl) {
     return (
-      <img
-        src={resolveImageUrl(image)}
+      <CardImage
+        isLazy
+        isTiny={isTiny}
+        src={resolveImageUrl(cover.image)}
         alt={t('screenshotOf', { title: card.title })}
-        draggable={false}
-        className={cn(
-          'w-full rounded-lg border border-black/10 object-cover object-top dark:border-white/10',
-          className,
-        )}
+        className={cn('w-full rounded-lg border border-black/10 dark:border-white/10', className)}
       />
     )
   }
@@ -43,7 +44,7 @@ export function CardThumbnail({ meta, card, resolveImageUrl, isCompact = true, c
       </span>
     )
   }
-  const column = meta.columns.find((candidate) => candidate.kind === 'web') ?? meta.columns[0]
-  if (!column) return null
-  return <WireframeMock card={card} column={column} view={card.views?.[column.key]} compact={isCompact} />
+  if (!cover.column) return null
+  const wireframe = <WireframeMock card={card} column={cover.column} view={cover.view} compact={isCompact} />
+  return cover.status === 'image' ? wireframe : <WithoutImage reason={cover.status}>{wireframe}</WithoutImage>
 }

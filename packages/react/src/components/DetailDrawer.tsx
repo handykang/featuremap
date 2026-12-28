@@ -11,6 +11,7 @@ import {
   formatCardAgentContextMarkdown,
   MISSING_FIELD_LABEL,
 } from '../model/agent-context'
+import { pickCover } from '../model/cover'
 import { formatConditionValue, orderLabels, W5H1_ROWS } from '../model/conditions'
 import {
   buildCardFileDiffLines,
@@ -32,8 +33,10 @@ import { FileDiff } from '../ui/file-diff'
 import { Tooltip } from '../ui/tooltip'
 import { useLocale } from '../lib/i18n'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useCoverChoice } from '../lib/cover'
 import { cn } from '../lib/utils'
-import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
+import { AudienceBadge, DiffStatusBadge, LifecycleBadge, WithoutImage } from './badges'
+import { CardImage } from './CardImage'
 import { WireframeMock } from './WireframeMock'
 
 export interface DetailDrawerProps {
@@ -112,10 +115,8 @@ export function DetailDrawer({
   const [showRawAgentJson, setShowRawAgentJson] = useState(false)
 
   const effectiveCard = card ?? baseCard ?? null
-  const primaryColumn = useMemo(
-    () => meta.columns.find((column) => column.kind === 'web') ?? meta.columns[0],
-    [meta.columns],
-  )
+  const coverChoice = useCoverChoice()
+  const comparedColumn = effectiveCard ? pickCover(effectiveCard, meta, coverChoice).column : undefined
 
   const conditionDiffs = useMemo(() => buildConditionFieldDiffs(cardChange), [cardChange])
   const fileDiffLines = useMemo(
@@ -156,7 +157,7 @@ export function DetailDrawer({
     version: string,
     tone: 'before' | 'after',
   ) => {
-    if (!sideCard || !primaryColumn) {
+    if (!sideCard || !comparedColumn) {
       return (
         <div className="fm-hatched flex h-full w-full flex-col items-center justify-center gap-1 bg-muted/70 text-center">
           <span className="font-mono text-[10.5px] font-semibold uppercase text-muted-foreground">
@@ -165,17 +166,20 @@ export function DetailDrawer({
         </div>
       )
     }
-    const view = sideCard.views?.[primaryColumn.key]
-    const imageUrl = view?.image && resolveImageUrl ? resolveImageUrl(view.image) : undefined
-    if (imageUrl) {
-      return (
-        <img
-          src={imageUrl}
-          alt={`${sideCard.title} v${version}`}
-          className="size-full object-cover object-top"
-        />
-      )
+    const cover = pickCover(sideCard, meta, { columnKey: comparedColumn.key })
+    if (cover.status === 'image' && resolveImageUrl) {
+      return <CardImage src={resolveImageUrl(cover.image)} alt={`${sideCard.title} v${version}`} className="size-full" />
     }
+    const wireframe = (
+      <WireframeMock
+        card={sideCard}
+        column={comparedColumn}
+        view={cover.view}
+        versionLabel={`v${version}`}
+        compact
+        tone={tone}
+      />
+    )
     return (
       <div
         className={cn(
@@ -184,14 +188,7 @@ export function DetailDrawer({
         )}
       >
         <div className="w-full max-w-[260px]">
-          <WireframeMock
-            card={sideCard}
-            column={primaryColumn}
-            view={view}
-            versionLabel={`v${version}`}
-            compact
-            tone={tone}
-          />
+          {cover.status === 'image' ? wireframe : <WithoutImage reason={cover.status}>{wireframe}</WithoutImage>}
         </div>
       </div>
     )

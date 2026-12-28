@@ -22,10 +22,10 @@ function useScreenWidth(width: number) {
   )
 }
 
-function makeTwoScreenDocument(): FeatureMapDocument {
+function makeTwoScreenDocument({ cover }: { cover?: string } = {}): FeatureMapDocument {
   const base = makeDocument()
   const [flow] = base.flows
-  const card = { id: 'login', title: 'Login', views: { web: { image: 'login-web.png' }, phone: { image: 'login-phone.png' } } }
+  const card = { id: 'login', title: 'Login', views: { web: { image: 'login-web.png' }, phone: { image: 'login-phone.png' } }, ...(cover ? { cover } : {}) }
   return {
     ...base,
     meta: {
@@ -108,6 +108,36 @@ describe('reader mode', () => {
     show({ document: makeTwoScreenDocument(), defaultSelectedCardId: 'login', resolveImageUrl: (path) => path })
 
     expect(within(screen.getByRole('dialog', { name: 'Login' })).getByRole('img', { name: 'Login 화면' })).toHaveAttribute('src', image)
+  })
+
+  it.each([
+    [390, 'login-phone.png'],
+    [1440, 'login-web.png'],
+  ])('lists a card at %ipx with %s', (width, image) => {
+    useScreenWidth(width)
+    show({ document: makeTwoScreenDocument(), defaultView: 'list', resolveImageUrl: (path) => path })
+
+    expect(within(screen.getByRole('main')).getByRole('img', { name: 'Login 화면' })).toHaveAttribute('src', image)
+  })
+
+  it('lets the cover of a card win over the phone screen', () => {
+    useScreenWidth(390)
+    show({ document: makeTwoScreenDocument({ cover: 'web' }), defaultSelectedCardId: 'login', defaultView: 'list', resolveImageUrl: (path) => path })
+
+    const images = screen.getAllByRole('img', { name: 'Login 화면', hidden: true })
+    expect(images.map((image) => image.getAttribute('src'))).toEqual(['login-web.png', 'login-web.png'])
+  })
+
+  it('keeps the other screens reachable when one image fails to load', () => {
+    show({ document: makeTwoScreenDocument(), defaultSelectedCardId: 'login', resolveImageUrl: (path) => path })
+    const card = within(screen.getByRole('dialog', { name: 'Login' }))
+
+    fireEvent.error(card.getByRole('img', { name: 'Login 화면' }))
+    expect(card.getByText('이미지를 불러오지 못함')).toBeInTheDocument()
+
+    fireEvent.click(card.getByRole('tab', { name: '휴대폰' }))
+    expect(card.getByRole('img', { name: 'Login 화면' })).toHaveAttribute('src', 'login-phone.png')
+    expect(card.queryByText('이미지를 불러오지 못함')).not.toBeInTheDocument()
   })
 
   it('writes flow titles as they are', () => {
