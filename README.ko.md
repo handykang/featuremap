@@ -163,10 +163,10 @@ export function Flows() {
 `<path>` 는 JSON 파일 또는 `featuremap.config.json` 이 있는 디렉터리입니다.
 
 ```sh
-featuremap validate <path> [--repo <folder>] [--coverage] [--json]
+featuremap validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
-featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
+featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
@@ -180,7 +180,7 @@ affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--s
 reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
-- **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1. `--repo` 를 붙이면 맞는 파일이 없는 `codeRefs` 도 알려 줍니다. `--coverage` 를 붙이면 촬영한 화면도 셉니다. [촬영률](#촬영률)을 보세요.
+- **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1. `--repo` 를 붙이면 맞는 파일이 없는 `codeRefs` 도 알려 줍니다. `--coverage` 를 붙이면 촬영한 화면도 셉니다. [촬영률](#촬영률)을 보세요. `--checks` 를 붙이면 해 본 동작을 적은 파일도 검사합니다. [화면에서 해 본 동작 기록하기](#화면에서-해-본-동작-기록하기)를 보세요.
 - **snapshot**: 현재 flows 를 `versions/<v>.json` 에 쓰고 `meta.currentVersion` 을 갱신하며 `versions[]` 항목을 추가·보완합니다. `--force` 없이는 기존 스냅샷을 덮어쓰지 않습니다.
 - **diff**: 두 버전(또는 버전과 `current`)을 비교해 추가·삭제·변경된 flow, 카드, 엣지를 보고합니다. 변경 카드는 `conditions` 5W1H 필드별, `views` 컬럼별, `lifecycle`, `agent` 변경을 나열합니다.
 - **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다. `--story` 는 저장한 스토리의 카드를 단계 순서대로, 단계 번호와 컬럼을 붙여 보여 줍니다.
@@ -263,7 +263,7 @@ stories/*.json                  파일당 저장한 스토리 하나 (선택)
 
 `loadFeatureMap(path)` 는 파일과 디렉터리를 모두 받습니다. `versions[]` 항목은 인라인 `snapshot: { flows }` 를 가지거나, `snapshot: "versions/1.1.0.json"` 으로 파일을 가리키거나, 필드를 생략하고 설정 파일 옆의 `versions/<version>.json` 을 쓸 수 있습니다.
 
-JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인합니다: `packages/schema/schema/v1.json`(단일 파일), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-snapshot.json`. 재생성은 `pnpm schema:generate`.
+JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인합니다: `packages/schema/schema/v1.json`(단일 파일), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-snapshot.json`, `v1-checks.json`(확인 기록 파일. 지도에는 들어가지 않습니다). 재생성은 `pnpm schema:generate`.
 
 필드 형태 외에도 중복 id, 없는 카드를 가리키는 엣지, `meta.audiences` 에 없는 `conditions.who`, `meta.columns` 에 없는 `views` 키와 `cover`, 없는 카드나 컬럼을 가리키는 스토리 단계, `versions[]` 항목과 맞지 않거나 디렉터리를 벗어나는 스냅샷 파일을 교차 검증합니다.
 
@@ -373,6 +373,58 @@ screens not captured: 2
 - 촬영률이 낮아도 오류가 아니므로 종료 코드는 0 입니다.
 
 `--json` 을 함께 쓰면 `coverage` 가 더해집니다: `cards`, `columns`, `images`(`files` 는 경로 기준, `distinct` 는 내용 기준, `reused`, `missingFiles`), `verification`(`shot.verification` 의 값), `missing`. `rate` 는 0~1 이고 화면이 없으면 `null` 입니다.
+
+## 화면에서 해 본 동작 기록하기
+
+`shot.verification` 은 **그림**이 맞는 화면인지 알려 줍니다. 그 화면의 **동작**이 되는지는 알려 주지 않습니다. 동작은 별도의 확인 기록 파일에 적습니다. 카드에서 무엇을 하는지(`scenarios`)와 할 때마다 어떻게 됐는지(`runs`)를 적습니다.
+
+```json
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "pay-with-saved-card",
+      "version": 1,
+      "from": "payment",
+      "to": "order-complete",
+      "given": "A card is saved",
+      "action": "Press Pay",
+      "expected": "The receipt opens"
+    },
+    { "id": "back-to-cart", "version": 1, "from": "payment", "to": "cart", "action": "Press Back", "expected": "The cart keeps its items" }
+  ],
+  "runs": [
+    {
+      "id": "2026-01-02-pay",
+      "scenarioId": "pay-with-saved-card",
+      "scenarioVersion": 1,
+      "ranAt": "2026-01-02T09:00:00Z",
+      "actual": "The receipt opened",
+      "result": "passed",
+      "environment": "staging"
+    }
+  ]
+}
+```
+
+```sh
+featuremap validate examples/multi-file --checks checks.json
+featuremap query examples/multi-file --card payment --checks checks.json --format md
+```
+
+```
+scenarios with a run of their current version: 1/2 (1 passed, 0 failed, 0 blocked)
+```
+
+- `result` 는 `passed`, `failed`, `blocked`(해 볼 수 없었음. `reason` 필수) 중 하나입니다. **`unverified` 는 파일에 적지 않습니다.** 시나리오의 현재 버전을 실행한 기록이 없을 때 `query` 가 보여 줍니다.
+- 시나리오의 가장 높은 `version` 이 현재 버전입니다. **시나리오의 내용(카드, `given`, 동작, 기대 결과)이 하나라도 바뀌면 예전 항목을 그대로 두고 `version` 을 올린 항목을 더하세요.** 그래야 예전 실행을 무엇으로 판정했는지 남습니다. 예전 버전의 실행만 있으면 `unverified` 이고, 마지막 예전 결과는 `earlierRun` 으로 따로 나옵니다.
+- `ranAt` 이 가장 늦은 실행으로 판정합니다. `ranAt` 에는 시간대가 있어야 합니다. 같은 시각이면 `failed`, `blocked`, `passed` 순으로 앞의 것을 고르고, 그래도 같으면 `id` 가 앞서는 실행을 보여 줍니다.
+- `--checks` 는 여러 번 쓸 수 있고, 여러 파일을 하나로 읽습니다. 실행의 `id` 와 내용이 같으면 한 번만 세고, `id` 는 같은데 내용이 다르면 오류입니다. 같은 시나리오 버전이 두 파일에 똑같이 있으면 한 번만 세고, 한 파일에 두 번 있으면 항상 오류입니다.
+- `validate --checks` 는 없는 카드, 없는 시나리오, 없는 시나리오 버전도 오류로 알립니다. 카드는 시나리오의 현재 버전만 검사합니다. 카드가 지도에서 없어지면 그 시나리오와 실행을 `--checks` 로 넘기지 않는 파일로 옮기세요.
+- 연결선에는 id 가 없어서 `from` 과 `to` 로 찾습니다. 연결선이 없거나 여러 개면 후보의 이름과 함께 경고합니다. 기록은 그대로 읽고 종료 코드는 0 입니다. 같은 카드에 머무는 시나리오는 연결선이 없어도 됩니다.
+- `query --checks` 는 카드마다 `checks` 를, 결과에 합계를 더합니다. `validate --checks --json` 은 개수와 `unlinkedScenarios` 가 든 `checks` 를 더합니다.
+
+이 파일은 `validate` 와 `query` 가 `--checks` 를 받았을 때만 읽습니다. `build` 는 읽지도 복사하지도 않습니다. 지도 옆에 두어도 되지만 `flows/`, `versions/`, `replays/`, `stories/` 안에는 두지 마세요. 그 안의 JSON 은 모두 지도의 일부로 읽습니다. 사람 이름이나 개인정보는 적지 마세요.
 
 ## PR 을 열기 전에
 

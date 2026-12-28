@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ChecksFileSchema } from './checks-schema.js'
 import {
   FeatureMapConfigSchema,
   FeatureMapDocumentSchema,
@@ -15,6 +16,7 @@ export const JSON_SCHEMA_FILES = {
   'v1-replay.json': { schema: ReplayFileSchema, title: 'featuremap replays/*.json (one recorded flow)' },
   'v1-story.json': { schema: StoryFileSchema, title: 'featuremap stories/*.json (one story)' },
   'v1-snapshot.json': { schema: SnapshotFileSchema, title: 'featuremap versions/*.json (snapshot)' },
+  'v1-checks.json': { schema: ChecksFileSchema, title: 'featuremap checks file (scenarios and their runs)' },
 } as const
 
 export type JsonSchemaFileName = keyof typeof JSON_SCHEMA_FILES

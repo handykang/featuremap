@@ -8,6 +8,7 @@ import {
   type FeatureMapDocument,
   type ValidationIssue,
 } from '@featuremap/schema'
+import { describeChecks, describeEdgeWarnings, loadChecksOption, reportChecks } from '../checks.js'
 import { formatCoverage, measureCoverage } from '../coverage.js'
 import { describeStaleCodeRefs, findStaleCodeRefs } from '../git/affected.js'
 import { requirePath, type CliIo } from '../io.js'
@@ -40,6 +41,7 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
     options: {
       repo: { type: 'string' },
       coverage: { type: 'boolean', default: false },
+      checks: { type: 'string', multiple: true },
       json: { type: 'boolean', default: false },
     },
   })
@@ -47,6 +49,7 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
 
   try {
     const doc = await loadFeatureMap(target)
+    const loadedChecks = await loadChecksOption(values.checks, doc, io)
     const { root } = await resolveTarget(target)
     const summary = summarize(doc)
     const staleCodeRefs =
@@ -54,14 +57,17 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
         ? undefined
         : await findStaleCodeRefs(doc, root, values.repo && path.resolve(io.cwd, values.repo), 'validate')
     const coverage = values.coverage ? await measureCoverage(doc, root) : undefined
+    const checks = loadedChecks && reportChecks(loadedChecks, doc)
     if (values.json) {
-      io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs, coverage }, null, 2)}\n`)
+      io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs, coverage, checks }, null, 2)}\n`)
     } else {
       io.stdout(
         `✓ valid: ${summary.name} (current ${summary.currentVersion}) — ${summary.flows} flows, ${summary.cards} cards, ${summary.edges} edges, ${summary.versions} versions\n`,
       )
       if (coverage) io.stdout(formatCoverage(coverage, doc.meta))
+      if (checks) io.stdout(describeChecks(checks))
       io.stderr(describeStaleCodeRefs('these codeRefs match no file in the repository:', staleCodeRefs ?? []))
+      if (checks) io.stderr(describeEdgeWarnings(checks))
     }
     return 0
   } catch (error) {

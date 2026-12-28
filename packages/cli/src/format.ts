@@ -1,5 +1,7 @@
 import type {
   CardChange,
+  CardCheck,
+  ChecksSummary,
   EdgeChange,
   FeatureMapDiff,
   FieldChange,
@@ -8,6 +10,7 @@ import type {
   QueryMatch,
   QueryResult,
 } from '@featuremap/schema'
+import { describeCandidates, type CheckedQueryResult } from './checks.js'
 
 function show(value: unknown): string {
   if (value === undefined) return '_(none)_'
@@ -83,7 +86,46 @@ export function formatDiffMarkdown(from: string, to: string, diff: FeatureMapDif
   return `${[...lines, ...diff.flows.flatMap(flowLines)].join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`
 }
 
-function matchLines(match: QueryMatch): string[] {
+function describeRunShare({ scenarios, withCurrentRun, passed, failed, blocked }: ChecksSummary): string {
+  const results = withCurrentRun === 0 ? '' : ` (${passed} passed, ${failed} failed, ${blocked} blocked)`
+  return `scenarios with a run of their current version: ${withCurrentRun}/${scenarios}${results}`
+}
+
+function edgeNote({ edge }: CardCheck): string[] {
+  if (edge.status === 'linked') return edge.label ? [`edge: "${edge.label}"`] : []
+  if (edge.status === 'missing') return ['edge: none on the map']
+  return [`edge: one of ${describeCandidates(edge.candidates)}`]
+}
+
+function describeRunPlace({ environment, build }: { environment?: string; build?: string }): string {
+  const parts = [environment, build && `build ${build}`].filter(Boolean)
+  return parts.length > 0 ? ` (${parts.join(', ')})` : ''
+}
+
+function checkLines(check: CardCheck): string[] {
+  const { earlierRun } = check
+  const details = [
+    ...(check.given ? [`given: ${check.given}`] : []),
+    `expected: ${check.expected}`,
+    ...(check.actual ? [`actual: ${check.actual}`] : []),
+    ...(check.reason ? [`reason: ${check.reason}`] : []),
+    ...(check.ranAt ? [`ran at: ${check.ranAt}${describeRunPlace(check)}`] : []),
+    ...edgeNote(check),
+    ...(earlierRun
+      ? [
+          `earlier version ${earlierRun.scenarioVersion}: ${earlierRun.result} at ${earlierRun.ranAt}${describeRunPlace(earlierRun)}`,
+          ...(earlierRun.given ? [`earlier given: ${earlierRun.given}`] : []),
+          `earlier action: ${earlierRun.from} → ${earlierRun.to}: ${earlierRun.action}`,
+          `earlier expected: ${earlierRun.expected}`,
+          `earlier actual: ${earlierRun.actual}`,
+          ...(earlierRun.reason ? [`earlier reason: ${earlierRun.reason}`] : []),
+        ]
+      : []),
+  ]
+  return [`- **${check.verdict}** \`${check.id}\` (version ${check.version}) → ${check.to}: ${check.action}`, ...details.map((line) => `  - ${line}`)]
+}
+
+function matchLines(match: QueryMatch & { checks?: CardCheck[] }): string[] {
   const conditions = match.conditions
   const lines = [`## ${match.title} (\`${match.id}\`) — ${match.flowTitle}`]
   if (match.subtitle) lines.push(match.subtitle)
@@ -105,10 +147,12 @@ function matchLines(match: QueryMatch): string[] {
   if (match.from) lines.push(`- from: ${match.from.map((link) => link.card + (link.label ? ` ("${link.label}")` : '')).join(', ')}`)
   if (match.to) lines.push(`- to: ${match.to.map((link) => link.card + (link.label ? ` ("${link.label}")` : '')).join(', ')}`)
   if (match.note) lines.push(`- note: ${match.note}`)
+  if (match.checks && match.checks.length > 0) lines.push('', '### Checks', ...match.checks.flatMap(checkLines))
   return [...lines, '']
 }
 
-export function formatQueryMarkdown(result: QueryResult): string {
+export function formatQueryMarkdown(result: QueryResult | CheckedQueryResult): string {
   const header = `# featuremap query: ${result.total} card${result.total === 1 ? '' : 's'}`
-  return `${[header, '', ...result.matches.flatMap(matchLines)].join('\n').trimEnd()}\n`
+  const share = 'checks' in result ? ['', describeRunShare(result.checks)] : []
+  return `${[header, ...share, '', ...result.matches.flatMap(matchLines)].join('\n').trimEnd()}\n`
 }

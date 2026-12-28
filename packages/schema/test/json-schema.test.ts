@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Ajv } from 'ajv'
 import { describe, expect, it } from 'vitest'
-import { generateJsonSchema, JSON_SCHEMA_FILES, type JsonSchemaFileName } from '../src/index.js'
+import { ChecksFileSchema, generateJsonSchema, JSON_SCHEMA_FILES, type JsonSchemaFileName } from '../src/index.js'
 import { makeRawDocument } from './factories.js'
 
 const schemaDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../schema')
@@ -52,6 +52,20 @@ describe('generated JSON Schema', () => {
       makeRawDocument({ flows: [{ id: 'f', title: 'F', cards: [{ id: 'c', title: 'C', views: { web: { shot: { environment } } } }] }] })
     expect(validate(withEnvironment('staging'))).toBe(true)
     expect(validate(withEnvironment('http://localhost'))).toBe(false)
+  })
+
+  it.each<[string, object, boolean]>([
+    ['a blocked run with a reason', { result: 'blocked', reason: 'No account' }, true],
+    ['a blocked run without a reason', { result: 'blocked' }, false],
+    ['a server address as the environment', { result: 'passed', environment: 'http://localhost' }, false],
+    ['a time without a time zone', { result: 'passed', ranAt: '2026-01-02T09:00:00' }, false],
+  ])('judges %s in a checks file like the loader does', (_name, overrides, isValid) => {
+    const validate = new Ajv({ strict: false, validateFormats: false }).compile(generateJsonSchema('v1-checks.json'))
+    const run = { id: 'r', scenarioId: 's', scenarioVersion: 1, ranAt: '2026-01-02T09:00:00Z', actual: 'Opened', ...overrides }
+    const file = { schemaVersion: 1, scenarios: [], runs: [run] }
+
+    expect(validate(file)).toBe(isValid)
+    expect(ChecksFileSchema.safeParse(file).success).toBe(isValid)
   })
 
   it.each([
