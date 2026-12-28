@@ -11,7 +11,7 @@
 
 [**Website**](https://featuremap.handykang.com/) · [**Live Demo**](https://featuremap.handykang.com/demo/?lang=en) · [Quick Start](#quick-start-60-seconds) · [CLI](#cli-reference) · [Customize](#configuration--customization-guide) · [For AI agents](#for-ai-agents) · [한국어](README.ko.md)
 
-<img src="docs/assets/viewer-canvas-dark.webp" alt="featuremap viewer: canvas of PhotoSorter screen cards with a 1.0.0 to 1.1.0 version diff (dark theme)" width="900">
+<img src="docs/assets/viewer-canvas-dark.webp" alt="featuremap viewer: canvas of whole PhotoSorter screens with a 1.0.0 to 1.1.0 version diff (dark theme)" width="900">
 
 </div>
 
@@ -143,6 +143,8 @@ The viewer fills its parent. For a full-screen page, give the parent `height: 10
 
 ## Move around the canvas
 
+A card shows the whole screen without cropping it (only a very long page shows its top). Who it is for and its address appear on the picked card, and zooming out leaves the picture, a large title and the lines. The first screen of a flow says **Start**. Picking a card brings out the path before and after it. On a narrow screen the flow goes from top to bottom; the positions in the map file stay the same.
+
 The bar at the bottom has one tick per card, in flow order. Slide over the ticks to preview screens, then click (or lift your finger) to fly there. With Diff on, ticks are colored by status and the preview names it. The location at the top switches flows.
 
 | Key | Action |
@@ -155,6 +157,8 @@ The bar at the bottom has one tick per card, in flow order. Slide over the ticks
 | `⌘K` | Search |
 
 Shortcuts pause while you type or a panel is open. In an embedded viewer, pass `keyboardShortcuts={false}` to turn off the canvas keys (`⌘K` stays).
+
+When some cards are out of view, a minimap appears at the bottom right. It folds into a small button when it would cover a card; press the button to open it again. Hover or focus a card to read a title that was cut off.
 
 Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 
@@ -460,7 +464,7 @@ If the code is in another repository, pass `--repo <folder>`. `--ignore`, `--sha
 
 `dev --checks` and `build --checks` show the records on the map:
 
-- A canvas card counts what passed, failed, was blocked or has no run, and what is stale. Every mark has its own icon, so you do not need the color.
+- A canvas card counts what passed, failed, was blocked or has no run, and what is stale. Every mark has its own icon, so you do not need the color. Zoomed out, only cards with a problem keep one large icon, for the most urgent problem.
 - An open card lists each scenario with the expected and the actual result, the time, the reason it was blocked and the last result of an earlier version.
 - A filter in the sidebar keeps only the cards with something failed, blocked, without a run or stale. A record whose age cannot be told is marked, but is not counted as a problem.
 
