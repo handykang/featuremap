@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import type { Browser, LaunchOptions } from 'playwright'
+import { fileURLToPath } from 'node:url'
+import type { Browser, BrowserType, LaunchOptions } from 'playwright'
 import { UsageError } from '../io.js'
 
 export interface BrowserSource {
@@ -8,6 +9,13 @@ export interface BrowserSource {
   launchOptions: LaunchOptions | undefined
 }
 
+interface Playwright {
+  name: string
+  version: string
+  chromium: BrowserType
+}
+
+const cliFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PLAYWRIGHT_PACKAGES = ['playwright', '@playwright/test', 'playwright-core']
 const INSTALL_HINT = 'npm i -D playwright && npx playwright install chromium'
 const ANSI_CODES = /\u001b\[[0-9;]*m/g
@@ -21,7 +29,7 @@ export function firstLine(error: unknown): string {
   return messageLines(error)[0]!
 }
 
-function loadChromium(command: string, searchFrom: readonly string[]): typeof import('playwright').chromium {
+function findPlaywright(searchFrom: readonly string[]): Playwright | null {
   for (const directory of searchFrom) {
     const require = createRequire(path.join(directory, 'noop.js'))
     for (const name of PLAYWRIGHT_PACKAGES) {
@@ -31,20 +39,50 @@ function loadChromium(command: string, searchFrom: readonly string[]): typeof im
       } catch {
         continue
       }
-      return (require(entry) as typeof import('playwright')).chromium
+      const { version } = require(`${name}/package.json`) as { version: string }
+      return { name, version, chromium: (require(entry) as typeof import('playwright')).chromium }
     }
   }
-  throw new UsageError(`featuremap ${command} needs Playwright, which is not installed by default.\nRun: ${INSTALL_HINT}`)
+  return null
+}
+
+export function installCommand({ name, version }: Pick<Playwright, 'name' | 'version'>, what: 'chromium' | 'ffmpeg'): string {
+  return `npx ${name === 'playwright-core' ? name : 'playwright'}@${version} install ${what}`
+}
+
+export function explainMissingPlaywright(command: string, searchFrom: readonly string[]): UsageError {
+  const projectFolders = [...new Set(searchFrom)].filter((directory) => directory !== cliFolder && !directory.startsWith(cliFolder + path.sep))
+  const needed = command === 'record' ? 'Playwright 1.64 or newer' : 'Playwright'
+  return new UsageError(
+    `featuremap ${command} needs ${needed}, which is not installed by default.\nRun in ${projectFolders.join(' or ')}: ${INSTALL_HINT}`,
+  )
+}
+
+function requirePlaywright(command: string, searchFrom: readonly string[]): Playwright {
+  const playwright = findPlaywright(searchFrom)
+  if (!playwright) throw explainMissingPlaywright(command, searchFrom)
+  return playwright
+}
+
+export function explainScreencastFailure(error: unknown, searchFrom: readonly string[]): unknown {
+  if (!firstLine(error).includes("Executable doesn't exist")) return error
+  const install = installCommand(requirePlaywright('record', searchFrom), 'ffmpeg')
+  return new UsageError(`featuremap record: Playwright's own video writer is not installed.\nRun: ${install}`)
 }
 
 export async function launchChromium(command: string, { searchFrom, launchOptions }: BrowserSource): Promise<Browser> {
-  const chromium = loadChromium(command, searchFrom)
+  const playwright = requirePlaywright(command, searchFrom)
   try {
-    return await chromium.launch(launchOptions)
+    return await playwright.chromium.launch(launchOptions)
   } catch (error) {
-    if (firstLine(error).includes("Executable doesn't exist")) {
-      throw new UsageError(`featuremap ${command}: the browser is not installed.\nRun: npx playwright install chromium`)
+    const reason = firstLine(error)
+    if (reason.includes("Executable doesn't exist")) {
+      throw new UsageError(`featuremap ${command}: the browser is not installed.\nRun: ${installCommand(playwright, 'chromium')}`)
     }
-    throw new UsageError(`featuremap ${command}: could not start the browser: ${firstLine(error)}`)
+    const missingChannel = /distribution '([^']+)' is not found/.exec(reason)?.[1]
+    const wayOut = missingChannel
+      ? `\nInstall ${missingChannel === 'chrome' ? 'Chrome' : missingChannel}, or remove launchOptions.channel from the capture config`
+      : ''
+    throw new UsageError(`featuremap ${command}: could not start the browser: ${reason}${wayOut}`)
   }
 }

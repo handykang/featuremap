@@ -49,6 +49,14 @@ const PAGES: Record<string, string> = {
     <p id="below" style="position:absolute;top:3000px">below</p><user-badge></user-badge>
     <script>document.querySelector('user-badge').attachShadow({ mode: 'open' }).innerHTML = '<b class="nickname">sample</b>'</script>`,
   ),
+  '/editor': page(
+    `<div id="frame"><div id="editor" contenteditable="true"><p>First</p><p>Second <b>bold</b> </p><p>Third</p><p>Ask <i contenteditable="false">@Kim</i></p><p><br></p><p>Last</p></div></div>
+    <label id="mail">mail <input type="email" value="a@example.com"></label><input id="code" value="7">
+    <input id="locked" readonly value="locked"><div id="deaf" contenteditable="true" onbeforeinput="event.preventDefault()"><p>Deaf</p></div>
+    <form id="chat" onsubmit="event.preventDefault(); sent.textContent = message.value; message.value = ''"><input id="message"></form><p id="sent"></p>
+    <form action="/editor"><input id="search" name="q"></form>
+    <button onclick="document.title = JSON.stringify([...[...editor.children].map((block) => block.textContent.trim()), mail.lastElementChild.value, code.value, sent.textContent])">Done</button>`,
+  ),
   '/login': page('<h1>로그인</h1>'),
 }
 

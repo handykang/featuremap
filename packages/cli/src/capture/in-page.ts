@@ -88,3 +88,60 @@ export function hideWithStyle(selectors: string[]): void {
 export function isPasswordField(element: Element): boolean {
   return element instanceof HTMLInputElement && element.type === 'password'
 }
+
+export function selectInsideEditor(element: Element, atEnd: boolean): boolean {
+  const isInsideEditor = element instanceof HTMLElement && element.isContentEditable && element.parentElement?.isContentEditable
+  if (!isInsideEditor) return false
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  if (atEnd) {
+    const isWritten = (node: Node) =>
+      node instanceof Text ? !/^\s*\n\s*$/.test(node.data) && node.data !== '' : node instanceof Element && node.tagName !== 'BR'
+    const lastWrittenIn = (node: Node) => [...node.childNodes].filter(isWritten).at(-1)
+    let last: Node | undefined
+    let next = lastWrittenIn(element)
+    while (next) {
+      last = next
+      next = last instanceof HTMLElement && last.isContentEditable ? lastWrittenIn(last) : undefined
+    }
+    if (last instanceof Text) range.setStart(last, last.data.length)
+    else if (last) range.setStartAfter(last)
+    range.collapse(true)
+  }
+  const selection = getSelection()!
+  selection.removeAllRanges()
+  selection.addRange(range)
+  return true
+}
+
+export function watchText(element: Element, { value, startsNewLine }: { value: string; startsNewLine: boolean }) {
+  const isField = (node: Element) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement
+  const textOf = (node: Element) => {
+    if (isField(node)) return `${node.value}${node.validity.badInput ? '\n' : ''}`
+    return node instanceof HTMLElement ? node.innerText : (node.textContent ?? '')
+  }
+  let focused = document.activeElement
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement
+  let editor = element
+  while (editor.parentElement?.isContentEditable) editor = editor.parentElement
+  const isInsideEditor = editor !== element
+
+  const watched = isInsideEditor ? [startsNewLine ? editor : element] : [element, ...(focused && focused !== document.body ? [focused] : [])]
+  const before = new Map([...watched, editor].map((node) => [node, textOf(node)]))
+  const isChanged = (node: Element) => textOf(node) !== before.get(node)
+  let wasChanged = false
+  const look = () => {
+    const wasReplaced = !element.isConnected && (!editor.isConnected || isChanged(editor))
+    wasChanged ||= wasReplaced || watched.some(isChanged)
+    return wasChanged
+  }
+  window.addEventListener('input', look)
+  window.addEventListener('keyup', look)
+  return {
+    isWritten: () => look() || watched.some((node) => isField(node) && node.value === value),
+    stop: () => {
+      window.removeEventListener('input', look)
+      window.removeEventListener('keyup', look)
+    },
+  }
+}
