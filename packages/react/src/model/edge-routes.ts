@@ -9,6 +9,7 @@ export interface EdgeRequest {
   from: GridCard
   to: GridCard
   labelWidth: number
+  isStoryStep?: boolean
 }
 
 export type EntrySide = 'left' | 'right'
@@ -60,7 +61,7 @@ export function chooseRoutes(
   }
 
   return requests.map((request): EdgeRoute => {
-    const { from, to, labelWidth } = request
+    const { from, to, labelWidth, isStoryStep } = request
     if (from.lane !== to.lane) return { kind: 'cross-flow', request, entrySide: 'left' }
     if (from.col === to.col) {
       const isDirectlyBelow = to.row === from.row + 1 && labelWidth <= maxDropLabelWidth
@@ -69,7 +70,7 @@ export function chooseRoutes(
         : { kind: 'hook', request, entrySide: 'right' }
     }
     const rowChannel = rowChannelLeaving(from, to)
-    if (to.col < from.col) return { kind: 'around', request, entrySide: 'right', rowChannel }
+    if (to.col < from.col) return { kind: 'around', request, entrySide: isStoryStep ? 'left' : 'right', rowChannel }
     if (lookup.hasCardBetween(to.lane, to.row, from.col, to.col)) {
       return { kind: 'around', request, entrySide: 'left', rowChannel }
     }

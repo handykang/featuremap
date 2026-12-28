@@ -1,6 +1,7 @@
 import type { Card, Edge, Flow } from '@featuremap/schema/browser'
 import { describe, expect, it } from 'vitest'
 import { computeCanvasLayout, type CanvasLayout, type PositionedEdge } from '../src/model/canvas-layout'
+import { storyToFlow } from '../src/model/story-flow'
 
 interface Segment {
   x1: number
@@ -162,6 +163,44 @@ function randomFlow(seed: number): Flow {
   return flowOf(`flow-${seed}`, cells, links)
 }
 
+function layoutOfStory(stepCount: number, labelOf: (step: number) => string | undefined): CanvasLayout {
+  const ids = Array.from({ length: stepCount }, (_, index) => `s${index + 1}`)
+  const map = flowOf(
+    'map',
+    ids.map((id, col): Cell => [id, col, 0]),
+    ids.slice(1).map((id, index): Link => [ids[index] ?? '', id, labelOf(index + 1)]),
+  )
+  const saved = storyToFlow({ id: 'story', title: 'story', steps: ids.map((card) => ({ card })) }, [map])
+  if (!saved) throw new Error('The story lost a card')
+  return layoutOf(saved.flow)
+}
+
+const STORY_LABELS: Array<[string, (step: number) => string | undefined]> = [
+  ['no labels', () => undefined],
+  ['short labels', (step) => `go ${step}`],
+  ['long labels', (step) => `기획전 프로그램 선택 ${step}`],
+  ['some labels', (step) => (step % 4 === 0 ? undefined : `go ${step}`)],
+]
+
+describe('saved story lines', () => {
+  it.each(STORY_LABELS)('enters the first card of every next row from the left: %s', (_, labelOf) => {
+    const { edges, nodes } = layoutOfStory(13, labelOf)
+    const entries = [3, 7, 11].map((index) => cornersOf(edges[index]!).slice(-2))
+    const firstCards = [4, 8, 12].map((index) => nodes[index]!)
+
+    expect(entries.map(([, end]) => end)).toEqual(firstCards.map(({ x, y, height }) => [x, y + height / 2]))
+    expect(entries.every(([before, end]) => before![0] < end![0] && before![1] === end![1])).toBe(true)
+  })
+
+  it.each(STORY_LABELS)('keeps lines, cards and labels apart in stories of any length: %s', (_, labelOf) => {
+    const problems = Array.from({ length: 16 }, (_, index) => index + 2).flatMap((stepCount) =>
+      findProblems(layoutOfStory(stepCount, labelOf)).map((problem) => `${stepCount} steps: ${problem}`),
+    )
+
+    expect(problems).toEqual([])
+  })
+})
+
 describe('orthogonal edges', () => {
   it.each<[string, Link[]]>([
     ['forward and branching', [['a', 'b', 'x'], ['a', 'e', 'y'], ['a', 'h', 'z']]],
@@ -186,6 +225,13 @@ describe('orthogonal edges', () => {
     )
 
     expect(problems).toEqual([])
+  })
+
+  it('still enters an earlier column from the right in a normal flow', () => {
+    const layout = layoutOf(flowOf('flow', GRID, [['c', 'd', 'next']]))
+    const target = layout.nodes.find(({ card }) => card.id === 'd')!
+
+    expect(cornersOf(layout.edges[0]!).at(-1)?.[0]).toBe(target.x + target.width)
   })
 
   it('leaves a card as one stem and splits later', () => {
