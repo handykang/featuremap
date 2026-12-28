@@ -6,9 +6,12 @@ import {
   ImageViewerContent,
   type LightboxImage,
 } from '../ui/morphing-lightbox'
+import { useFailedImages } from '../lib/hooks/use-failed-images'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
-import { columnTagClass } from './badges'
+import { columnTagClass, WithoutImage } from './badges'
+import { ImageFailed } from './CardImage'
+import { ShotInfo } from './ShotInfo'
 import { WireframeMock } from './WireframeMock'
 import type { ViewerText } from '../model/viewer-text'
 
@@ -31,16 +34,15 @@ export interface ScreenSurfaceGridProps {
 
 function resolveViewMeta(column: Column, view: View | null | undefined, text: ViewerText): string {
   if (view === null) return text('notApplicable')
-  if (!view) return text('pending')
-  if (view.node) return text('nodeId', { id: view.node })
-  if (view.path) return view.path
-  if (view.note) return view.note
+  if (view?.node) return text('nodeId', { id: view.node })
+  if (view?.path) return view.path
+  if (view?.note) return view.note
   return column.kind
 }
 
 export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }: ScreenSurfaceGridProps) {
   const t = useViewerText()
-  const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set())
+  const { hasFailed, markFailed } = useFailedImages()
   const [lightboxId, setLightboxId] = useState<string | null>(null)
 
   const resolvedImages = useMemo(() => {
@@ -50,7 +52,7 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
       const raw = card.views?.[column.key]?.image
       if (!raw) continue
       const url = resolveImageUrl(raw)
-      if (!url || failedUrls.has(url)) continue
+      if (!url || hasFailed(url)) continue
       entries.push({
         columnKey: column.key,
         image: {
@@ -64,7 +66,7 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
       })
     }
     return entries
-  }, [card, columns, failedUrls, resolveImageUrl])
+  }, [card, columns, hasFailed, resolveImageUrl])
 
   const imageByColumn = useMemo(
     () => new Map(resolvedImages.map((entry) => [entry.columnKey, entry.image])),
@@ -83,6 +85,7 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
           const view = card.views?.[column.key]
           const realImage = imageByColumn.get(column.key)
           const isExplicitNull = view === null
+          const hasBrokenImage = Boolean(view?.image && resolveImageUrl && !realImage)
           const frame = resolveFrame(column, metaFrame)
 
           return (
@@ -126,7 +129,7 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
                     src={realImage.src}
                     alt={realImage.alt}
                     onError={() => {
-                      setFailedUrls((prev) => new Set(prev).add(realImage.src))
+                      markFailed(realImage.src)
                     }}
                     style={{ maxHeight: FRAME_MAX_HEIGHT[frame] }}
                     className="block h-auto w-auto max-w-full object-contain"
@@ -136,9 +139,16 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
                     {t('zoom')}
                   </span>
                 </button>
-              ) : (
+              ) : hasBrokenImage ? (
+                <ImageFailed className="h-[118px] w-full rounded-lg border border-border" />
+              ) : view?.image ? (
                 <WireframeMock card={card} column={column} view={view} />
+              ) : (
+                <WithoutImage reason={card.kind === 'guide' ? 'guide' : 'notCaptured'}>
+                  <WireframeMock card={card} column={column} view={view} />
+                </WithoutImage>
               )}
+              {view?.image && view.shot && <ShotInfo shot={view.shot} />}
             </div>
           )
         })}

@@ -243,7 +243,7 @@ function drawFrames(
     const size = image ? imageSizes.get(image) : undefined
     if (caption) texts.push({ text: caption, x: box.x, y: captionY, font: 'meta', ink: 'muted', align: 'left' })
     if (!size) {
-      const lines = wrapText(image ? label('imageUnavailable') : emptyText, frame.width - 24, 2, (text) =>
+      const lines = wrapText(image ? label('imageFailed') : emptyText, frame.width - 24, 2, (text) =>
         measure(text, 'meta'),
       )
       texts.push(

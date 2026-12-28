@@ -1,5 +1,6 @@
 import type { Card, CardChange, Flow, FlowChange, Meta } from '@featuremap/schema/browser'
 import type { CanvasLayout, PositionedCard } from './canvas-layout'
+import { pickCover, type CoverChoice } from './cover'
 import type { Rect } from './minimap'
 import { cardKey } from './versions'
 import { VIEWER_TEXT, type ViewerText } from './viewer-text'
@@ -90,11 +91,6 @@ export function hasVisibleCard(layout: CanvasLayout, view: Rect): boolean {
   )
 }
 
-export function primaryViewImage(card: Card, meta: Meta): string | undefined {
-  const column = meta.columns.find((candidate) => candidate.kind === 'web') ?? meta.columns[0]
-  return column ? card.views?.[column.key]?.image : undefined
-}
-
 export interface FlowSummary {
   id: string
   title: string
@@ -107,6 +103,7 @@ export function summarizeFlows(
   flowChangesById: ReadonlyMap<string, FlowChange>,
   meta: Meta,
   text: ViewerText = VIEWER_TEXT.en,
+  coverChoice: CoverChoice = {},
 ): FlowSummary[] {
   return flows.map((flow) => {
     const changes = flowChangesById.get(flow.id)?.cards ?? []
@@ -118,7 +115,7 @@ export function summarizeFlows(
       id: flow.id,
       title: flow.title,
       detail: [formatCardCount(flow.cards.length, text), ...changeCounts].join(' · '),
-      cover: flow.cards.find((card) => primaryViewImage(card, meta)) ?? flow.cards[0],
+      cover: flow.cards.find((card) => pickCover(card, meta, coverChoice).status === 'image') ?? flow.cards[0],
     }
   })
 }

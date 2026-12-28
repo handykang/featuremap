@@ -25,8 +25,10 @@ const EDGES: Edge[] = [
 
 const WEB = { key: 'web', label: 'Web', short: 'W', kind: 'web' } as const
 const MOBILE = { key: 'mobile', label: 'Mobile', short: 'M', kind: 'web' } as const
+const META = { columns: [WEB, MOBILE] } as unknown as Meta
 const OPTIONS = {
-  column: WEB,
+  meta: META,
+  columnKey: null,
   isShowingChanges: true,
   isShowingBefore: true,
   targetVersion: '2.0.0',
@@ -107,10 +109,25 @@ describe('storyline panels', () => {
   })
 
   it('offers only the screen columns that have an image', () => {
-    const meta = { columns: [WEB, MOBILE] } as unknown as Meta
+    expect(listStoryColumns([stepOf(cardOf('a', 'a.png'))], META)).toEqual([WEB])
+    expect(listStoryColumns([stepOf(cardOf('a'))], META)).toEqual([])
+  })
 
-    expect(listStoryColumns([stepOf(cardOf('a', 'a.png'))], meta)).toEqual([WEB])
-    expect(listStoryColumns([stepOf(cardOf('a'))], meta)).toEqual([])
+  const onlyMobile: Card = { id: 'm', title: 'M', views: { mobile: { image: 'm-mobile.png' } } }
+
+  it('takes the image each step has, and only the chosen column once one is chosen', () => {
+    const steps = [stepOf(cardOf('a', 'a.png')), stepOf(onlyMobile)]
+    const imagesOf = (columnKey: string | null) =>
+      buildStoryPanels(steps, EDGES, { ...OPTIONS, columnKey }).map(({ frames }) => frames[0]?.image ?? frames[0]?.emptyText)
+
+    expect(imagesOf(null)).toEqual(['a.png', 'm-mobile.png'])
+    expect(imagesOf('web')).toEqual(['a.png', 'Not in this column'])
+  })
+
+  it('never puts images of two different columns side by side', () => {
+    const [panel] = buildStoryPanels([stepOf(onlyMobile, { baseCard: cardOf('m', 'm-web.png'), changeType: 'changed' })], EDGES, OPTIONS)
+
+    expect(panel?.frames.map(({ image }) => image)).toEqual(['m-mobile.png'])
   })
 })
 

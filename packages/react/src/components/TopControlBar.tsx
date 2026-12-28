@@ -29,6 +29,7 @@ export interface TopControlBarProps {
   onOpenSearch: () => void
   onOpenSidebar: () => void
   brandLink?: BrandLink
+  coverSelect?: ReactNode
   headerExtra?: ReactNode
   shareAction?: ReactNode
 }
@@ -49,6 +50,7 @@ export function TopControlBar({
   onOpenSearch,
   onOpenSidebar,
   brandLink,
+  coverSelect,
   headerExtra,
   shareAction,
 }: TopControlBarProps) {
@@ -85,7 +87,7 @@ export function TopControlBar({
         </nav>
       </div>
 
-      <div className="flex min-w-0 flex-nowrap items-center gap-1.5 max-md:flex-1 md:shrink-0">
+      <div className="flex min-w-0 flex-nowrap items-center gap-1.5 max-md:min-w-max max-md:flex-1 md:shrink-0">
         <Select value={targetVersion} onValueChange={onTargetVersionChange}>
           <SelectTrigger className="h-8 min-w-[96px] gap-1 max-md:min-w-[68px] max-md:gap-0.5 max-md:px-1.5 rounded-lg border-border-strong bg-card px-2 font-mono text-[12px] font-semibold shadow-xs">
             <SelectValue placeholder={t('version')} />
@@ -161,6 +163,7 @@ export function TopControlBar({
             </>
           )}
         </div>
+        {coverSelect}
       </div>
 
       <div className="flex shrink-0 flex-nowrap items-center gap-1.5">

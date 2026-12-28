@@ -19,11 +19,15 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
     expect(plan.filter(({ kind }) => kind === 'skip')).toEqual([])
     expect(plan.map(({ cardId, column }) => `${cardId} ${column}`)).toEqual([
       'canvas desktop',
+      'canvas phone',
       'list desktop',
       'detail desktop',
       'reader desktop',
       'reader phone',
       'phone-list phone',
+      'column desktop',
+      'story-preview desktop',
+      'reader-broken desktop',
     ])
   })
 
@@ -38,6 +42,6 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
     const { missingAssets, assets } = await loadBundle(path.join(viewerMap, 'sample/featuremap.json'))
 
     expect(missingAssets).toEqual([])
-    expect(assets).toHaveLength(5)
+    expect(assets).toHaveLength(6)
   })
 })
