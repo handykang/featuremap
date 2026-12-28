@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { copyPngOrSave, copyTextOrSave, isImageOpenToEveryone, savePng, type Delivery } from '../lib/deliver'
 import { useStoryCanvas, type StoryCanvasInput } from '../lib/hooks/use-story-canvas'
 import { canvasToPng } from '../lib/story-image'
+import { useCoverChoice } from '../lib/cover'
 import { useTheme } from '../lib/theme'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
+import { pickCover } from '../model/cover'
 import { isPublicUrl } from '../model/public-url'
 import type { ViewerTextKey } from '../model/viewer-text'
 import { formatStoryMarkdown } from '../model/story-markdown'
@@ -54,6 +56,8 @@ export function StoryPreview({ open, onOpenChange, ...content }: StoryPreviewPro
     </Drawer>
   )
 }
+
+const tabOf = (columnKey: string | null | undefined) => (columnKey ? `column:${columnKey}` : 'auto')
 
 type MarkdownAccess = 'open' | 'local' | 'private'
 
@@ -121,16 +125,14 @@ function StoryPreviewContent({
   const t = useViewerText()
   const { resolvedTheme } = useTheme()
   const columns = useMemo(() => listStoryColumns(steps, meta), [steps, meta])
-  const [columnKey, setColumnKey] = useState<string | null>(null)
+  const { columnKey: canvasColumnKey } = useCoverChoice()
+  const [chosenTab, setChosenTab] = useState(() => tabOf(canvasColumnKey))
   const [isShowingChanges, setIsShowingChanges] = useState(true)
   const [isShowingBefore, setIsShowingBefore] = useState(false)
   const [message, setMessage] = useState('')
 
-  const column =
-    columns.find(({ key }) => key === columnKey) ??
-    columns.find(({ kind }) => kind === 'web') ??
-    columns[0] ??
-    meta.columns[0]
+  const columnKey = columns.find(({ key }) => tabOf(key) === chosenTab)?.key ?? null
+  const column = steps[0] && pickCover(steps[0].card, meta, { columnKey }).column
   const frame = column ? resolveFrame(column, meta.frame) : 'desktop'
   const { targetVersion, baseVersion, isDiffEnabled } = viewModel
   const hasChanges = isDiffEnabled && steps.some(({ changeType }) => changeType)
@@ -141,10 +143,10 @@ function StoryPreviewContent({
       buildStoryPanels(
         steps,
         storyEdges(viewModel),
-        { column, isShowingChanges, isShowingBefore, targetVersion, baseVersion },
+        { meta, columnKey, isShowingChanges, isShowingBefore, targetVersion, baseVersion },
         t,
       ),
-    [steps, viewModel, column, isShowingChanges, isShowingBefore, targetVersion, baseVersion, t],
+    [steps, viewModel, meta, columnKey, isShowingChanges, isShowingBefore, targetVersion, baseVersion, t],
   )
   const canvasInput = useMemo<StoryCanvasInput>(
     () => ({
@@ -198,11 +200,11 @@ function StoryPreviewContent({
     <>
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
         <h2 className="text-[16px] font-bold tracking-tight">{t('storyline')}</h2>
-        {columns.length > 1 && column && (
-          <Tabs value={column.key} onValueChange={setColumnKey} variant="segment">
+        {columns.length > 1 && (
+          <Tabs value={tabOf(columnKey)} onValueChange={setChosenTab} variant="segment">
             <TabsList aria-label={t('screen')} className="h-8 rounded-lg bg-muted p-0.5">
-              {columns.map(({ key, label }) => (
-                <TabsTrigger key={key} value={key} className="h-7 rounded-md px-2.5 text-xs font-medium">
+              {[{ key: null, label: t('autoColumn') }, ...columns].map(({ key, label }) => (
+                <TabsTrigger key={tabOf(key)} value={tabOf(key)} className="h-7 rounded-md px-2.5 text-xs font-medium">
                   {label}
                 </TabsTrigger>
               ))}

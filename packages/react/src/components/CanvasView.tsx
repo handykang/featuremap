@@ -34,6 +34,7 @@ import { useReplayCamera } from '../lib/hooks/use-replay-camera'
 import type { ReplayControls, ReplaySession } from '../lib/hooks/use-replay-session'
 import { useCameraValue, useCanvasCamera, type CameraController } from '../lib/hooks/use-canvas-camera'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useCoverChoice } from '../lib/cover'
 import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { CanvasBoard } from './CanvasBoard'
@@ -212,9 +213,10 @@ export function CanvasView({
     () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),
     [layout, visibleChanges, isDiffEnabled],
   )
+  const coverChoice = useCoverChoice()
   const flowSummaries = useMemo(
-    () => summarizeFlows(allFlows, isDiffEnabled ? flowChangesById : NO_CHANGES, meta, t),
-    [allFlows, isDiffEnabled, flowChangesById, meta, t],
+    () => summarizeFlows(allFlows, isDiffEnabled ? flowChangesById : NO_CHANGES, meta, t, coverChoice),
+    [allFlows, isDiffEnabled, flowChangesById, meta, t, coverChoice],
   )
 
   const player = replaySession?.player ?? null

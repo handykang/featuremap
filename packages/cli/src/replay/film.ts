@@ -1,5 +1,6 @@
 import type { Page } from 'playwright'
 import { launchChromium, type BrowserSource } from '../capture/launch.js'
+import { loadEveryImage } from '../capture/in-page.js'
 import { readAhead } from '../capture/read-ahead.js'
 import { UsageError } from '../io.js'
 
@@ -39,6 +40,7 @@ async function openReplay(page: Page, { url, replayId, theme }: FilmOptions): Pr
     .catch(() => {
       throw new UsageError(`featuremap video: the replay "${replayId}" did not load`)
     })
+  await page.waitForFunction(loadEveryImage, undefined, { timeout: READY_TIMEOUT_MS }).catch(() => undefined)
   return page.evaluate(() => (globalThis as ReplayWindow).__FEATUREMAP_REPLAY__!.duration)
 }
 

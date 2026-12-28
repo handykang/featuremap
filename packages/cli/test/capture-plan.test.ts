@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseFeatureMap } from '@featuremap/schema'
 import { parseCaptureConfig, type CaptureConfig } from '../src/capture/config.js'
-import { joinUrl, planCaptures, type CaptureSelection } from '../src/capture/plan.js'
+import { joinUrl, planCaptures, type CaptureOverrides, type CaptureSelection } from '../src/capture/plan.js'
 
 const EVERYTHING: CaptureSelection = { cards: [], flows: [], columns: [] }
 const BASE = 'http://localhost:3000'
@@ -43,7 +43,7 @@ function makeDocument() {
 }
 
 function plan(selection: Partial<CaptureSelection> = {}, config: CaptureConfig = {}, baseUrl: string | undefined = BASE) {
-  return planCaptures(makeDocument(), config, { ...EVERYTHING, ...selection }, baseUrl)
+  return planCaptures(makeDocument(), config, { ...EVERYTHING, ...selection }, { baseUrl })
 }
 
 const summarize = (items: ReturnType<typeof plan>) =>
@@ -85,7 +85,7 @@ describe('planCaptures', () => {
   })
 
   it('asks for a base URL when there is none', () => {
-    expect(() => planCaptures(makeDocument(), {}, EVERYTHING, undefined)).toThrow(/--base-url/)
+    expect(() => planCaptures(makeDocument(), {}, EVERYTHING, {})).toThrow(/--base-url/)
   })
 
   it('opens another site only when the capture config says so', () => {
@@ -93,7 +93,7 @@ describe('planCaptures', () => {
     const outside = 'https://attacker.example/'
     for (const path of [outside, 'http://[broken']) {
       document.flows[0]!.cards[0]!.views!.web = { path }
-      const [item] = planCaptures(document, {}, { ...EVERYTHING, columns: ['web'] }, BASE)
+      const [item] = planCaptures(document, {}, { ...EVERYTHING, columns: ['web'] }, { baseUrl: BASE })
       expect(item).toMatchObject({ kind: 'skip', reason: expect.stringContaining(path) })
     }
 
@@ -122,6 +122,18 @@ describe('planCaptures', () => {
 
     expect(home).toMatchObject({ settings: { locale: 'fr-FR', theme: 'dark', mask: ['.clock', '.banner'] } })
     expect(cart).toMatchObject({ settings: { locale: 'ja-JP', theme: 'dark', mask: ['.clock'] } })
+  })
+
+  it('names the environment of the column, and lets the options win', () => {
+    const document = makeDocument()
+    const config: CaptureConfig = { environment: 'staging', build: '1.0', columns: { phone: { environment: 'preview' } } }
+    const labelsWith = (overrides: CaptureOverrides) =>
+      planCaptures(document, config, { ...EVERYTHING, cards: ['home'] }, { baseUrl: BASE, ...overrides }).map((item) =>
+        item.kind === 'shot' ? [item.column, item.environment, item.build] : [],
+      )
+
+    expect(labelsWith({})).toEqual([['web', 'staging', '1.0'], ['phone', 'preview', '1.0']])
+    expect(labelsWith({ environment: 'production', build: '2.0' })).toEqual([['web', 'production', '2.0'], ['phone', 'production', '2.0']])
   })
 
   it('takes the device size from the column frame and the region from the map language', () => {

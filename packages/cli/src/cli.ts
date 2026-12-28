@@ -24,7 +24,7 @@ Commands:
   dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
   build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
   capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]]
-           [--concurrency <n>] [--config <file>] [--json]
+           [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
   affected <path> [affected options] [--config <file>] [--json]   (cards whose agent.codeRefs changed on this branch)
   pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
   record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]

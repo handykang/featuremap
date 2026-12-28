@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { Card, Meta } from '@featuremap/schema/browser'
 import { ChevronDown, Layers } from 'lucide-react'
 import { useIsReader } from '../lib/reader'
-import { formatCardCount, primaryViewImage, type FlowSummary } from '../model/card-navigator'
+import { formatCardCount, type FlowSummary } from '../model/card-navigator'
 import { ALL_FLOWS } from '../model/deep-link'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import {
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
 import { CardThumbnail } from './CardThumbnail'
+import { TinyCover } from './TinyCover'
 
 export interface CanvasLocationProps {
   meta: Meta
@@ -118,25 +119,14 @@ function FlowCover({
 }) {
   const isReader = useIsReader()
   if (isReader && card) {
-    return <CardThumbnail meta={meta} card={card} resolveImageUrl={resolveImageUrl} className="h-10 w-15 shrink-0 rounded-md" />
-  }
-  const image = card && primaryViewImage(card, meta)
-  if (image && resolveImageUrl) {
-    return (
-      <img
-        src={resolveImageUrl(image)}
-        alt=""
-        draggable={false}
-        className="h-10 w-15 shrink-0 rounded-md border border-border object-cover object-top"
-      />
-    )
+    return <CardThumbnail isTiny meta={meta} card={card} resolveImageUrl={resolveImageUrl} className="h-10 w-15 shrink-0 rounded-md" />
   }
   return (
-    <span
-      aria-hidden
-      className="grid h-10 w-15 shrink-0 place-items-center rounded-md border border-border bg-muted font-mono text-[11px] font-semibold text-muted-foreground"
-    >
-      {card?.code ?? '–'}
-    </span>
+    <TinyCover
+      meta={meta}
+      card={card}
+      resolveImageUrl={resolveImageUrl}
+      className="h-10 w-15 shrink-0 rounded-md border border-border"
+    />
   )
 }

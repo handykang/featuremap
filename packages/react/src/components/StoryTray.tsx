@@ -4,10 +4,10 @@ import { useEffect, useRef } from 'react'
 import type { Storyline } from '../lib/hooks/use-storyline'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
-import { primaryViewImage } from '../model/card-navigator'
 import type { StoryStep } from '../model/storyline'
 import { SortableList, SortableListGroup, SortableListHandle, SortableListItem } from '../ui/sortable-list'
 import { Tooltip } from '../ui/tooltip'
+import { TinyCover } from './TinyCover'
 
 export interface StoryTrayProps {
   meta: Meta
@@ -73,7 +73,7 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
                     }}
                     className="relative h-10 w-full overflow-hidden rounded-lg border border-border bg-muted font-mono text-[11px] font-semibold hover:bg-muted"
                   >
-                    <StepThumbnail meta={meta} step={step} resolveImageUrl={resolveImageUrl} />
+                    <TinyCover meta={meta} card={step.card} resolveImageUrl={resolveImageUrl} className="absolute inset-0 size-full" />
                     <span className="absolute bottom-0.5 left-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 font-sans text-[10px] font-bold tabular-nums text-primary-foreground">
                       {index + 1}
                     </span>
@@ -125,27 +125,6 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
         {announcement}
       </span>
     </section>
-  )
-}
-
-function StepThumbnail({
-  meta,
-  step,
-  resolveImageUrl,
-}: {
-  meta: Meta
-  step: StoryStep
-  resolveImageUrl?: (path: string) => string
-}) {
-  const image = primaryViewImage(step.card, meta)
-  if (!image || !resolveImageUrl) return <span aria-hidden>{step.card.code ?? '–'}</span>
-  return (
-    <img
-      src={resolveImageUrl(image)}
-      alt=""
-      draggable={false}
-      className="absolute inset-0 size-full object-cover object-top"
-    />
   )
 }
 

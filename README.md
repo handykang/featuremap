@@ -169,7 +169,7 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
-featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--concurrency <n>] [--config <file>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
@@ -226,9 +226,9 @@ featuremap build featuremap --reader --home / --theme dark --base /featuremap/ -
 | `--accent <#hex>` | Uses your product color for the buttons and highlights. The text on it becomes white or black, whichever is readable (4.5:1). Lines and focus rings get a darker or lighter shade when the color is too faint on the background (3:1), and `build` tells you. |
 | `--theme light\|dark\|system` | Fixes the theme, or follows the device (default `system`). |
 
-A card shows its image, `conditions.what` ("What you do here"), `conditions.when` ("When you see it"), `conditions.where` ("Where to open it") and the screens it leads to. A heading without text is left out. `build` lists the fields you filled in that readers do not see.
+A card shows its image, `conditions.what` ("What you do here"), `conditions.when` ("When you see it"), `conditions.where` ("Where to open it") and the screens it leads to. A heading without text is left out. `build` lists the fields you filled in that readers do not see. When the map records [where a screenshot came from](#where-a-screenshot-came-from), it also counts the ones on the page that are `rejected` or not `verified`; it does not stop the build.
 
-On a phone the page starts with the list, because a whole map is too small to read there, and a card shows the image of a `phone` column first. The Map tab starts at the first card. `view=list` or `view=canvas` in the address overrides the start.
+On a phone the page starts with the list, because a whole map is too small to read there, and the list and the cards show the image of a phone column first, unless the card has a `cover`. The Map tab starts at the first card. `view=list` or `view=canvas` in the address overrides the start.
 
 The page gets a description and a `theme-color` from the map. If your site uses [cross-document view transitions](https://developer.mozilla.org/docs/Web/CSS/@view-transition), they work between your site and the map.
 
@@ -321,6 +321,7 @@ export default {
 | --- | --- |
 | `baseUrl`, `viewport`, `deviceScaleFactor`, `isMobile`, `locale`, `timezone`, `theme` | How the page is opened. `locale` and `timezone` default to `meta.lang`. |
 | `now` | The time the page sees. Default `2026-01-01T03:00:00Z`. |
+| `environment`, `build` | What to write in `shot`. See [Where a screenshot came from](#where-a-screenshot-came-from). `environment` for everything or per column, `build` only for the whole config. |
 | `beforeOpen`, `afterOpen` | Steps before and after the address opens, with Playwright's `page` and `context`: mock an API, sign in, pick a file. |
 | `waitFor` | A selector that must be visible first. |
 | `mask`, `hide` | Selectors to cover with gray, or to leave out. Use them for maps, ads, toasts and carousels. |
@@ -336,6 +337,24 @@ You can run several `capture` commands on one map at the same time; they take tu
 Set them for everything, per `columns.<key>` or per `cards.<id>`; the most specific wins, while steps, `mask` and `hide` add up. `cards.<id>` also takes `path` and `skip`. An address on another site opens only when it is written here, not in the map.
 
 CSS animations, `Math.random` and the text cursor are held still, and the clock starts at `now`. If a page prints seconds, `mask` them. Fonts differ between operating systems, so retake on the same kind of machine. New images are PNG; an existing `.webp` stays WebP (lossless), but the GitHub mobile app may not show WebP. The config file runs as code, so do not run this command on a branch you do not trust.
+
+### Where a screenshot came from
+
+Every new image gets a fresh `views.<column>.shot`. It replaces the old one as a whole, so nothing about the previous image stays behind. An unchanged screen keeps what is there.
+
+| Field | What `capture` writes |
+| --- | --- |
+| `source`, `capturedAt` | `capture` and today |
+| `environment`, `build` | `--environment staging` and `--build 1.4.0-rc2`, or `environment` and `build` in the config (`environment` also per column). Left out when you do not set them; they are never guessed from Git. |
+| `verification` | `unchecked`. Change it to `verified` or `rejected` after you look at the image. |
+| `masked` | `true` only when a `mask` or `hide` selector found something visible on the screen, not counting iframes. It says that a part is covered, **not that the image is safe to publish**. |
+| `fingerprint` | A hash of the pixels before compression |
+
+**Update the [pull request comment action](#comment-changed-screens-on-a-pull-request) and other copies of featuremap before you retake.** Versions that do not know `shot` reject the whole map.
+
+**Smaller images:** convert an image that `capture` saved to lossy WebP, AVIF or JPG, change its `image` path in the map and leave `shot` alone. While the screen has the same fingerprint, `capture` reports it as unchanged. An older image without a fingerprint is saved once more first. When the screen does change, WebP is replaced by a lossless WebP, and AVIF or JPG by a new PNG; `capture` names the old file it no longer uses but does not delete it.
+
+**If you replace an image by hand with another picture, delete its `shot`.** Otherwise the old fingerprint can make `capture` treat a lossy image as unchanged.
 
 ## Screenshot coverage
 
@@ -458,7 +477,7 @@ Recording needs Playwright 1.64 or newer (with `{ channel: 'chrome' }`, also run
 Press `S` (or the storyline button next to **Canvas**) and click cards in the order you want, from any flow, on the canvas or in the list. Drag the thumbnails, or use the arrow keys on them, to reorder.
 
 - **From here to there:** `Shift`+click a card, or press the path button and then the card, to add every card along the arrows from the last pick.
-- **Preview** shows the screens in a row with their number, title and the condition on each arrow. A dashed arrow means the map has no direct edge between the two cards. You can pick the desktop or mobile column and, with Diff on, mark changes and put the old screen next to the new one.
+- **Preview** shows the screens in a row with their number, title and the condition on each arrow. A dashed arrow means the map has no direct edge between the two cards. Each screen uses the [image its card shows](#which-image-a-card-shows). You can pick one column instead and, with Diff on, mark changes and put the old screen next to the new one.
 - **Copy PNG** puts one image on the clipboard, ready for the GitHub comment box. If the browser refuses, it is saved as a file.
 - **Copy Markdown** writes a table that points at the deployed images, plus a link that reopens the storyline.
 
@@ -541,9 +560,22 @@ Every pixel of the viewer is driven by the JSON. This table shows which field co
 | Card audience badges and the filter result | `cards[].conditions.who` | Keys that must exist in `meta.audiences`. Selecting a chip keeps only the cards whose `who` contains that key. |
 | Screen preview shape | `meta.frame`, `meta.columns[].frame` | `desktop`, `tablet`, `mobile` or `phone`. A column's `frame` wins over `meta.frame`. The compact card is drawn at that device's aspect ratio. |
 | Screen preview columns | `meta.columns[]`, `cards[].views` | Each column (`kind`: `figma`, `web`, `app`, `image`) is one preview. `views` keys must exist in `meta.columns`. |
+| Image on a canvas card | `cards[].cover`, `cards[].views.<column>.image` | See [Which image a card shows](#which-image-a-card-shows). |
+| Line under a screenshot (list view) | `cards[].views.<column>.shot` | Verification state, environment, build and the day it was taken. |
 | Detail drawer: 5W1H | `cards[].conditions` | `who`, `when`, `where`, `what`, `why`, `how` and `ifBlocked`. |
 | Detail drawer: agent bindings | `cards[].agent` | `routes`, `codeRefs`, `guards`, `testRefs`. |
 | Version select, diff badges, Before/After | `meta.currentVersion`, `versions[]` | See [Versioning and diff](#versioning-and-diff). |
+
+### Which image a card shows
+
+A canvas card shows one image. The first rule that finds one wins:
+
+1. The column picked in the top bar. The select appears when two or more columns have images, and the link keeps the choice (`column=<key>`). A card without an image in that column says so instead of showing another one.
+2. The card's `cover`.
+3. In [reader mode](#reader-mode-show-the-map-to-your-users) on a phone, a phone column.
+4. A `web` column, then the first column in `meta.columns` that has an image.
+
+Without an image the card says **Not captured yet**, **Not in this column**, **Guide** (`kind: "guide"`) or **Not applicable** (every column is `null`). **Image failed to load** means the map names a file that cannot be opened: check the path.
 
 ### Writing cards: do not guess
 
@@ -554,7 +586,7 @@ Every pixel of the viewer is driven by the JSON. This table shows which field co
 
 ### Guide cards, cover, screenshot source and saved stories
 
-These fields are optional. They are checked, and `featuremap query --story` reads stories, but **the viewer does not draw them yet**.
+These fields are optional. The viewer draws `kind`, `cover` and `shot`. Stories are checked and `featuremap query --story` reads them, but **the viewer does not draw stories yet**.
 
 | JSON field | What to write |
 | --- | --- |
@@ -571,7 +603,7 @@ These fields are optional. They are checked, and `featuremap query --story` read
 }
 ```
 
-`featuremap diff` ignores `shot`, so retaking a screenshot is not a change by itself. Older versions reject maps that use these fields. Update the CLI, the viewer and the commit SHA of the [pull request comment action](#comment-changed-screens-on-a-pull-request) before you use them.
+`featuremap capture` fills in `shot` for [every new image](#where-a-screenshot-came-from). `featuremap diff` ignores `shot`, so retaking a screenshot is not a change by itself. Older versions reject maps that use these fields. Update the CLI, the viewer and the commit SHA of the [pull request comment action](#comment-changed-screens-on-a-pull-request) before you use them.
 
 ### Versioning and diff
 

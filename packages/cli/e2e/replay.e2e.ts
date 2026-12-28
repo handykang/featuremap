@@ -4,7 +4,9 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { loadFeatureMap } from '@featuremap/schema'
+import { chromium } from 'playwright'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { loadEveryImage } from '../src/capture/in-page.js'
 import { recordCommand } from '../src/commands/record.js'
 import { videoCommand } from '../src/commands/video.js'
 import { startSite, type Site } from './site.js'
@@ -80,6 +82,24 @@ it('records an app and films the map while the recording plays on it', async () 
   const frames = JSON.parse(await readFile(path.join(root, 'join.mp4'), 'utf8')) as number[][]
   expect(frames.length).toBeGreaterThan(replay!.steps.at(-1)!.endsAt)
   expect(new Set(frames.map(String))).toEqual(new Set(['640,360']))
+})
+
+it('loads the images outside the picture before filming, so that the camera never reaches an empty card', async ({ onTestFinished }) => {
+  const browser = await chromium.launch({ channel: process.env.FEATUREMAP_E2E_CHANNEL })
+  onTestFinished(() => browser.close())
+  const page = await browser.newPage()
+  await page.route('**/far.svg', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>' })
+  })
+  await page.goto(site.url)
+  await page.setContent('<div style="height: 20000px"></div><img loading="lazy" src="/far.svg">')
+  const widthOfFarImage = () => page.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)
+  expect(await widthOfFarImage()).toBe(0)
+
+  await page.waitForFunction(loadEveryImage)
+
+  expect(await widthOfFarImage()).toBe(8)
 })
 
 it('goes on writing at the end of the text with append, and replaces it without', async () => {

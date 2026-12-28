@@ -1,13 +1,16 @@
 import type { Meta } from '@featuremap/schema/browser'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCoverChoice } from '../lib/cover'
+import { useFailedImages } from '../lib/hooks/use-failed-images'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
-import { useIsPhone } from '../lib/phone'
 import { cn } from '../lib/utils'
-import { listReaderImages, type ReaderNext, type ReaderPlace } from '../model/reader'
+import { listCardImages, pickCover } from '../model/cover'
+import type { ReaderNext, ReaderPlace } from '../model/reader'
 import { Drawer } from '../ui/drawer'
 import { ImageViewer, ImageViewerContent } from '../ui/morphing-lightbox'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
+import { ImageFailed } from './CardImage'
 import { CardThumbnail } from './CardThumbnail'
 
 export const READER_CARD_WIDTH = 640
@@ -155,18 +158,19 @@ function ReaderCardImages({
   const t = useViewerText()
   const [columnKey, setColumnKey] = useState<string | null>(null)
   const [size, setSize] = useState({ width: 1280, height: 800 })
-  const [isBroken, setIsBroken] = useState(false)
-  const images = listReaderImages(card, meta, useIsPhone())
-  const shown = images.find(({ column }) => column.key === columnKey) ?? images[0]
-  if (!shown || !resolveImageUrl || isBroken) return null
+  const { hasFailed, markFailed } = useFailedImages()
+  const coverChoice = useCoverChoice()
+  const images = listCardImages(card, meta, coverChoice.isPhone)
+  const cover = pickCover(card, meta, columnKey === null ? coverChoice : { columnKey })
+  if (cover.status !== 'image' || !resolveImageUrl) return null
 
-  const src = resolveImageUrl(shown.path)
+  const src = resolveImageUrl(cover.image)
   const alt = t('screenshotOf', { title: card.title })
   const lightbox = { id: src, src, alt, caption: card.title, ...size }
   return (
     <ImageViewer images={[lightbox]} value={isZoomed ? src : null} onValueChange={(id) => onZoomChange(id !== null)} label={alt}>
       {images.length > 1 && (
-        <Tabs value={shown.column.key} onValueChange={setColumnKey} variant="segment" className="mb-3">
+        <Tabs value={cover.column.key} onValueChange={setColumnKey} variant="segment" className="mb-3">
           <TabsList aria-label={t('screen')} className="h-9 rounded-xl bg-muted p-0.5">
             {images.map(({ column }) => (
               <TabsTrigger key={column.key} value={column.key} className="h-8 rounded-[10px] px-3 text-[13px] font-medium">
@@ -176,22 +180,26 @@ function ReaderCardImages({
           </TabsList>
         </Tabs>
       )}
-      <button
-        type="button"
-        aria-label={`${alt}, ${t('zoomIn')}`}
-        onClick={() => onZoomChange(true)}
-        className="flex w-full cursor-zoom-in justify-center overflow-hidden rounded-2xl border border-border bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <img
-          src={src}
-          alt={alt}
-          onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
-            if (naturalWidth > 0 && naturalHeight > 0) setSize({ width: naturalWidth, height: naturalHeight })
-          }}
-          onError={() => setIsBroken(true)}
-          className="block h-auto max-h-[56dvh] w-auto max-w-full object-contain"
-        />
-      </button>
+      {hasFailed(src) ? (
+        <ImageFailed className="h-44 w-full rounded-2xl border border-border text-[13px]" />
+      ) : (
+        <button
+          type="button"
+          aria-label={`${alt}, ${t('zoomIn')}`}
+          onClick={() => onZoomChange(true)}
+          className="flex w-full cursor-zoom-in justify-center overflow-hidden rounded-2xl border border-border bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <img
+            src={src}
+            alt={alt}
+            onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+              if (naturalWidth > 0 && naturalHeight > 0) setSize({ width: naturalWidth, height: naturalHeight })
+            }}
+            onError={() => markFailed(src)}
+            className="block h-auto max-h-[56dvh] w-auto max-w-full object-contain"
+          />
+        </button>
+      )}
       <ImageViewerContent />
     </ImageViewer>
   )
@@ -223,7 +231,7 @@ function NextButton({
       onClick={onClick}
       className="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <CardThumbnail meta={meta} card={card} resolveImageUrl={resolveImageUrl} className="h-11 w-[68px] shrink-0" />
+      <CardThumbnail isTiny meta={meta} card={card} resolveImageUrl={resolveImageUrl} className="h-11 w-[68px] shrink-0" />
       <span className="min-w-0 flex-1 leading-snug">
         <span className="block text-[14.5px] font-semibold tracking-tight">{card.title}</span>
         {labels.length > 0 && <span className="block text-[13px] text-muted-foreground">{labels.join(' · ')}</span>}

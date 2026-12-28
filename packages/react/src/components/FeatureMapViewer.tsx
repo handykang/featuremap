@@ -9,10 +9,12 @@ import {
   listVersionOptions,
 } from '../model/versions'
 import type { EdgeStyle } from '../model/canvas-layout'
+import { listImageColumns } from '../model/cover'
 import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
 import type { StoryStep } from '../model/storyline'
 import type { Language } from '../model/viewer-text'
 import { acceptsCanvasShortcut, isStorylineShortcut } from '../model/canvas-shortcuts'
+import { CoverColumnProvider } from '../lib/cover'
 import { useStoryline, type StoryPicking } from '../lib/hooks/use-storyline'
 import { useReplaySession, type ReplayControls } from '../lib/hooks/use-replay-session'
 import { useThemeSetting, type ThemeSetting } from '../lib/hooks/use-theme-setting'
@@ -26,6 +28,7 @@ import { CopyButton } from '../ui/copy-button'
 import { Drawer } from '../ui/drawer'
 import { Brand, type BrandLink } from './Brand'
 import { CanvasView, type CardRequest } from './CanvasView'
+import { CoverColumnSelect } from './CoverColumnSelect'
 import { DetailDrawer } from './DetailDrawer'
 import { ListView } from './ListView'
 import { ReaderShell } from './ReaderShell'
@@ -52,6 +55,7 @@ export interface FeatureMapViewerProps {
   defaultStory?: readonly string[]
   defaultStoryOpen?: boolean
   defaultReplayId?: string
+  defaultColumnKey?: string
   isPresenting?: boolean
   resolveImageUrl?: (path: string) => string
   now?: Date
@@ -103,6 +107,7 @@ function ViewerShell({
   defaultStory = NO_STORY,
   defaultStoryOpen = false,
   defaultReplayId,
+  defaultColumnKey,
   isPresenting = false,
   resolveImageUrl,
   now,
@@ -137,6 +142,9 @@ function ViewerShell({
   )
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(defaultCommandPaletteOpen)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [columnKey, setColumnKey] = useState<string | null>(defaultColumnKey ?? null)
+
+  useEffect(() => setColumnKey(defaultColumnKey ?? null), [document, defaultColumnKey])
 
   useEffect(() => {
     const nextTarget = defaultTargetVersion ?? document.meta.currentVersion
@@ -212,6 +220,13 @@ function ViewerShell({
     openReplay(replay)
   }
 
+  const imageColumns = useMemo(
+    () => listImageColumns(viewModel.targetFlows.flatMap(({ cards }) => cards), document.meta),
+    [viewModel.targetFlows, document.meta],
+  )
+  const hasColumnChoice = imageColumns.length > 1 || columnKey !== null
+  const selectableColumns = document.meta.columns.filter((column) => imageColumns.includes(column) || column.key === columnKey)
+
   const searchEntries = useMemo(
     () => buildSearchEntries(document, viewModel),
     [document, viewModel],
@@ -226,6 +241,7 @@ function ViewerShell({
       diffBase: viewModel.isDiffEnabled ? viewModel.baseVersion : null,
       ...(steps.length > 0 ? { story: steps.map(({ id }) => id), isStoryOpen: isPreviewOpen } : {}),
       ...(replaySession ? { replayId: replaySession.replay.id } : {}),
+      ...(columnKey ? { columnKey } : {}),
     }),
     [
       selectedFlowId,
@@ -237,6 +253,7 @@ function ViewerShell({
       steps,
       isPreviewOpen,
       replaySession,
+      columnKey,
     ],
   )
 
@@ -345,175 +362,181 @@ function ViewerShell({
   }
 
   return (
-    <div
-      ref={shellRef}
-      data-featuremap-viewer=""
-      lang={locale}
-      className={cn(
-        'flex h-full w-full flex-col overflow-hidden bg-background text-foreground',
-        className,
-      )}
-    >
-      {!isPresenting && (
-        <TopControlBar
-          meta={document.meta}
-          activeGroupLabel={activeFlow?.group ?? t('workspace')}
-          activeFlowLabel={activeFlow?.title ?? t('allFlows')}
-          versions={versionOptions}
-          comparableBaseVersions={comparableBaseVersions}
-          targetVersion={viewModel.targetVersion}
-          baseVersion={viewModel.baseVersion ?? baseVersion}
-          isDiffEnabled={viewModel.isDiffEnabled}
-          diffSummary={viewModel.diffSummary}
-          onTargetVersionChange={handleTargetVersionChange}
-          onBaseVersionChange={setBaseVersion}
-          onDiffToggle={setIsDiffEnabled}
-          onOpenSearch={() => setIsSearchOpen(true)}
-          onOpenSidebar={() => setIsSidebarOpen(true)}
-          brandLink={brandLink}
-          headerExtra={headerExtra}
-          shareAction={shareAction}
-        />
-      )}
-
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {!isPresenting && <SidebarNav {...sidebarProps} className="max-md:hidden" />}
-
-        <div className="@container relative flex min-w-0 flex-1">
-          {viewMode === 'list' ? (
-            <ListView
-              meta={document.meta}
-              flows={visibleFlows}
-              selectedAudience={selectedAudience}
-              selectedCardId={selection?.cardId ?? null}
-              isDiffEnabled={viewModel.isDiffEnabled}
-              targetVersion={viewModel.targetVersion}
-              baseVersion={viewModel.baseVersion}
-              cardChangesByKey={viewModel.cardChangesByKey}
-              removedCardsByFlow={viewModel.removedCardsByFlow}
-              resolveImageUrl={resolveImageUrl}
-              now={effectiveNow}
-              picking={picking}
-              cardRequest={cardRequest}
-              onSelectCard={handleSelectCard}
-            />
-          ) : (
-            <CanvasView
-              meta={document.meta}
-              flows={canvasFlows}
-              edgeStyle={edgeStyle}
-              replaySession={replaySession}
-              isPresenting={isPresenting}
-              allFlows={viewModel.targetFlows}
-              selectedFlowId={selectedFlowId}
-              selectedCardId={selection?.cardId ?? null}
-              picking={isReplaying ? null : picking}
-              cardRequest={cardRequest}
-              isDiffEnabled={viewModel.isDiffEnabled}
-              diffSummary={viewModel.diffSummary}
-              flowChangesById={viewModel.flowChangesById}
-              cardChangesByKey={viewModel.cardChangesByKey}
-              edgeChangesByKey={viewModel.edgeChangesByKey}
-              areShortcutsEnabled={keyboardShortcuts && !hasOverlay}
-              resolveImageUrl={resolveImageUrl}
-              onSelectFlow={setSelectedFlowId}
-              onSelectCard={handleSelectCard}
-              onCloseReplay={closeReplay}
-              onReplayReady={onReplayReady}
-            />
-          )}
-          {isPicking && !isReplaying && (
-            <div
-              className={cn(
-                'pointer-events-none absolute inset-x-4 z-20 flex justify-center @min-[900px]:inset-x-[232px]',
-                viewMode === 'canvas'
-                  ? 'bottom-[120px] @min-[900px]:bottom-[68px]'
-                  : 'bottom-[68px] @min-[900px]:bottom-4',
-              )}
-            >
-              <StoryTray
-                meta={document.meta}
-                storyline={storyline}
-                resolveImageUrl={resolveImageUrl}
-                onShowStep={handleShowStep}
-              />
-            </div>
-          )}
-          {!isReplaying && (
-            <ViewModeToggle
-              viewMode={viewMode}
-              storyCount={steps.length}
-              isPicking={isPicking}
-              onViewModeChange={setViewMode}
-              onTogglePicking={() => setPicking(!isPicking)}
-              replays={replays}
-              onOpenReplay={handleOpenReplay}
-            />
-          )}
-        </div>
-      </div>
-
-      <Drawer
-        open={isSidebarOpen}
-        onOpenChange={setIsSidebarOpen}
-        side="left"
-        ariaLabel={t('sidebar')}
-        className="w-[calc(240px+env(safe-area-inset-left))] p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+    <CoverColumnProvider value={columnKey}>
+      <div
+        ref={shellRef}
+        data-featuremap-viewer=""
+        lang={locale}
+        className={cn(
+          'flex h-full w-full flex-col overflow-hidden bg-background text-foreground',
+          className,
+        )}
       >
-        <div className="flex h-full flex-col">
-          {brandLink && (
-            <div className="border-b border-border bg-card px-3 py-1.5">
-              <Brand link={brandLink} className="m-0 p-2" />
-            </div>
-          )}
-          <SidebarNav {...sidebarProps} className="min-h-0 flex-1" />
+        {!isPresenting && (
+          <TopControlBar
+            meta={document.meta}
+            activeGroupLabel={activeFlow?.group ?? t('workspace')}
+            activeFlowLabel={activeFlow?.title ?? t('allFlows')}
+            versions={versionOptions}
+            comparableBaseVersions={comparableBaseVersions}
+            targetVersion={viewModel.targetVersion}
+            baseVersion={viewModel.baseVersion ?? baseVersion}
+            isDiffEnabled={viewModel.isDiffEnabled}
+            diffSummary={viewModel.diffSummary}
+            onTargetVersionChange={handleTargetVersionChange}
+            onBaseVersionChange={setBaseVersion}
+            onDiffToggle={setIsDiffEnabled}
+            onOpenSearch={() => setIsSearchOpen(true)}
+            onOpenSidebar={() => setIsSidebarOpen(true)}
+            brandLink={brandLink}
+            coverSelect={
+              viewMode === 'canvas' &&
+              hasColumnChoice && <CoverColumnSelect columns={selectableColumns} columnKey={columnKey} onChange={setColumnKey} />
+            }
+            headerExtra={headerExtra}
+            shareAction={shareAction}
+          />
+        )}
+
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {!isPresenting && <SidebarNav {...sidebarProps} className="max-md:hidden" />}
+
+          <div className="@container relative flex min-w-0 flex-1">
+            {viewMode === 'list' ? (
+              <ListView
+                meta={document.meta}
+                flows={visibleFlows}
+                selectedAudience={selectedAudience}
+                selectedCardId={selection?.cardId ?? null}
+                isDiffEnabled={viewModel.isDiffEnabled}
+                targetVersion={viewModel.targetVersion}
+                baseVersion={viewModel.baseVersion}
+                cardChangesByKey={viewModel.cardChangesByKey}
+                removedCardsByFlow={viewModel.removedCardsByFlow}
+                resolveImageUrl={resolveImageUrl}
+                now={effectiveNow}
+                picking={picking}
+                cardRequest={cardRequest}
+                onSelectCard={handleSelectCard}
+              />
+            ) : (
+              <CanvasView
+                meta={document.meta}
+                flows={canvasFlows}
+                edgeStyle={edgeStyle}
+                replaySession={replaySession}
+                isPresenting={isPresenting}
+                allFlows={viewModel.targetFlows}
+                selectedFlowId={selectedFlowId}
+                selectedCardId={selection?.cardId ?? null}
+                picking={isReplaying ? null : picking}
+                cardRequest={cardRequest}
+                isDiffEnabled={viewModel.isDiffEnabled}
+                diffSummary={viewModel.diffSummary}
+                flowChangesById={viewModel.flowChangesById}
+                cardChangesByKey={viewModel.cardChangesByKey}
+                edgeChangesByKey={viewModel.edgeChangesByKey}
+                areShortcutsEnabled={keyboardShortcuts && !hasOverlay}
+                resolveImageUrl={resolveImageUrl}
+                onSelectFlow={setSelectedFlowId}
+                onSelectCard={handleSelectCard}
+                onCloseReplay={closeReplay}
+                onReplayReady={onReplayReady}
+              />
+            )}
+            {isPicking && !isReplaying && (
+              <div
+                className={cn(
+                  'pointer-events-none absolute inset-x-4 z-20 flex justify-center @min-[900px]:inset-x-[232px]',
+                  viewMode === 'canvas'
+                    ? 'bottom-[120px] @min-[900px]:bottom-[68px]'
+                    : 'bottom-[68px] @min-[900px]:bottom-4',
+                )}
+              >
+                <StoryTray
+                  meta={document.meta}
+                  storyline={storyline}
+                  resolveImageUrl={resolveImageUrl}
+                  onShowStep={handleShowStep}
+                />
+              </div>
+            )}
+            {!isReplaying && (
+              <ViewModeToggle
+                viewMode={viewMode}
+                storyCount={steps.length}
+                isPicking={isPicking}
+                onViewModeChange={setViewMode}
+                onTogglePicking={() => setPicking(!isPicking)}
+                replays={replays}
+                onOpenReplay={handleOpenReplay}
+              />
+            )}
+          </div>
         </div>
-      </Drawer>
 
-      <DetailDrawer
-        open={isDrawerOpen}
-        meta={document.meta}
-        flow={drawerFlow}
-        card={drawerCard}
-        baseCard={drawerBaseCard}
-        cardChange={drawerChange}
-        targetVersion={viewModel.targetVersion}
-        baseVersion={viewModel.baseVersion}
-        isDiffEnabled={viewModel.isDiffEnabled}
-        isInStory={drawerKey !== null && numberByKey.has(drawerKey)}
-        resolveImageUrl={resolveImageUrl}
-        onToggleStory={() => {
-          if (!selection) return
-          setPicking(true)
-          pick(selection.cardId, 'one')
-        }}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setSelection(null)
-        }}
-      />
+        <Drawer
+          open={isSidebarOpen}
+          onOpenChange={setIsSidebarOpen}
+          side="left"
+          ariaLabel={t('sidebar')}
+          className="w-[calc(240px+env(safe-area-inset-left))] p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+        >
+          <div className="flex h-full flex-col">
+            {brandLink && (
+              <div className="border-b border-border bg-card px-3 py-1.5">
+                <Brand link={brandLink} className="m-0 p-2" />
+              </div>
+            )}
+            <SidebarNav {...sidebarProps} className="min-h-0 flex-1" />
+          </div>
+        </Drawer>
 
-      <StoryPreview
-        open={isPreviewOpen}
-        meta={document.meta}
-        steps={steps}
-        viewModel={viewModel}
-        storyUrl={buildShareUrl ? buildShareUrl({ ...linkState, cardId: null, isStoryOpen: true }) : null}
-        resolveImageUrl={resolveImageUrl}
-        onOpenChange={storyline.setPreviewOpen}
-      />
+        <DetailDrawer
+          open={isDrawerOpen}
+          meta={document.meta}
+          flow={drawerFlow}
+          card={drawerCard}
+          baseCard={drawerBaseCard}
+          cardChange={drawerChange}
+          targetVersion={viewModel.targetVersion}
+          baseVersion={viewModel.baseVersion}
+          isDiffEnabled={viewModel.isDiffEnabled}
+          isInStory={drawerKey !== null && numberByKey.has(drawerKey)}
+          resolveImageUrl={resolveImageUrl}
+          onToggleStory={() => {
+            if (!selection) return
+            setPicking(true)
+            pick(selection.cardId, 'one')
+          }}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setSelection(null)
+          }}
+        />
 
-      <SearchPalette
-        open={isSearchOpen}
-        onOpenChange={setIsSearchOpen}
-        entries={searchEntries}
-        viewMode={viewMode}
-        isDiffEnabled={viewModel.isDiffEnabled}
-        canCompare={comparableBaseVersions.length > 0}
-        onJumpToCard={handleJumpToCard}
-        onViewModeChange={setViewMode}
-        onDiffToggle={setIsDiffEnabled}
-      />
-    </div>
+        <StoryPreview
+          open={isPreviewOpen}
+          meta={document.meta}
+          steps={steps}
+          viewModel={viewModel}
+          storyUrl={buildShareUrl ? buildShareUrl({ ...linkState, cardId: null, isStoryOpen: true }) : null}
+          resolveImageUrl={resolveImageUrl}
+          onOpenChange={storyline.setPreviewOpen}
+        />
+
+        <SearchPalette
+          open={isSearchOpen}
+          onOpenChange={setIsSearchOpen}
+          entries={searchEntries}
+          viewMode={viewMode}
+          isDiffEnabled={viewModel.isDiffEnabled}
+          canCompare={comparableBaseVersions.length > 0}
+          onJumpToCard={handleJumpToCard}
+          onViewModeChange={setViewMode}
+          onDiffToggle={setIsDiffEnabled}
+        />
+      </div>
+    </CoverColumnProvider>
   )
 }
 

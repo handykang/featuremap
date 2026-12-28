@@ -14,16 +14,20 @@ const everything = { cards: [], flows: [], columns: [] }
 describe('the map of the viewer that pnpm viewer:table photographs', () => {
   it('has an address for every screen it lists', async () => {
     const document = await loadFeatureMap(path.join(viewerMap, 'featuremap.json'))
-    const plan = planCaptures(document, await loadCaptureConfig(viewerMap, undefined), everything, 'http://127.0.0.1:1')
+    const plan = planCaptures(document, await loadCaptureConfig(viewerMap, undefined), everything, { baseUrl: 'http://127.0.0.1:1' })
 
     expect(plan.filter(({ kind }) => kind === 'skip')).toEqual([])
     expect(plan.map(({ cardId, column }) => `${cardId} ${column}`)).toEqual([
       'canvas desktop',
+      'canvas phone',
       'list desktop',
       'detail desktop',
       'reader desktop',
       'reader phone',
       'phone-list phone',
+      'column desktop',
+      'story-preview desktop',
+      'reader-broken desktop',
     ])
   })
 
@@ -38,6 +42,6 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
     const { missingAssets, assets } = await loadBundle(path.join(viewerMap, 'sample/featuremap.json'))
 
     expect(missingAssets).toEqual([])
-    expect(assets).toHaveLength(5)
+    expect(assets).toHaveLength(6)
   })
 })

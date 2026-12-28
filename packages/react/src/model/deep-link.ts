@@ -18,6 +18,7 @@ export interface ViewerLinkState {
   story?: readonly string[]
   isStoryOpen?: boolean
   replayId?: string | null
+  columnKey?: string | null
 }
 
 export interface ViewerLinkDefaults {
@@ -30,9 +31,10 @@ export interface ViewerLinkDefaults {
   defaultStory?: readonly string[]
   defaultStoryOpen?: boolean
   defaultReplayId?: string
+  defaultColumnKey?: string
 }
 
-const OWNED_PARAMS = ['flow', 'card', 'view', 'v', 'diff', 'version', 'base', 'story', 'storyview', 'replay'] as const
+const OWNED_PARAMS = ['flow', 'card', 'view', 'v', 'diff', 'version', 'base', 'story', 'storyview', 'replay', 'column'] as const
 const VIEWS: readonly ViewerMode[] = ['canvas', 'list']
 const TRUTHY_FLAGS = new Set(['1', 'true'])
 
@@ -97,6 +99,7 @@ export function parseViewerLink(
   const diffBase = resolveDiffBase(document, version, params.get('diff'), params.get('base'))
   const story = resolveStoryIds(document, params.getAll('story'), [version, diffBase])
   const replayId = document.replays?.find(({ id }) => id === params.get('replay'))?.id
+  const columnKey = document.meta.columns.find(({ key }) => key === params.get('column'))?.key
   const requestedView = VIEWS.find((view) => view === params.get('view'))
   return {
     flowId,
@@ -106,6 +109,7 @@ export function parseViewerLink(
     diffBase,
     ...(story.length > 0 ? { story, isStoryOpen: params.get('storyview') === '1' } : {}),
     ...(replayId !== undefined ? { replayId } : {}),
+    ...(columnKey !== undefined ? { columnKey } : {}),
   }
 }
 
@@ -119,6 +123,7 @@ export function toViewerDefaults(state: ViewerLinkState): ViewerLinkDefaults {
     defaultDiffEnabled: state.diffBase !== null,
     ...(state.story ? { defaultStory: state.story, defaultStoryOpen: state.isStoryOpen ?? false } : {}),
     ...(state.replayId ? { defaultReplayId: state.replayId } : {}),
+    ...(state.columnKey ? { defaultColumnKey: state.columnKey } : {}),
   }
 }
 
@@ -145,6 +150,7 @@ export function applyViewerLink(
   for (const cardId of story) url.searchParams.append('story', cardId)
   if (story.length > 0 && state.isStoryOpen) url.searchParams.set('storyview', '1')
   if (state.replayId) url.searchParams.set('replay', state.replayId)
+  if (state.columnKey) url.searchParams.set('column', state.columnKey)
   return url.toString()
 }
 
@@ -157,6 +163,7 @@ export function isSameLinkState(a: ViewerLinkState, b: ViewerLinkState): boolean
     a.diffBase === b.diffBase &&
     (a.story ?? []).join('\u0000') === (b.story ?? []).join('\u0000') &&
     (a.isStoryOpen ?? false) === (b.isStoryOpen ?? false) &&
-    (a.replayId ?? null) === (b.replayId ?? null)
+    (a.replayId ?? null) === (b.replayId ?? null) &&
+    (a.columnKey ?? null) === (b.columnKey ?? null)
   )
 }

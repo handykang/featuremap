@@ -1,10 +1,14 @@
 import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { loadFeatureMap } from '@featuremap/schema'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { launchChromium } from '../src/capture/launch.js'
 import { captureCommand, type CaptureResult } from '../src/commands/capture.js'
 import { startSite, type Site } from './site.js'
 
+const here = path.dirname(fileURLToPath(import.meta.url))
 let site: Site
 
 beforeAll(async () => {
@@ -38,10 +42,13 @@ async function makeWorkspace() {
       ],
     }
     await writeFile(file, JSON.stringify(document, null, 2))
-    await writeFile(
-      path.join(root, 'featuremap.capture.mjs'),
-      `export default { launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL }, ...${captureConfig} }`,
-    )
+    await writeConfig('featuremap.capture.mjs', captureConfig)
+  }
+
+  async function writeConfig(name: string, captureConfig: string): Promise<string> {
+    const configFile = path.join(root, name)
+    await writeFile(configFile, `export default { launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL }, ...${captureConfig} }`)
+    return configFile
   }
 
   async function capture(...argv: string[]) {
@@ -65,7 +72,36 @@ async function makeWorkspace() {
     )
   }
 
-  return { writeMap, capture, readShots }
+  async function readShot(card: string) {
+    const { flows } = await loadFeatureMap(file)
+    return flows[0]!.cards.find(({ id }) => id === card)!.views!.web!.shot
+  }
+
+  async function replaceImage(from: string, to: string, bytes: Buffer): Promise<void> {
+    await writeFile(path.join(root, to), bytes)
+    await writeFile(file, (await readFile(file, 'utf8')).replace(from, to))
+  }
+
+  return { writeMap, writeConfig, capture, readShots, readShot, replaceImage }
+}
+
+async function toLossyWebp(png: Buffer): Promise<Buffer> {
+  const browser = await launchChromium('capture', {
+    searchFrom: [here],
+    launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL },
+  })
+  try {
+    const page = await browser.newPage()
+    const converted = await page.evaluate(async (base64) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+      const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height })
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+      return canvas.toDataURL('image/webp', 0.8).split(',')[1]!
+    }, png.toString('base64'))
+    return Buffer.from(converted, 'base64')
+  } finally {
+    await browser.close()
+  }
 }
 
 describe.concurrent('capture in a real browser', () => {
@@ -201,6 +237,60 @@ describe.concurrent('capture in a real browser', () => {
       'no such button',
       'saved',
     ])
+  })
+
+  it('leaves a compressed image alone until the screen changes', async () => {
+    const { writeMap, writeConfig, capture, readShots, replaceImage } = await makeWorkspace()
+    await writeMap([
+      { id: 'webp', path: '/slow' },
+      { id: 'avif', path: '/colors' },
+    ])
+    await capture('--column', 'web')
+    const taken = await readShots()
+    await replaceImage('shots/webp-web.png', 'shots/webp-web.webp', await toLossyWebp(Buffer.from(taken['webp-web.png']!, 'base64')))
+    await replaceImage('shots/avif-web.png', 'shots/colors.avif', await readFile(path.join(here, 'fixtures/colors.avif')))
+
+    expect((await capture('--column', 'web')).statuses).toEqual(['unchanged', 'unchanged'])
+
+    const otherScreen = `{ afterOpen: ({ page }) => page.evaluate(() => document.body.append('new line')) }`
+    const { results } = await capture('--column', 'web', '--config', await writeConfig('other.mjs', otherScreen))
+    expect(results).toMatchObject([
+      { status: 'saved', image: 'shots/webp-web.webp' },
+      { status: 'saved', image: 'shots/avif-web-2.png', unusedImage: 'shots/colors.avif' },
+    ])
+  })
+
+  it('records that something was covered only when a selector found it on the screen', async () => {
+    const { writeMap, capture, readShot } = await makeWorkspace()
+    const settings = {
+      masked: `{ mask: ['#email'] }`,
+      hidden: `{ hide: ['#email'] }`,
+      inside: `{ hide: ['.nickname'] }`,
+      absent: `{ mask: ['#gone'], hide: ['.gone'] }`,
+      invisible: `{ mask: ['#unseen'], hide: ['#unseen'] }`,
+      below: `{ mask: ['#below'], hide: ['#below'] }`,
+      mistyped: `{ hide: ['p:has-text("user")', '#['] }`,
+      open: '{}',
+    }
+    const ids = Object.keys(settings)
+    await writeMap(
+      ids.map((id) => ({ id, path: '/profile' })),
+      `{ cards: { ${Object.entries(settings).map(([id, value]) => `${id}: ${value}`)} } }`,
+    )
+
+    expect((await capture('--column', 'web')).statuses).toEqual(ids.map(() => 'saved'))
+
+    const shots = await Promise.all(ids.map(async (id) => [id, (await readShot(id))!.masked]))
+    expect(Object.fromEntries(shots)).toEqual({
+      masked: true,
+      hidden: true,
+      inside: true,
+      absent: false,
+      invisible: false,
+      below: false,
+      mistyped: false,
+      open: false,
+    })
   })
 
   it.each(['mask', 'hide'])('captures a moving part once %s covers it', async (option) => {

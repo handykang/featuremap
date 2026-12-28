@@ -19,6 +19,12 @@ export function areFontsAndImagesReady(): boolean {
   )
 }
 
+export function loadEveryImage(): boolean {
+  const images = [...document.images]
+  for (const image of images) image.loading = 'eager'
+  return images.every(({ complete }) => complete)
+}
+
 export async function decodeInPage(images: Array<string | null>) {
   const toDataUrl = (blob: Blob) =>
     new Promise<string>((resolve, reject) => {
@@ -40,6 +46,30 @@ export async function decodeInPage(images: Array<string | null>) {
     return { width, pixels: base64Of(await toDataUrl(new Blob([data]))) }
   }
   return Promise.all(images.map((image) => (image === null ? null : decode(image).catch(() => null))))
+}
+
+export function findStyled(selectors: string[]): Element[] {
+  const roots: Array<Document | ShadowRoot> = [document]
+  const found: Element[] = []
+  for (const root of roots) {
+    for (const element of root.querySelectorAll('*')) if (element.shadowRoot) roots.push(element.shadowRoot)
+    for (const selector of selectors) {
+      try {
+        found.push(...root.querySelectorAll(selector))
+      } catch {
+        continue
+      }
+    }
+  }
+  return found
+}
+
+export function isAnyOnScreen(elements: Element[]): boolean {
+  return elements.some((element) => {
+    const { top, bottom, left, right, width, height } = element.getBoundingClientRect()
+    const isInView = width > 0 && height > 0 && bottom > 0 && right > 0 && top < window.innerHeight && left < window.innerWidth
+    return isInView && element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  })
 }
 
 export async function convertInPage({ base64, type }: { base64: string; type: 'image/png' | 'image/webp' }): Promise<string> {
