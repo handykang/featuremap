@@ -36,6 +36,7 @@ import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useCoverChoice } from '../lib/cover'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge, WithoutImage } from './badges'
+import { CardChecks } from './CardChecks'
 import { CardImage } from './CardImage'
 import { WireframeMock } from './WireframeMock'
 
@@ -50,6 +51,7 @@ export interface DetailDrawerProps {
   baseVersion: string | null
   isDiffEnabled: boolean
   isInStory?: boolean
+  titleOf?: (cardId: string) => string
   resolveImageUrl?: (path: string) => string
   onToggleStory?: () => void
   onOpenChange: (open: boolean) => void
@@ -105,6 +107,7 @@ export function DetailDrawer({
   baseVersion,
   isDiffEnabled,
   isInStory = false,
+  titleOf = (cardId) => cardId,
   resolveImageUrl,
   onToggleStory,
   onOpenChange,
@@ -310,6 +313,8 @@ export function DetailDrawer({
                 </div>
               </section>
             )}
+
+            {card && <CardChecks cardId={card.id} titleOf={titleOf} />}
 
             <section>
               <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">

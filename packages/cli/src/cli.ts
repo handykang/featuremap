@@ -16,15 +16,17 @@ import { UsageError, type CliIo } from './io.js'
 export const USAGE = `featuremap <command> <path> [options]
 
 Commands:
-  validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [--json]
+  validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [checks options] [--json]
            (--repo also checks agent.codeRefs, --coverage counts the captured screens,
-           --checks also checks a file of scenarios and their runs)
+           --checks also checks a file of scenarios and their runs, and lists runs older than the code)
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
   diff     <path> --from <v1> --to <v2|current> [--format md|json]
   query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>]
-           [--checks <file>]... [--format json|md]   (--checks adds what was tried from each card, and the result)
-  dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
-  build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
+           [--checks <file>]... [checks options] [--format json|md]
+           (--checks adds what was tried from each card, and the result)
+  dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
+  build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options]
+           [reader options]   (--checks shows what was tried on the cards; it does not work with --reader)
   capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]]
            [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
   affected <path> [affected options] [--config <file>] [--json]   (cards whose agent.codeRefs changed on this branch)
@@ -38,6 +40,9 @@ Affected options:
   --repo <folder>  the code, when it is not in the repository of the map
   --ignore <pattern>...  changed files that never matter, such as '**/*.test.ts'
   --shared <pattern>...  files that affect every card, such as 'src/styles/**'
+
+Checks options, to find the code that changed after a run (the same rules as affected):
+  --repo <folder>   --ignore <pattern>...   --shared <pattern>...   --config <file>
 
 Reader options, for a map that explains a product to its users:
   --reader  hide developer details and leave them out of the published JSON

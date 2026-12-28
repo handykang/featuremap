@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import { CHECKS_OPTIONS, parseViewerChecksOptions } from '../checks.js'
 import { describePayload, PortInUseError, startDevServer } from '../dev-server.js'
 import { requirePath, UsageError, type CliIo } from '../io.js'
 import { parseReaderOptions, READER_FLAGS } from '../reader-options.js'
@@ -25,6 +26,7 @@ export async function devCommand(args: string[], io: CliIo): Promise<number> {
       port: { type: 'string', short: 'p' },
       host: { type: 'string', default: DEFAULT_HOST },
       open: { type: 'boolean', default: false },
+      ...CHECKS_OPTIONS,
       ...READER_FLAGS,
     },
   })
@@ -38,6 +40,8 @@ export async function devCommand(args: string[], io: CliIo): Promise<number> {
     throw new UsageError(`featuremap dev: path does not exist: ${target}`)
   })
 
+  const checks = await parseViewerChecksOptions(values, target, { command: 'dev', cwd: io.cwd })
+
   let server
   try {
     server = await startDevServer({
@@ -45,7 +49,8 @@ export async function devCommand(args: string[], io: CliIo): Promise<number> {
       port,
       portExplicit: values.port !== undefined,
       host: values.host,
-      reader,
+      ...(reader ? { reader } : { checks }),
+      onChecksWarning: io.stderr,
       onReload: (payload) => io.stderr(`${describePayload(payload)}\n`),
     })
   } catch (error) {

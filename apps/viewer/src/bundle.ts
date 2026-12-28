@@ -1,5 +1,5 @@
 import type { FeatureMapViewerProps, ReplayControls, ThemeMode, ThemeSetting } from '@featuremap/react'
-import type { FeatureMapDocument, ValidationIssue } from '@featuremap/schema/browser'
+import type { FeatureMapDocument, ShownChecks, ValidationIssue } from '@featuremap/schema/browser'
 
 export const DEV_DATA_URL = '/__featuremap/data.json'
 export const DEV_EVENTS_URL = '/__featuremap/events'
@@ -13,7 +13,7 @@ export interface ReaderPayload {
 }
 
 export type BundlePayload =
-  | { ok: true; document: FeatureMapDocument; assetBase: string; title?: string; reader?: ReaderPayload }
+  | { ok: true; document: FeatureMapDocument; assetBase: string; title?: string; reader?: ReaderPayload; checks?: ShownChecks }
   | { ok: false; issues: ValidationIssue[] }
 
 declare global {

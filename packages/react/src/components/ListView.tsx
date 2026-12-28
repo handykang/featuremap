@@ -11,10 +11,12 @@ import { formatFlowSize } from '../model/card-navigator'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { Tooltip } from '../ui/tooltip'
+import { useAreChecksShown } from '../lib/checks'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import type { CardRequest } from './CanvasView'
+import { CardCheckCounts } from './CheckMarks'
 import { ScreenSurfaceGrid } from './ScreenSurfacePreview'
 import { StepNumber } from './StepNumber'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
@@ -59,6 +61,7 @@ export function ListView({
   onSelectCard,
 }: ListViewProps) {
   const t = useViewerText()
+  const areChecksShown = useAreChecksShown()
   const listRef = useRef<HTMLElement>(null)
   const shouldReduceMotion = useReducedMotion() ?? false
   const activate = (flowId: string, cardId: string, isPath: boolean) => {
@@ -81,7 +84,7 @@ export function ListView({
         <AlertCircle className="size-6 text-muted-foreground" />
         <p className="text-sm font-semibold text-foreground">{t('noMatchingScreens')}</p>
         <p className="text-xs text-muted-foreground">
-          {t('clearFilters')}
+          {t(areChecksShown ? 'clearFiltersWithChecks' : 'clearFilters')}
         </p>
       </main>
     )
@@ -243,6 +246,8 @@ export function ListView({
                               )}
                             </div>
                           </div>
+
+                          <CardCheckCounts cardId={card.id} />
 
                           <div inert={picking !== null}>
                             <ScreenSurfaceGrid

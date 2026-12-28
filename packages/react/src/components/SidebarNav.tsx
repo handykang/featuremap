@@ -8,6 +8,7 @@ import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
 import { audienceDotClass, flowDotClass } from './badges'
+import { SidebarChecks, type SidebarChecksProps } from './SidebarChecks'
 import { SidebarStories } from './SidebarStories'
 
 type SidebarTab = 'screens' | 'stories'
@@ -24,6 +25,7 @@ export interface SidebarNavProps {
   versions: VersionOption[]
   targetVersion: string
   baseVersion: string | null
+  checks: SidebarChecksProps | null
   onSelectFlow: (flowId: string) => void
   onSelectAudience: (audienceKey: string | null) => void
   onToggleOnlyChanged: () => void
@@ -43,6 +45,7 @@ export function SidebarNav({
   versions,
   targetVersion,
   baseVersion,
+  checks,
   onSelectFlow,
   onSelectAudience,
   onToggleOnlyChanged,
@@ -199,6 +202,8 @@ export function SidebarNav({
           </div>
         </div>
       )}
+
+      {checks && <SidebarChecks {...checks} />}
 
       {isDiffEnabled && (
         <div className="px-1">

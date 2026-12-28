@@ -11,6 +11,7 @@ const MARKER = 'only-in-the-checks-file'
 
 const pay = { id: 'pay', version: 1, from: 'payment', to: 'order-complete', given: 'A card is saved', action: 'Press Pay', expected: 'The receipt opens' }
 const leave = { id: 'leave', version: 2, from: 'payment', to: 'cart', action: 'Press Back', expected: 'The cart keeps its items' }
+const NO_REPOSITORY = '! cannot tell whether the code changed after the run:\n    the map is not in a Git repository, or Git cannot open it: pay\n'
 const payRun = {
   id: 'run-1',
   scenarioId: 'pay',
@@ -70,8 +71,25 @@ describe('a checks file inside the map folder', () => {
     expect(published).not.toContain(MARKER)
   })
 
-  it('is not an option of build', async () => {
-    expect(await cli('build', map, '--checks', 'checks.json')).toMatchObject({ code: 1, stderr: expect.stringContaining('--checks') })
+  it('leaves nothing on the reader page, also when the folder held a page with checks', async () => {
+    const secret = (field: string) => `${MARKER}-${field}`
+    const marked = { action: secret('action'), expected: secret('expected'), given: secret('given') }
+    const run = { ...payRun, id: secret('run'), reason: secret('reason'), environment: secret('environment'), build: secret('build') }
+    const scenarios = [{ ...pay, ...marked, version: 1 }, { ...pay, ...marked, version: 2 }, { ...leave, ...marked, id: secret('scenario') }]
+    const name = await writeChecks(scenarios, [run, { ...run, id: secret('other'), scenarioId: secret('scenario'), scenarioVersion: 2 }])
+    const out = path.join(await mkdtemp(path.join(os.tmpdir(), 'featuremap-checks-out-')), 'dist')
+
+    const team = await cli('build', map, '--out', out, '--checks', name)
+    const teamPage = await readAllText(out)
+    const reader = await cli('build', map, '--out', out, '--reader')
+    const readerPage = await readAllText(out)
+
+    expect([team.code, reader.code]).toEqual([0, 0])
+    for (const field of ['action', 'expected', 'given', 'reason', 'environment', 'build', 'scenario']) expect(teamPage).toContain(secret(field))
+    expect(readerPage).toContain('featuremap-bundle.json')
+    expect(readerPage).not.toContain(MARKER)
+    expect(readerPage).not.toContain(name)
+    expect(JSON.parse(await readFile(path.join(out, 'featuremap-bundle.json'), 'utf8'))).not.toHaveProperty('checks')
   })
 })
 
@@ -84,9 +102,16 @@ describe('validate --checks', () => {
     const text = await cli('validate', map, '--checks', name)
     const { checks, ...rest } = JSON.parse((await cli('validate', map, '--checks', name, '--json')).stdout)
 
-    expect(text).toEqual({ ...plain, stdout: `${plain.stdout}checks: 1 scenario, 1 run\n` })
+    expect(text).toEqual({ ...plain, stdout: `${plain.stdout}checks: 1 scenario, 1 run\n`, stderr: `${plain.stderr}${NO_REPOSITORY}` })
     expect(`${JSON.stringify(rest, null, 2)}\n`).toBe(plainJson.stdout)
-    expect(checks).toEqual({ scenarios: 1, runs: 1, unlinkedScenarios: [] })
+    expect(checks).toEqual({
+      scenarios: 1,
+      runs: 1,
+      unlinkedScenarios: [],
+      staleScenarios: [],
+      unknownFreshness: [{ scenario: 'pay', reason: 'no-repository' }],
+      staleSharedFiles: [],
+    })
   })
 
   it('warns about a scenario without exactly one edge and still passes', async () => {
@@ -137,7 +162,7 @@ describe('query --checks', () => {
     const [{ checks, ...card }] = matches
 
     expect({ ...rest, matches: [card] }).toEqual(plain)
-    expect(summary).toEqual({ scenarios: 2, withCurrentRun: 1, passed: 0, failed: 1, blocked: 0, unverified: 1 })
+    expect(summary).toEqual({ scenarios: 2, withCurrentRun: 1, passed: 0, failed: 1, blocked: 0, unverified: 1, stale: 0, unknownFreshness: 1 })
     expect(checks).toMatchObject([
       { id: 'pay', action: 'Press Pay', expected: 'The receipt opens', actual: MARKER, verdict: 'failed', ranAt: payRun.ranAt },
       { id: 'leave', version: 2, verdict: 'unverified' },
@@ -160,6 +185,7 @@ describe('query --checks', () => {
         '  - expected: The receipt opens',
         `  - actual: ${MARKER}`,
         '  - ran at: 2026-01-02T09:00:00Z (staging, build 12)',
+        '  - cannot tell whether the code changed after this run: the map is not in a Git repository, or Git cannot open it',
       ].join('\n'),
     )
     expect(stdout).toContain(

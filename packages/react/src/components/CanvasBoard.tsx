@@ -11,6 +11,7 @@ import { useCoverChoice } from '../lib/cover'
 import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
+import { CardCheckCounts } from './CheckMarks'
 import { CardThumbnail } from './CardThumbnail'
 import { StepNumber } from './StepNumber'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
@@ -320,6 +321,8 @@ const CanvasNode = memo(function CanvasNode({
         </div>
 
         <CardThumbnail meta={meta} card={node.card} resolveImageUrl={resolveImageUrl} className={isReader ? 'min-h-0 flex-1' : 'h-[82px]'} />
+
+        <CardCheckCounts cardId={node.card.id} />
 
         {!isReader && (
           <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-1.5">

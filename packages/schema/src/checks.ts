@@ -32,12 +32,33 @@ export interface CardCheck extends Omit<Scenario, 'from'> {
   reason?: string
   environment?: string
   build?: string
+  commit?: string
   earlierRun?: EarlierRun
 }
+
+export type UnknownFreshness =
+  | { status: 'unknown'; reason: 'no-repository' | 'no-commit' | 'commit-not-found' }
+  | { status: 'unknown'; reason: 'no-code-refs' | 'unmatched-code-refs'; cards: string[] }
+
+export type RunFreshness = { status: 'fresh' } | { status: 'stale'; files: string[] } | UnknownFreshness
+
+export interface JudgedCheck extends CardCheck {
+  freshness?: RunFreshness
+}
+
+export interface ShownCheck
+  extends Pick<JudgedCheck, 'id' | 'version' | 'to' | 'given' | 'action' | 'expected' | 'verdict' | 'ranAt' | 'actual' | 'reason' | 'environment' | 'build'> {
+  freshness?: Exclude<RunFreshness, { status: 'stale' }> | { status: 'stale'; files: string[]; fileCount: number }
+  earlierRun?: Pick<EarlierRun, 'scenarioVersion' | 'result' | 'ranAt' | 'to' | 'given' | 'action' | 'expected' | 'actual' | 'reason' | 'environment' | 'build'>
+}
+
+export type ShownChecks = Record<string, ShownCheck[]>
 
 export interface ChecksSummary extends Record<ScenarioVerdict, number> {
   scenarios: number
   withCurrentRun: number
+  stale: number
+  unknownFreshness: number
 }
 
 interface Located<T> {
@@ -208,8 +229,11 @@ export function listCardChecks(cardId: string, checks: Checks, doc: FeatureMapDo
     .map((scenario) => toCardCheck(scenario, checks, doc))
 }
 
-export function summarizeCardChecks(cardChecks: readonly CardCheck[]): ChecksSummary {
+type Summarizable = Pick<JudgedCheck, 'verdict'> & { freshness?: Pick<RunFreshness, 'status'> }
+
+export function summarizeCardChecks(cardChecks: readonly Summarizable[]): ChecksSummary {
   const count = (verdict: ScenarioVerdict) => cardChecks.filter((check) => check.verdict === verdict).length
+  const countFreshness = (status: RunFreshness['status']) => cardChecks.filter(({ freshness }) => freshness?.status === status).length
   const unverified = count('unverified')
   return {
     scenarios: cardChecks.length,
@@ -218,5 +242,7 @@ export function summarizeCardChecks(cardChecks: readonly CardCheck[]): ChecksSum
     failed: count('failed'),
     blocked: count('blocked'),
     unverified,
+    stale: countFreshness('stale'),
+    unknownFreshness: countFreshness('unknown'),
   }
 }

@@ -3,6 +3,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import type { HiddenField } from '@featuremap/schema'
 import { loadBundle, resolveAssetPath, toPayload, type LoadedBundle } from '../bundle.js'
+import { CHECKS_OPTIONS, loadShownChecks, parseViewerChecksOptions } from '../checks.js'
 import { nameAssetsByContent } from '../content-names.js'
 import { renderIndexHtml, toReaderPage } from '../index-html.js'
 import { requirePath, UsageError, type CliIo } from '../io.js'
@@ -67,6 +68,7 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
       base: { type: 'string' },
       title: { type: 'string' },
       json: { type: 'boolean', default: false },
+      ...CHECKS_OPTIONS,
       ...READER_FLAGS,
     },
   })
@@ -75,7 +77,9 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
   const base = normalizeBase(values.base)
   const reader = await parseReaderOptions(values, io)
 
+  const checksRequest = await parseViewerChecksOptions(values, target, { command: 'build', cwd: io.cwd })
   const loaded = await loadBundle(path.resolve(io.cwd, target), reader !== undefined)
+  const checks = await loadShownChecks(checksRequest, loaded.document, io.stderr)
   const { bundle, publishedNames } = reader ? await nameAssetsByContent(loaded) : { bundle: loaded, publishedNames: null }
   const viewerDir = await resolveViewerDir()
   await prepareOutDir(out, bundle.root)
@@ -96,7 +100,7 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
   if (reader?.logoFile) await cp(reader.logoFile, path.join(out, logoName(reader.logoFile)))
   const payload = toPayload(bundle, `${STATIC_ASSET_DIR}/`, {
     title,
-    ...(reader ? { reader: toReaderPayload(reader, './') } : {}),
+    ...(reader ? { reader: toReaderPayload(reader, './') } : { checks }),
   })
   await writeFile(path.join(out, STATIC_BUNDLE_FILE), `${JSON.stringify(payload)}\n`)
   await writeFile(path.join(out, '.nojekyll'), '')

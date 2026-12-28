@@ -93,6 +93,10 @@
                 "type": "string",
                 "minLength": 1
               },
+              "commit": {
+                "type": "string",
+                "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+              },
               "result": {
                 "type": "string",
                 "const": "passed"
@@ -146,6 +150,10 @@
                 "type": "string",
                 "minLength": 1
               },
+              "commit": {
+                "type": "string",
+                "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+              },
               "result": {
                 "type": "string",
                 "const": "failed"
@@ -198,6 +206,10 @@
               "build": {
                 "type": "string",
                 "minLength": 1
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
               },
               "result": {
                 "type": "string",
