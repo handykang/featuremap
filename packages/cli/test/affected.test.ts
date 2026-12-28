@@ -1,5 +1,7 @@
+import { mkdtemp, symlink, writeFile } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CaptureBrowser } from '../src/capture/browser.js'
 import { affectedCommand } from '../src/commands/affected.js'
 import { captureCommand } from '../src/commands/capture.js'
@@ -43,7 +45,7 @@ describe('filesOfCodeRef', () => {
     ['signIn', '', []],
     ['.', '', []],
   ])('%s from "%s"', (codeRef, folder, expected) => {
-    expect(filesOfCodeRef(codeRef, folder, files)).toEqual(expected)
+    expect(filesOfCodeRef(codeRef, [folder], files)).toEqual(expected)
   })
 })
 
@@ -89,7 +91,7 @@ describe('featuremap affected', () => {
 
   it('does not count the map and its screenshots as code', async () => {
     const { root, write } = await makeShop()
-    await write('shots/cart-web.png', 'picture')
+    for (const type of ['png', 'webp', 'avif', 'jpg', 'jpeg']) await write(`shots/cart-web.${type}`, 'picture')
     await write('featuremap.capture.mjs', 'export default {}')
 
     expect((await affected(root)).unlinkedFiles).toEqual([])
@@ -110,6 +112,194 @@ describe('featuremap affected', () => {
     const { root } = await makeShop()
 
     await expect(affected(root, ...argv)).rejects.toThrow(message)
+  })
+})
+
+describe('featuremap affected with the code in another repository', () => {
+  const makeApp = () =>
+    makeGitWorkspace({ 'src/cart.ts': 'cart', 'src/login/form.ts': 'form', 'packages/web/src/cart.ts': 'cart', 'docs/a.md': 'a' })
+
+  async function makeMapFolder(): Promise<string> {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'featuremap-map-'))
+    await writeFile(path.join(folder, 'featuremap.json'), singleFileMap(CARDS))
+    return folder
+  }
+
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('says that --repo is missing instead of only "0 affected"', async () => {
+    const { root } = await makeGitWorkspace({ 'featuremap.json': singleFileMap(CARDS) })
+    const { io, output } = makeIo(root)
+
+    await affectedCommand(['featuremap.json'], io)
+
+    expect(output.stderr).toMatch(/no codeRef matches a file[^]*--repo <folder>/)
+    expect((await affected(root)).hint).toContain('--repo <folder>')
+  })
+
+  it('does not suggest --repo when some codeRefs match', async () => {
+    const { root } = await makeShop()
+
+    expect(await affected(root)).not.toHaveProperty('hint')
+  })
+
+  it('suggests --repo when the map is outside Git', async () => {
+    await expect(affected(await makeMapFolder())).rejects.toThrow(/needs a Git repository[^]*--repo <folder>/)
+  })
+
+  it('reads branches and files from --repo, for a map outside Git or in its own repository', async () => {
+    const app = await makeApp()
+    await app.write('src/cart.ts', 'new cart')
+    const own = await makeGitWorkspace({ 'featuremap.json': singleFileMap(CARDS) })
+    own.git('branch', '--delete', '--force', 'main')
+
+    for (const root of [await makeMapFolder(), own.root]) {
+      const report = await affected(root, '--repo', path.relative(root, app.root), '--since', 'main')
+      expect(report.cards).toEqual([{ id: 'cart', title: 'Cart', files: ['src/cart.ts'] }])
+      expect(report.staleCodeRefs).toEqual([{ card: 'gone', codeRef: 'src/deleted.ts' }])
+    }
+  })
+
+  it('reads codeRefs from a folder inside the other repository', async () => {
+    const app = await makeApp()
+    await app.write('packages/web/src/cart.ts', 'new cart')
+
+    const { cards } = await affected(await makeMapFolder(), '--repo', path.join(app.root, 'packages/web'))
+
+    expect(cards).toMatchObject([{ id: 'cart', files: ['packages/web/src/cart.ts'] }])
+  })
+
+  it('gives the same answer when --repo is the repository that holds the map', async () => {
+    const { root, write } = await makeGitWorkspace({
+      'apps/web/map/featuremap.json': singleFileMap(CARDS),
+      'apps/web/src/cart.ts': 'cart',
+    })
+    await write('apps/web/src/cart.ts', 'new cart')
+    await write('apps/web/map/shots/cart-web.png', 'picture')
+    const link = path.join(await mkdtemp(path.join(os.tmpdir(), 'featuremap-link-')), 'app')
+    await symlink(root, link)
+    const map = path.join(root, 'apps/web/map')
+
+    const report = await affected(map)
+
+    expect(report).toMatchObject({ cards: [{ id: 'cart' }], unlinkedFiles: [] })
+    expect(await affected(map, '--repo', root)).toEqual(report)
+    expect(await affected(map, '--repo', link)).toEqual(report)
+  })
+
+  it('counts a file that is only named like the map of another repository', async () => {
+    const app = await makeApp()
+    await app.write('featuremap.json', '{}')
+
+    expect((await affected(await makeMapFolder(), '--repo', app.root)).unlinkedFiles).toEqual(['featuremap.json'])
+  })
+
+  it('uses --repo inside a Git hook, where GIT_DIR names the current repository', async () => {
+    const app = await makeApp()
+    await app.write('src/cart.ts', 'new cart')
+    const own = await makeGitWorkspace({ 'featuremap.json': singleFileMap(CARDS) })
+    vi.stubEnv('GIT_DIR', path.join(own.root, '.git'))
+    vi.stubEnv('GIT_INDEX_FILE', path.join(own.root, '.git/index'))
+
+    expect((await affected(own.root, '--repo', app.root)).cards).toMatchObject([{ id: 'cart' }])
+  })
+
+  it('explains a --repo that is no folder or has no Git', async () => {
+    const root = await makeMapFolder()
+
+    await expect(affected(root, '--repo', 'nope')).rejects.toThrow(/--repo is not a folder: .*nope/)
+    await expect(affected(root, '--repo', '.')).rejects.toThrow(/--repo is not in a Git repository/)
+  })
+})
+
+describe('featuremap affected --ignore and --shared', () => {
+  const twoFlows = JSON.stringify({
+    ...JSON.parse(singleFileMap([])),
+    flows: [
+      { id: 'main', title: 'Main', cards: CARDS },
+      { id: 'pay', title: 'Pay', cards: [{ id: 'card', title: 'Card' }] },
+    ],
+  })
+  const makeStyledShop = (config = '{}') =>
+    makeGitWorkspace({
+      'featuremap.json': twoFlows,
+      'featuremap.capture.mjs': `export default ${config}`,
+      'src/cart.ts': 'cart',
+      'src/login/form.ts': 'form',
+      'src/styles/base.css': 'base',
+      'src/pay/total.ts': 'total',
+    })
+  const idsOf = ({ cards }: AffectedReport) => cards.map(({ id }) => id)
+
+  it('leaves ignored files out of the cards and of the files without a card', async () => {
+    const { root, write } = await makeStyledShop()
+    await write('src/login/form.test.ts', 'test')
+    await write('docs/guide.md', 'guide')
+
+    const report = await affected(root, '--ignore', '**/*.test.ts', '--ignore', 'docs/**')
+
+    expect(report).toMatchObject({ cards: [], unlinkedFiles: [] })
+  })
+
+  it('does not call a codeRef stale because its deleted file is ignored', async () => {
+    const { root, git } = await makeStyledShop()
+    git('rm', '--quiet', 'src/cart.ts')
+
+    const { staleCodeRefs } = await affected(root, '--ignore', 'src/cart.ts')
+
+    expect(staleCodeRefs).toEqual([{ card: 'gone', codeRef: 'src/deleted.ts' }])
+  })
+
+  it('takes every card when a shared file changes', async () => {
+    const { root, write } = await makeStyledShop()
+    await write('src/styles/base.css', 'new base')
+    await write('src/cart.ts', 'new cart')
+
+    const report = await affected(root, '--shared', 'src/styles/**')
+
+    expect(idsOf(report)).toEqual(['cart', 'login', 'help', 'gone', 'card'])
+    expect(report.cards[0]!.files).toEqual(['src/cart.ts', 'src/styles/base.css'])
+    expect(report).toMatchObject({ unlinkedFiles: [], cardsWithoutCodeRefs: [] })
+  })
+
+  it('takes one flow when the config limits a shared file, and adds the command line to it', async () => {
+    const { root, write } = await makeStyledShop(
+      `{ affected: { ignore: ['docs/**'], shared: [{ files: ['src/pay/**'], flows: ['pay'] }] } }`,
+    )
+    await write('src/pay/total.ts', 'new total')
+    await write('src/styles/base.css', 'new base')
+    await write('docs/guide.md', 'guide')
+
+    const limited = await affected(root, '--ignore', 'src/styles')
+
+    expect(limited).toMatchObject({ cards: [{ id: 'card', files: ['src/pay/total.ts'] }], unlinkedFiles: [] })
+    expect(idsOf(await affected(root, '--shared', 'src/styles'))).toHaveLength(5)
+  })
+
+  it('reads the same settings from --config', async () => {
+    const { root, write } = await makeStyledShop()
+    await write('other.mjs', `export default { affected: { ignore: ['src/**', 'other.mjs'] } }`)
+    await write('src/cart.ts', 'new cart')
+
+    expect(await affected(root, '--config', 'other.mjs')).toMatchObject({ cards: [], unlinkedFiles: [] })
+  })
+
+  it('names shared patterns that match no file', async () => {
+    const { root } = await makeStyledShop()
+    const { io, output } = makeIo(root)
+
+    await affectedCommand(['featuremap.json', '--shared', 'src/style/**'], io)
+
+    expect(output.stderr).toMatch(/shared patterns match no file:\n {4}src\/style\/\*\*\n/)
+  })
+
+  it.each([
+    [`{ affected: { shared: [{ files: ['src'], flows: ['nope'] }] } }`, /unknown flow in the capture config "nope"/],
+    [`{ affected: { shared: ['src'] } }`, /affected\.shared\.0/],
+  ])('rejects the config %s', async (config, message) => {
+    const { root } = await makeStyledShop(config)
+
+    await expect(affected(root)).rejects.toThrow(message)
   })
 })
 
@@ -154,9 +344,14 @@ describe('featuremap capture --affected', () => {
     expect(stderr).toBe('')
   })
 
-  it('refuses --since alone instead of capturing everything', async () => {
-    const { root } = await makeShop()
+  it('takes the code from --repo and shared files from --shared', async () => {
+    const { root } = await makeGitWorkspace({ 'featuremap.json': singleFileMap(CARDS) })
+    const app = await makeGitWorkspace({ 'src/cart.ts': 'cart', 'src/base.css': 'base' })
+    await app.write('src/cart.ts', 'new cart')
+    const fromApp = ['--affected', '--repo', app.root]
 
-    await expect(capture(root, '--since', 'main')).rejects.toThrow(/--since needs --affected/)
+    expect((await capture(root, ...fromApp)).shot).toEqual(['cart'])
+    await app.write('src/base.css', 'new base')
+    expect((await capture(root, ...fromApp, '--shared', 'src/*.css')).shot).toEqual(['cart', 'login', 'help'])
   })
 })

@@ -163,23 +163,24 @@ export function Flows() {
 `<path>` 는 JSON 파일 또는 `featuremap.config.json` 이 있는 디렉터리입니다.
 
 ```sh
-featuremap validate <path> [--json]
+featuremap validate <path> [--repo <folder>] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--keyword <q>] [--format json|md]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [reader options]
-featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [--since <ref>]] [--concurrency <n>] [--config <file>] [--json]
-featuremap affected <path> [--since <ref>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--concurrency <n>] [--config <file>] [--json]
+featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 
+affected options: [--since <ref>] [--repo <folder>] [--ignore <pattern>]... [--shared <pattern>]...
 reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
-- **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1.
+- **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1. `--repo` 를 붙이면 맞는 파일이 없는 `codeRefs` 도 알려 줍니다.
 - **snapshot**: 현재 flows 를 `versions/<v>.json` 에 쓰고 `meta.currentVersion` 을 갱신하며 `versions[]` 항목을 추가·보완합니다. `--force` 없이는 기존 스냅샷을 덮어쓰지 않습니다.
 - **diff**: 두 버전(또는 버전과 `current`)을 비교해 추가·삭제·변경된 flow, 카드, 엣지를 보고합니다. 변경 카드는 `conditions` 5W1H 필드별, `views` 컬럼별, `lifecycle`, `agent` 변경을 나열합니다.
 - **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다.
@@ -319,6 +320,7 @@ export default {
 | `reducedMotion` | `'reduce'` 또는 `'no-preference'`. 정하지 않으면 `capture` 는 `reduce`, `record` 는 `no-preference` |
 | `concurrency` | 동시에 여는 카드 수. 기본값 3. 파일이나 DB 하나를 함께 쓰는 앱이면 1로 두세요. 설정 맨 위에만 적으며 `--concurrency` 가 이깁니다. |
 | `launchOptions` | Playwright 에 그대로 전달. 예: `{ channel: 'chrome' }`. 설정 맨 위에만 적습니다. |
+| `affected` | `--affected` 가 뺄 파일(`ignore`)과 공용 파일(`shared`). [PR 을 열기 전에](#pr-을-열기-전에)를 보세요. 설정 맨 위에만 적습니다. |
 
 지도 하나에 `capture` 를 여러 개 동시에 돌려도 됩니다. JSON 은 차례대로 씁니다.
 
@@ -339,9 +341,33 @@ featuremap pr-table featuremap --image-url 'https://github.com/me/shop/blob/pr-s
 - **`pr-table`** 은 같은 지점의 스크린샷과 비교해 전후 이미지(PNG), PR 본문에 붙일 `table.md`, 표 전체를 한 장에 담은 `table.png` 를 만듭니다. 넓은 화면에서는 전후가 나란히, 휴대폰에서는 위아래로 놓입니다.
 - **이미지는 직접 올립니다.** GitHub 이 읽을 수 있는 곳이면 어디든 됩니다. `--image-url` 에 올릴 주소를 적고 파일 이름 자리에 `{file}` 을 넣으세요.
 
-`codeRefs` 에는 파일, 폴더, `src/cart/*.tsx` 같은 패턴을 저장소 맨 위나 지도보다 위에 있는 폴더 기준으로 적습니다. `src/cart.ts:42`, `src/cart.ts#Cart` 도 됩니다.
+`codeRefs` 에는 파일, 폴더, `src/cart/*.tsx` 같은 패턴을 저장소 맨 위나 지도보다 위에 있는 폴더 기준으로 적습니다. `src/cart.ts:42`, `src/cart.ts#Cart` 도 됩니다. `*` 는 이름 하나 안의 아무 글자, `**` 는 여러 단계의 폴더입니다. `{a,b}` 는 지원하지 않습니다.
 
-**놓칠 수 있는 것:** import 는 따라가지 않습니다. 그래서 `codeRefs` 가 없는 카드, 맞는 파일이 없는 `codeRefs`, 어느 카드에도 적히지 않은 바뀐 파일을 결과에 함께 알려 줍니다. 그중 공용 코드가 있으면 `--card` 로 직접 고르세요.
+**놓칠 수 있는 것:** import 는 따라가지 않습니다. 그래서 `codeRefs` 가 없는 카드, 맞는 파일이 없는 `codeRefs`, 어느 카드에도 적히지 않은 바뀐 파일을 결과에 함께 알려 줍니다. 그중 공용 코드가 있으면 `--shared` 로 적거나 `--card` 로 직접 고르세요.
+
+**공용 파일과 상관없는 파일:** `--shared 'src/styles/**'` 는 그 파일이 바뀌면 모든 카드를 다시 찍고, `--ignore '**/*.test.ts'` 는 그 파일을 결과에서 뺍니다. 둘 다 여러 번 쓸 수 있고 `codeRefs` 와 같은 방식으로 적습니다. 뺀 파일은 공용이어도 세지 않습니다. 계속 쓰려면 촬영 설정에 적으세요. 명령줄 값은 여기에 더해집니다. `flows` 를 적으면 그 흐름의 카드만 대상이 됩니다.
+
+```js
+// featuremap.capture.mjs
+export default {
+  affected: {
+    ignore: ['**/*.test.ts', 'docs/**'],
+    shared: [{ files: ['src/styles/**'] }, { files: ['src/checkout/**'], flows: ['checkout'] }],
+  },
+}
+```
+
+**지도가 코드와 다른 저장소에 있을 때:** `--repo` 에 코드 폴더를 적으세요. `--since` 와 `codeRefs` 를 그 저장소에서 읽습니다. 저장소 안의 하위 폴더도 됩니다.
+
+```sh
+featuremap affected ./map --repo ../shop --since origin/main
+featuremap capture ./map --affected --repo ../shop/packages/web --base-url http://localhost:3000
+featuremap validate ./map --repo ../shop
+```
+
+`validate --repo` 는 맞는 파일이 없는 `codeRefs` 를 알려 주며 종료 코드는 0 입니다. 폴더 위치는 컴퓨터마다 달라서 `--repo` 는 설정 파일에 적지 않습니다. `pr-table` 에는 `--repo` 가 없습니다. 비교할 스크린샷이 지도 옆에 있기 때문입니다.
+
+`affected` 도 촬영 설정 파일을 코드로 실행하니 믿을 수 없는 브랜치에서는 돌리지 마세요.
 
 ## 흐름 재생하기
 

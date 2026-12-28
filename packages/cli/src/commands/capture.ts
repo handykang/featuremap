@@ -9,7 +9,7 @@ import { withMapLock } from '../capture/map-lock.js'
 import { planCaptures, type CaptureShot, type CaptureSkip, type CaptureTarget } from '../capture/plan.js'
 import { readAhead } from '../capture/read-ahead.js'
 import { chooseImagePath, markChecked, readCurrentImage, saveShot } from '../capture/store.js'
-import { describeBlindSpots, reportAffectedCards } from '../git/affected.js'
+import { AFFECTED_OPTIONS, describeBlindSpots, reportAffectedCards } from '../git/affected.js'
 import { assertHttpUrl, formatDate, requirePath, UsageError, type CliIo } from '../io.js'
 
 export type CaptureResult = { card: string; column: string } & (
@@ -132,14 +132,16 @@ export async function captureCommand(
       config: { type: 'string' },
       concurrency: { type: 'string' },
       affected: { type: 'boolean', default: false },
-      since: { type: 'string' },
+      ...AFFECTED_OPTIONS,
       json: { type: 'boolean', default: false },
     },
   })
   const target = path.resolve(io.cwd, requirePath(positionals, 'capture'))
   assertHttpUrl(values['base-url'], 'capture')
 
-  if (values.since !== undefined && !values.affected) throw new UsageError('featuremap capture: --since needs --affected')
+  const onlyForAffected = { '--since': values.since, '--repo': values.repo, '--ignore': values.ignore[0], '--shared': values.shared[0] }
+  const [misplaced] = Object.entries(onlyForAffected).find(([, value]) => value !== undefined) ?? []
+  if (misplaced && !values.affected) throw new UsageError(`featuremap capture: ${misplaced} needs --affected`)
   const requestedConcurrency = values.concurrency === undefined ? undefined : parseConcurrency(values.concurrency)
 
   const document = await loadFeatureMap(target)
@@ -147,7 +149,9 @@ export async function captureCommand(
   const { root } = resolved
   const config = await loadCaptureConfig(root, values.config && path.resolve(io.cwd, values.config))
   const selection = { cards: values.card, flows: values.flow, columns: values.column }
-  const affected = values.affected ? await reportAffectedCards(document, resolved, values.since, 'capture') : undefined
+  const affected = values.affected
+    ? await reportAffectedCards(document, resolved, values, { command: 'capture', cwd: io.cwd, settings: config.affected })
+    : undefined
   const affectedIds = affected && new Set(affected.cards.map(({ id }) => id))
   const plan = planCaptures(document, config, selection, values['base-url'], affectedIds)
   if (affected && !values.json) io.stderr(describeBlindSpots(affected))
