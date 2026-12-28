@@ -51,4 +51,5 @@ export {
   type ViewerLinkDefaults,
   type ViewerLinkState,
 } from './model/deep-link'
+export { useIsPhone } from './lib/phone'
 export type { ReplayControls } from './lib/hooks/use-replay-session'

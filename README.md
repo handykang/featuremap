@@ -174,7 +174,7 @@ featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 
-reader options: --reader [--home <url>] [--logo <image file>] [--theme light|dark|system]
+reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
 - **validate** loads and validates. It exits with 1 when anything is wrong.
@@ -217,12 +217,20 @@ featuremap build featuremap --reader --home / --theme dark --base /featuremap/ -
 | --- | --- |
 | `--reader` | Keeps the map, the card explanations, the replay, the list, zoom and search. A big "Take the tour" button plays the first replay, or goes card by card when there is none. |
 | `--home <url>` | Links the product name (`meta.name`) in the top bar to your site. |
-| `--logo <image file>` | Shows your logo before the product name. A square symbol works best, because the name is written next to it. |
+| `--logo <image file>` | Shows your logo before the product name. A square symbol works best, because the name is written next to it. It is also the favicon. |
+| `--button "<text>=<url>"` | Puts one link to your app in the top bar, for example `--button "Analyze my video=/analysis"`. On a phone the logo then stands in for the product name. |
+| `--accent <#hex>` | Uses your product color for the buttons and highlights. The text on it becomes white or black, whichever is readable (4.5:1). Lines and focus rings get a darker or lighter shade when the color is too faint on the background (3:1), and `build` tells you. |
 | `--theme light\|dark\|system` | Fixes the theme, or follows the device (default `system`). |
 
-A card shows its image, `conditions.what` ("What you do here"), `conditions.when` ("When you see it") and the screens it leads to. A heading without text is left out.
+A card shows its image, `conditions.what` ("What you do here"), `conditions.when` ("When you see it"), `conditions.where` ("Where to open it") and the screens it leads to. A heading without text is left out. `build` lists the fields you filled in that readers do not see.
 
-**Developer information is not in the published files.** The JSON is written from a list of allowed fields, so `agent`, `code`, `note`, `keywords`, `lifecycle`, the other `conditions`, view paths, Figma nodes, version history and old screenshots are not there. Card, flow, column and replay ids stay, because links use them. Everything you can read on the map (titles, edge labels, the text typed in a replay) is public, and so are the image and replay file names.
+On a phone the page starts with the list, because a whole map is too small to read there, and a card shows the image of a `phone` column first. The Map tab starts at the first card. `view=list` or `view=canvas` in the address overrides the start.
+
+The page gets a description and a `theme-color` from the map. If your site uses [cross-document view transitions](https://developer.mozilla.org/docs/Web/CSS/@view-transition), they work between your site and the map.
+
+The code highlighter is left out of a reader build, and images and videos get a content hash in their names (`home-1a2b3c4d.webp`), so `featuremap-assets/` can be cached forever.
+
+**Developer information is not in the published files.** The JSON is written from a list of allowed fields, so `agent`, `code`, `note`, `keywords`, `lifecycle`, the other `conditions` (`who`, `why`, `how`, `ifBlocked`), view paths, Figma nodes, version history and old screenshots are not there. Card, flow, column and replay ids stay, because links use them. Everything you can read on the map (titles, edge labels, the text typed in a replay) is public, and so are the image and replay file names.
 
 The texts on the buttons follow `meta.lang` (`ko` or `en`), in the developer viewer as well.
 

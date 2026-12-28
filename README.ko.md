@@ -174,7 +174,7 @@ featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file
 featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 
-reader options: --reader [--home <url>] [--logo <image file>] [--theme light|dark|system]
+reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=<url>"] [--accent <#hex>] [--theme light|dark|system]
 ```
 
 - **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1.
@@ -209,12 +209,20 @@ featuremap build featuremap --reader --home / --theme dark --base /featuremap/ -
 | --- | --- |
 | `--reader` | 지도, 카드 설명, 흐름 재생, 목록, 확대, 검색만 남깁니다. "순서대로 보기" 버튼은 첫 번째 재생을 틀고, 재생이 없으면 카드를 하나씩 넘깁니다. |
 | `--home <url>` | 상단의 제품 이름(`meta.name`)을 내 사이트로 연결합니다. |
-| `--logo <이미지 파일>` | 제품 이름 앞에 로고를 넣습니다. 이름이 옆에 나오므로 정사각형 심볼이 잘 맞습니다. |
+| `--logo <이미지 파일>` | 제품 이름 앞에 로고를 넣습니다. 이름이 옆에 나오므로 정사각형 심볼이 잘 맞습니다. 파비콘으로도 씁니다. |
+| `--button "<글자>=<url>"` | 상단에 내 앱으로 가는 버튼을 하나 둡니다. 예: `--button "내 영상 분석=/analysis"`. 휴대폰에서는 이때 로고가 제품 이름을 대신합니다. |
+| `--accent <#hex>` | 버튼과 강조 표시에 제품 색을 씁니다. 그 위의 글자는 흰색과 검은색 중 잘 읽히는 쪽(4.5:1)이 됩니다. 색이 배경에서 흐리면 선과 포커스 테두리는 더 진하거나 밝은 색(3:1)으로 바꾸고 `build` 가 알려 줍니다. |
 | `--theme light\|dark\|system` | 테마를 고정하거나 기기 설정을 따릅니다(기본값 `system`). |
 
-카드에는 이미지, `conditions.what`("이 화면에서 하는 일"), `conditions.when`("언제 보이나요"), 여기서 갈 수 있는 화면이 나옵니다. 내용이 없는 항목은 제목도 나오지 않습니다.
+카드에는 이미지, `conditions.what`("이 화면에서 하는 일"), `conditions.when`("언제 보이나요"), `conditions.where`("어디서 여나요"), 여기서 갈 수 있는 화면이 나옵니다. 내용이 없는 항목은 제목도 나오지 않습니다. 적어 두었지만 읽기 모드에 나오지 않는 필드는 `build` 가 알려 줍니다.
 
-**개발자 정보는 공개 파일에 들어가지 않습니다.** 허용한 필드만 골라 JSON 을 쓰기 때문에 `agent`, `code`, `note`, `keywords`, `lifecycle`, 나머지 `conditions`, 화면 경로, Figma 노드, 버전 기록, 예전 스크린샷이 남지 않습니다. 카드·흐름·컬럼·재생의 id 는 링크에 쓰여서 남습니다. 지도에서 읽을 수 있는 글(제목, 연결선 이름, 재생에서 입력한 글자)과 이미지·재생 파일 이름도 공개됩니다.
+휴대폰에서는 지도 전체가 너무 작아 읽을 수 없어서 목록으로 시작하고, 카드를 열면 `phone` 컬럼의 이미지를 먼저 보여 줍니다. 지도 탭은 첫 카드부터 보여 줍니다. 주소에 `view=list` 나 `view=canvas` 를 붙이면 시작 화면을 정할 수 있습니다.
+
+페이지 설명과 `theme-color` 는 지도에서 가져옵니다. 사이트가 [문서 간 화면 전환 효과](https://developer.mozilla.org/docs/Web/CSS/@view-transition)를 쓰면 사이트와 지도 사이에서도 동작합니다.
+
+읽기 모드 빌드에는 코드 색칠 파일이 들어가지 않습니다. 이미지와 영상은 파일 이름에 내용 해시가 붙어서(`home-1a2b3c4d.webp`) `featuremap-assets/` 를 오래 캐시해도 됩니다.
+
+**개발자 정보는 공개 파일에 들어가지 않습니다.** 허용한 필드만 골라 JSON 을 쓰기 때문에 `agent`, `code`, `note`, `keywords`, `lifecycle`, 나머지 `conditions`(`who`, `why`, `how`, `ifBlocked`), 화면 경로, Figma 노드, 버전 기록, 예전 스크린샷이 남지 않습니다. 카드·흐름·컬럼·재생의 id 는 링크에 쓰여서 남습니다. 지도에서 읽을 수 있는 글(제목, 연결선 이름, 재생에서 입력한 글자)과 이미지·재생 파일 이름도 공개됩니다.
 
 버튼 같은 화면 문구는 `meta.lang`(`ko`, `en`)을 따릅니다. 개발자용 뷰어도 같습니다.
 

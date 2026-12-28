@@ -6,8 +6,18 @@ import { defineConfig } from 'vite'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
+const CODE_HIGHLIGHTER = /\/(?:shiki|@shikijs)\//
+
 export default defineConfig({
   base: './',
+  build: {
+    rollupOptions: {
+      output: {
+        chunkFileNames: ({ moduleIds }) =>
+          moduleIds.some((id) => CODE_HIGHLIGHTER.test(id)) ? 'assets/highlight/[name]-[hash].js' : 'assets/[name]-[hash].js',
+      },
+    },
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: [

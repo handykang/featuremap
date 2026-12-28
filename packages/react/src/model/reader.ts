@@ -1,6 +1,8 @@
 import type { Card, Column, Flow, Meta } from '@featuremap/schema/browser'
 import { ALL_FLOWS } from './deep-link'
 
+const PHONE_FRAMES: ReadonlySet<Meta['frame']> = new Set(['phone', 'mobile'])
+
 export interface ReaderPlace {
   flow: Flow
   card: Card
@@ -28,13 +30,18 @@ export function openingFlowId(
   return home && home.id !== flowId ? ALL_FLOWS : flowId
 }
 
-export function listReaderImages(card: Card, meta: Meta): ReaderImage[] {
+function isPhoneColumn({ kind, frame }: Column, meta: Meta): boolean {
+  if (frame === undefined && kind === 'app') return true
+  return PHONE_FRAMES.has(frame ?? meta.frame)
+}
+
+export function listReaderImages(card: Card, meta: Meta, isPhone = false): ReaderImage[] {
   const images = meta.columns.flatMap((column) => {
     const path = card.views?.[column.key]?.image
     return path ? [{ column, path }] : []
   })
-  const isWeb = ({ column }: ReaderImage) => column.kind === 'web'
-  return [...images.filter(isWeb), ...images.filter((image) => !isWeb(image))]
+  const rank = ({ column }: ReaderImage) => (isPhone && isPhoneColumn(column, meta) ? 0 : column.kind === 'web' ? 1 : 2)
+  return images.sort((a, b) => rank(a) - rank(b))
 }
 
 export function listNextPlaces(places: readonly ReaderPlace[], { flow, card }: ReaderPlace): ReaderNext[] {

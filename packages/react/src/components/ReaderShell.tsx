@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useReplaySession } from '../lib/hooks/use-replay-session'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useLocale } from '../lib/i18n'
+import { isPhoneScreen } from '../lib/phone'
 import { ReaderProvider } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
@@ -69,6 +70,8 @@ export function ReaderShell({
     openingFlowId(flows, { flowId: defaultFlowId, cardId: defaultSelectedCardId, isReplaying: defaultReplay !== null }),
   )
 
+  const [viewAfterReplay, setViewAfterReplay] = useState<ViewerMode>(() => (defaultReplay && isPhoneScreen() ? 'list' : 'canvas'))
+
   const selectedFlow = flows.find(({ id }) => id === requestedFlowId)
   const flowId = selectedFlow?.id ?? ALL_FLOWS
   const shownFlows = useMemo(() => (selectedFlow ? [selectedFlow] : flows), [selectedFlow, flows])
@@ -103,9 +106,15 @@ export function ReaderShell({
     [places, position, show],
   )
   const play = (replay: Replay) => {
+    if (!isReplaying) setViewAfterReplay(viewMode)
+    setSelectedCardId(null)
     setRequestedFlowId(ALL_FLOWS)
     setViewMode('canvas')
     openReplay(replay)
+  }
+  const leaveReplay = () => {
+    closeReplay()
+    setViewMode(viewAfterReplay)
   }
   const start = () => {
     if (replays[0]) play(replays[0])
@@ -165,7 +174,7 @@ export function ReaderShell({
               resolveImageUrl={resolveImageUrl}
               onSelectFlow={selectFlow}
               onSelectCard={selectOnMap}
-              onCloseReplay={closeReplay}
+              onCloseReplay={leaveReplay}
             />
           )}
           {!isReplaying && (

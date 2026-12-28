@@ -1,20 +1,28 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import {
+  listFieldsHiddenFromReaders,
   loadFeatureMap,
   resolveTarget,
   toReaderDocument,
   type FeatureMapDocument,
   type Flow,
+  type HiddenField,
   type ValidationIssue,
 } from '@featuremap/schema'
 
 export type ReaderTheme = 'light' | 'dark' | 'system'
 
+export interface ReaderButton {
+  label: string
+  href: string
+}
+
 export interface ReaderPayload {
   theme: ReaderTheme
   home?: string
   logo?: string
+  button?: ReaderButton
 }
 
 export type BundlePayload =
@@ -26,6 +34,7 @@ export interface LoadedBundle {
   root: string
   assets: string[]
   missingAssets: string[]
+  hiddenFields: HiddenField[]
 }
 
 const EXTERNAL_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
@@ -54,8 +63,12 @@ export function collectAssetReferences(document: FeatureMapDocument): string[] {
   return [...new Set([...listLocalImages(flowsOf(document)), ...videos])].sort()
 }
 
+export function assetName(reference: string): string {
+  return reference.replace(/^\/+/, '')
+}
+
 export function resolveAssetPath(root: string, reference: string): string | null {
-  const absolute = path.resolve(root, reference.replace(/^\/+/, ''))
+  const absolute = path.resolve(root, assetName(reference))
   const relative = path.relative(root, absolute)
   if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) return null
   return absolute
@@ -70,10 +83,10 @@ export async function loadBundle(targetPath: string, isReader = false): Promise<
   for (const reference of collectAssetReferences(document)) {
     const absolute = resolveAssetPath(root, reference)
     const exists = absolute ? await stat(absolute).then((info) => info.isFile(), () => false) : false
-    if (exists) assets.push(reference.replace(/^\/+/, ''))
+    if (exists) assets.push(assetName(reference))
     else missingAssets.push(reference)
   }
-  return { document, root, assets, missingAssets }
+  return { document, root, assets, missingAssets, hiddenFields: isReader ? listFieldsHiddenFromReaders(loaded) : [] }
 }
 
 export function toPayload(bundle: LoadedBundle, assetBase: string, options: { title?: string; reader?: ReaderPayload } = {}): BundlePayload {

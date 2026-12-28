@@ -27,7 +27,9 @@ Commands:
 
 Reader options, for a map that explains a product to its users:
   --reader  hide developer details and leave them out of the published JSON
-  --theme light|dark|system   --home <url>   --logo <image file>
+  --theme light|dark|system   --home <url>   --logo <image file, also the favicon>
+  --button "<text>=<url>"  a link to your app in the top bar
+  --accent <#hex>  your product color for the buttons and highlights
 
 <path> is a single featuremap JSON file or a directory containing featuremap.config.json.
 `

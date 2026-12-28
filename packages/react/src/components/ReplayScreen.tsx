@@ -113,7 +113,7 @@ function PointerMark({ pointer: { position, isCursorVisible, pressProgress }, sc
       {pressProgress !== null && (
         <span
           data-replay-press=""
-          className="absolute -top-6 -left-6 size-12 rounded-full border-[3px] border-primary bg-primary/15"
+          className="absolute -top-6 -left-6 size-12 rounded-full border-[3px] border-(--fm-line) bg-(--fm-line)/15"
           style={{ opacity: 1 - pressProgress ** 2, transform: `scale(${0.35 + 0.75 * pressProgress})` }}
         />
       )}
