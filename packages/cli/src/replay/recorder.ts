@@ -5,8 +5,8 @@ import type { ReplayAction, ReplayStep } from '@featuremap/schema'
 import type { Browser, Locator, Page } from 'playwright'
 import { describeFailure, openContext, waitForFontsAndImages, waitForQuietNetwork } from '../capture/browser.js'
 import type { ReplayFiles, ReplayStepPlan, ResolvedSettings } from '../capture/config.js'
-import { hideWithStyle, isPasswordField, seedRandom } from '../capture/in-page.js'
-import { firstLine, launchChromium, messageLines, type BrowserSource } from '../capture/launch.js'
+import { hideWithStyle, isPasswordField, seedRandom, selectInsideEditor, watchText } from '../capture/in-page.js'
+import { explainScreencastFailure, firstLine, launchChromium, messageLines, type BrowserSource } from '../capture/launch.js'
 import { UsageError } from '../io.js'
 import { withinTime } from '../within-time.js'
 import { fitToVideo, type RecordingPlan } from './plan.js'
@@ -44,6 +44,8 @@ const POINTER_GLIDE_MOVES = 24
 const FILE_DIALOG_MS = 900
 const END_OF_TEXT_KEY = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End'
 const TYPING_DELAY_MS = 170
+const TEXT_CHANGE_TIMEOUT_MS = 1_000
+const TEXT_CHANGE_INTERVAL_MS = 50
 const SETTLE_ON_SAME_CARD_MS = 900
 const SETTLE_BEFORE_NEXT_CARD_MS = 350
 const SETTLE_AT_THE_END_MS = 1_800
@@ -84,6 +86,48 @@ async function glidePointer({ page, pointer }: Stage, to: Point): Promise<void> 
   }
 }
 
+async function untilWritten(isWritten: () => Promise<boolean>): Promise<boolean> {
+  const givesUpAt = Date.now() + TEXT_CHANGE_TIMEOUT_MS
+  while (!(await isWritten())) {
+    if (Date.now() > givesUpAt) return false
+    await pause(TEXT_CHANGE_INTERVAL_MS)
+  }
+  return true
+}
+
+const hasLeftThePage = (error: unknown) => firstLine(error).includes('Execution context was destroyed')
+
+async function prepareTyping(
+  { page, stepTimeout }: Stage,
+  target: Locator,
+  { value, append = false }: { value: string; append?: boolean },
+) {
+  const answer = <T>(work: Promise<T>) => withinTime(work, stepTimeout, 'the page to answer')
+  const isInsideEditor = await answer(target.evaluate(selectInsideEditor, append))
+  if (!isInsideEditor) await target.press(append ? END_OF_TEXT_KEY : 'ControlOrMeta+A')
+  const watcher = await answer(target.evaluateHandle(watchText, { value, startsNewLine: value.startsWith('\n') }))
+  const delay = TYPING_DELAY_MS
+  const timeout = stepTimeout + value.length * delay
+
+  return {
+    write: () =>
+      isInsideEditor
+        ? withinTime(page.keyboard.type(value, { delay }), timeout, 'the page to take the text')
+        : target.pressSequentially(value, { delay, timeout }),
+    assertWritten: async () => {
+      if (value.trim() === '') return
+      const isWritten = await untilWritten(() => answer(watcher.evaluate((watched) => watched.isWritten()))).catch((error: unknown) => {
+        if (hasLeftThePage(error)) return true
+        throw error
+      })
+      if (!isWritten) {
+        throw new UsageError('the text did not change. Point "type" at a field, or at text inside an editor, that can be written in')
+      }
+    },
+    stopWatching: () => answer(watcher.evaluate((watched) => watched.stop())).catch(() => undefined),
+  }
+}
+
 async function act(
   stage: Stage,
   step: ReplayStepPlan,
@@ -105,14 +149,14 @@ async function act(
   if ('type' in step) {
     const isSecret = await withinTime(target.evaluate(isPasswordField), stepTimeout, 'the page to answer')
     await target.click({ position: inTarget })
-    await target.press(step.append ? END_OF_TEXT_KEY : 'ControlOrMeta+A')
+    const typing = await prepareTyping(stage, target, step)
     const place = placeNow()
-    await target.pressSequentially(step.value, {
-      delay: TYPING_DELAY_MS,
-      timeout: stepTimeout + step.value.length * TYPING_DELAY_MS,
-    })
+    await typing.write()
+    const until = roundSeconds(secondsSinceStart())
+    await typing.assertWritten()
+    await typing.stopWatching()
     const value = isSecret ? HIDDEN_CHARACTER.repeat(step.value.length) : step.value
-    return { type: 'type', ...place, until: roundSeconds(secondsSinceStart()), value }
+    return { type: 'type', ...place, until, value }
   }
   const chosen = files ?? []
   const place = placeNow()
@@ -147,11 +191,6 @@ async function performStep(
   return { recorded, pointer: point.onPage }
 }
 
-export function explainScreencastFailure(error: unknown): unknown {
-  if (!firstLine(error).includes("Executable doesn't exist")) return error
-  return new UsageError("featuremap record: Playwright's own video writer is not installed.\nRun: npx playwright install ffmpeg")
-}
-
 export async function startScreencast(
   page: Pick<Page, 'screencast'>,
   file: string,
@@ -162,7 +201,7 @@ export async function startScreencast(
   const firstFrame = new Promise<number>((resolve, reject) => {
     page.screencast
       .start({ path: file, size, fps: FRAMES_PER_SECOND, onFrame: ({ timestamp }) => resolve(timestamp) })
-      .catch((error: unknown) => reject(explainScreencastFailure(error)))
+      .catch(reject)
   })
   const startedAt = await withinTime(
     firstFrame,
@@ -255,7 +294,8 @@ export const recordReplay: RecordReplay = async (source, plan) => {
   const browser = await launchChromium('record', atFullResolution(source, plan.settings.deviceScaleFactor))
   try {
     return await recordPlan(browser, plan)
-  } catch (error) {
+  } catch (thrown) {
+    const error = explainScreencastFailure(thrown, source.searchFrom)
     throw error instanceof UsageError ? error : new UsageError(`featuremap record: ${describeFailure(error, plan.url)}`)
   } finally {
     await closeOrLeave(browser.close())
