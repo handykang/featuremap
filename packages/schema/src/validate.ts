@@ -7,6 +7,7 @@ import {
   type Flow,
   type Meta,
   type Replay,
+  type Story,
 } from './schema.js'
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; issues: ValidationIssue[] }
@@ -118,6 +119,9 @@ export function validateFlows(flows: Flow[], meta: Meta | null): ValidationIssue
       }
 
       if (columnKeys) {
+        if (card.cover !== undefined && !columnKeys.has(card.cover)) {
+          issues.push({ path: `${cardPath}.cover`, message: `column "${card.cover}" is not a key of meta.columns` })
+        }
         for (const key of Object.keys(card.views ?? {})) {
           if (!columnKeys.has(key)) {
             issues.push({
@@ -160,11 +164,33 @@ export function validateReplays(replays: Replay[], flows: Flow[]): ValidationIss
   }, repeated)
 }
 
+export function validateStories(stories: Story[], flows: Flow[], meta: Meta): ValidationIssue[] {
+  const cardIds = new Set(flows.flatMap((flow) => flow.cards.map((card) => card.id)))
+  const columnKeys = new Set(meta.columns.map(({ key }) => key))
+  const repeated = duplicates(stories.map(({ id }) => id)).map((id) => ({
+    path: 'stories',
+    message: `duplicate story id "${id}"`,
+  }))
+  const unknown = stories.flatMap(({ steps }, index) =>
+    steps.flatMap(({ card, column }, step) => {
+      const stepPath = `stories[${index}].steps[${step}]`
+      return [
+        ...(cardIds.has(card) ? [] : [{ path: `${stepPath}.card`, message: `card "${card}" does not exist in any flow` }]),
+        ...(column === undefined || columnKeys.has(column)
+          ? []
+          : [{ path: `${stepPath}.column`, message: `column "${column}" is not a key of meta.columns` }]),
+      ]
+    }),
+  )
+  return [...repeated, ...unknown]
+}
+
 export function validateDocument(doc: FeatureMapDocument): ValidationIssue[] {
   const issues = [
     ...validateMeta(doc.meta),
     ...validateFlows(doc.flows, doc.meta),
     ...validateReplays(doc.replays ?? [], doc.flows),
+    ...validateStories(doc.stories ?? [], doc.flows, doc.meta),
   ]
 
   for (const version of duplicates(doc.versions.map((entry) => entry.version))) {

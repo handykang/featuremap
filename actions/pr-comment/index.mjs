@@ -19728,14 +19728,20 @@ function date4(params) {
 var SCHEMA_VERSION = "1.0";
 var versionPattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 var datePattern = /^\d{4}-\d{2}-\d{2}$/;
+var notAnAddressPattern = /^(?![\s\S]*:\/\/)/;
+var fingerprintPattern = /^sha256:[0-9a-f]{64}$/;
 var VersionLabelSchema = external_exports.string().regex(versionPattern, 'must start with a letter or digit and contain only letters, digits, ".", "_" or "-"');
 var KeySchema = external_exports.string().min(1);
 var TextSchema = external_exports.string().min(1);
 var SchemaRefSchema = external_exports.string().optional();
+var DateSchema = external_exports.string().regex(datePattern, "must be YYYY-MM-DD");
 var ColumnKindSchema = external_exports.enum(["figma", "web", "app", "image"]);
 var FrameSchema = external_exports.enum(["desktop", "tablet", "mobile", "phone"]);
 var LangSchema = external_exports.enum(["ko", "en"]);
 var LifecycleStatusSchema = external_exports.enum(["active", "draft", "deprecated"]);
+var CardKindSchema = external_exports.enum(["screen", "guide"]);
+var ShotSourceSchema = external_exports.enum(["capture", "manual", "design"]);
+var VerificationSchema = external_exports.enum(["unchecked", "verified", "rejected"]);
 var AudienceToneSchema = external_exports.enum(["neutral", "sky", "violet", "emerald", "amber", "rose"]);
 var ColumnSchema = external_exports.object({
   key: KeySchema,
@@ -19774,13 +19780,23 @@ var ConditionsSchema = external_exports.object({
   ifBlocked: TextSchema.optional()
 }).strict();
 var CONDITION_FIELDS = ["who", "when", "where", "what", "why", "how", "ifBlocked"];
+var ShotSchema = external_exports.object({
+  source: ShotSourceSchema.optional(),
+  environment: TextSchema.regex(notAnAddressPattern, 'must be a name such as "staging", not an address').optional(),
+  build: TextSchema.optional(),
+  capturedAt: DateSchema.optional(),
+  verification: VerificationSchema.optional(),
+  masked: external_exports.boolean().optional(),
+  fingerprint: external_exports.string().regex(fingerprintPattern, 'must be "sha256:" and 64 hexadecimal digits').optional()
+}).strict();
 var ViewSchema = external_exports.object({
   image: external_exports.string().optional(),
-  checkedAt: external_exports.string().regex(datePattern, "must be YYYY-MM-DD").optional(),
+  checkedAt: DateSchema.optional(),
   path: external_exports.string().optional(),
   node: external_exports.string().optional(),
   note: external_exports.string().optional(),
-  text: external_exports.string().optional()
+  text: external_exports.string().optional(),
+  shot: ShotSchema.optional()
 }).strict();
 var AgentSchema = external_exports.object({
   routes: external_exports.array(external_exports.string().min(1)).optional(),
@@ -19799,6 +19815,8 @@ var CardSchema = external_exports.object({
   code: external_exports.string().optional(),
   title: TextSchema,
   subtitle: external_exports.string().optional(),
+  kind: CardKindSchema.optional(),
+  cover: KeySchema.optional(),
   note: external_exports.string().optional(),
   keywords: external_exports.array(external_exports.string()).optional(),
   surface: KeySchema.optional(),
@@ -19827,7 +19845,7 @@ var SnapshotBodySchema = external_exports.object({
 }).strict();
 var VersionEntrySchema = external_exports.object({
   version: VersionLabelSchema,
-  releasedAt: external_exports.string().regex(datePattern, "must be YYYY-MM-DD").optional(),
+  releasedAt: DateSchema.optional(),
   title: external_exports.string().optional(),
   summary: external_exports.string().optional(),
   snapshot: external_exports.union([external_exports.string().min(1), SnapshotBodySchema]).optional()
@@ -19852,8 +19870,18 @@ var ReplaySchema = external_exports.object({
   title: TextSchema,
   video: TextSchema,
   size: external_exports.object({ width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict(),
-  recordedAt: external_exports.string().regex(datePattern, "must be YYYY-MM-DD").optional(),
+  recordedAt: DateSchema.optional(),
   steps: external_exports.array(ReplayStepSchema).min(1)
+}).strict();
+var StoryStepSchema = external_exports.object({
+  card: KeySchema,
+  column: KeySchema.optional()
+}).strict();
+var StorySchema = external_exports.object({
+  id: KeySchema,
+  title: TextSchema,
+  subtitle: external_exports.string().optional(),
+  steps: external_exports.array(StoryStepSchema).min(1)
 }).strict();
 var FeatureMapDocumentSchema = external_exports.object({
   $schema: SchemaRefSchema,
@@ -19861,7 +19889,8 @@ var FeatureMapDocumentSchema = external_exports.object({
   meta: MetaSchema,
   versions: external_exports.array(VersionEntrySchema).default([]),
   flows: external_exports.array(FlowSchema),
-  replays: external_exports.array(ReplaySchema).optional()
+  replays: external_exports.array(ReplaySchema).optional(),
+  stories: external_exports.array(StorySchema).optional()
 }).strict();
 var FeatureMapConfigSchema = external_exports.object({
   $schema: SchemaRefSchema,
@@ -19871,6 +19900,7 @@ var FeatureMapConfigSchema = external_exports.object({
 }).strict();
 var FlowFileSchema = FlowSchema.extend({ $schema: SchemaRefSchema }).strict();
 var ReplayFileSchema = ReplaySchema.extend({ $schema: SchemaRefSchema }).strict();
+var StoryFileSchema = StorySchema.extend({ $schema: SchemaRefSchema }).strict();
 var SnapshotFileSchema = external_exports.object({
   $schema: SchemaRefSchema,
   schemaVersion: external_exports.literal(SCHEMA_VERSION),
@@ -19997,6 +20027,9 @@ function validateFlows(flows, meta3) {
         }
       }
       if (columnKeys) {
+        if (card.cover !== void 0 && !columnKeys.has(card.cover)) {
+          issues.push({ path: `${cardPath}.cover`, message: `column "${card.cover}" is not a key of meta.columns` });
+        }
         for (const key of Object.keys(card.views ?? {})) {
           if (!columnKeys.has(key)) {
             issues.push({
@@ -20032,11 +20065,28 @@ function validateReplays(replays, flows) {
     return [...issues, ...unknown2, ...isInOrder ? [] : [disorder]];
   }, repeated);
 }
+function validateStories(stories, flows, meta3) {
+  const cardIds = new Set(flows.flatMap((flow) => flow.cards.map((card) => card.id)));
+  const columnKeys = new Set(meta3.columns.map(({ key }) => key));
+  const repeated = duplicates(stories.map(({ id }) => id)).map((id) => ({
+    path: "stories",
+    message: `duplicate story id "${id}"`
+  }));
+  const unknown2 = stories.flatMap(({ steps }, index) => steps.flatMap(({ card, column }, step) => {
+    const stepPath = `stories[${index}].steps[${step}]`;
+    return [
+      ...cardIds.has(card) ? [] : [{ path: `${stepPath}.card`, message: `card "${card}" does not exist in any flow` }],
+      ...column === void 0 || columnKeys.has(column) ? [] : [{ path: `${stepPath}.column`, message: `column "${column}" is not a key of meta.columns` }]
+    ];
+  }));
+  return [...repeated, ...unknown2];
+}
 function validateDocument(doc) {
   const issues = [
     ...validateMeta(doc.meta),
     ...validateFlows(doc.flows, doc.meta),
-    ...validateReplays(doc.replays ?? [], doc.flows)
+    ...validateReplays(doc.replays ?? [], doc.flows),
+    ...validateStories(doc.stories ?? [], doc.flows, doc.meta)
   ];
   for (const version2 of duplicates(doc.versions.map((entry) => entry.version))) {
     issues.push({ path: "versions", message: `duplicate version "${version2}"` });
@@ -20071,6 +20121,7 @@ var CONFIG_FILE_NAME = "featuremap.config.json";
 var FLOWS_DIR_NAME = "flows";
 var VERSIONS_DIR_NAME = "versions";
 var REPLAYS_DIR_NAME = "replays";
+var STORIES_DIR_NAME = "stories";
 async function resolveTarget(targetPath) {
   const absolute = path.resolve(targetPath);
   let info;
@@ -20175,24 +20226,24 @@ async function discoverSnapshotReference(root, version2) {
     return null;
   }
 }
-async function loadReplays(root, issues) {
-  const replays = [];
-  for (const name of await listJsonFiles(path.join(root, REPLAYS_DIR_NAME))) {
-    const displayName = `${REPLAYS_DIR_NAME}/${name}`;
-    const json2 = await readJson(path.join(root, REPLAYS_DIR_NAME, name), displayName);
+async function loadFolder(root, folder, schema, issues) {
+  const loaded = [];
+  for (const name of await listJsonFiles(path.join(root, folder))) {
+    const displayName = `${folder}/${name}`;
+    const json2 = await readJson(path.join(root, folder, name), displayName);
     if (!json2.ok) {
       issues.push(json2.issue);
       continue;
     }
-    const parsed = parseWith(ReplayFileSchema, json2.value, displayName);
+    const parsed = parseWith(schema, json2.value, displayName);
     if (!parsed.ok) {
       issues.push(...parsed.issues);
       continue;
     }
-    const { $schema: _ignored, ...replay } = parsed.value;
-    replays.push(replay);
+    const { $schema: _ignored, ...content } = parsed.value;
+    loaded.push(content);
   }
-  return replays;
+  return loaded;
 }
 async function loadDirectory(target) {
   const issues = [];
@@ -20202,28 +20253,20 @@ async function loadDirectory(target) {
   const config2 = parseWith(FeatureMapConfigSchema, configJson.value, CONFIG_FILE_NAME);
   if (!config2.ok)
     throw new FeatureMapValidationError(config2.issues);
-  const flows = [];
-  for (const name of await listJsonFiles(path.join(target.root, FLOWS_DIR_NAME))) {
-    const displayName = `${FLOWS_DIR_NAME}/${name}`;
-    const json2 = await readJson(path.join(target.root, FLOWS_DIR_NAME, name), displayName);
-    if (!json2.ok) {
-      issues.push(json2.issue);
-      continue;
-    }
-    const parsed = parseWith(FlowFileSchema, json2.value, displayName);
-    if (!parsed.ok) {
-      issues.push(...parsed.issues);
-      continue;
-    }
-    const { $schema: _ignored, ...flow } = parsed.value;
-    flows.push(flow);
-  }
-  const replays = await loadReplays(target.root, issues);
+  const flows = await loadFolder(target.root, FLOWS_DIR_NAME, FlowFileSchema, issues);
+  const replays = await loadFolder(target.root, REPLAYS_DIR_NAME, ReplayFileSchema, issues);
+  const stories = await loadFolder(target.root, STORIES_DIR_NAME, StoryFileSchema, issues);
   const versions = await resolveSnapshots(target.root, config2.value.versions, issues);
   if (issues.length > 0)
     throw new FeatureMapValidationError(issues);
   const { versions: _rawVersions, ...rest } = config2.value;
-  return parseFeatureMap({ ...rest, versions, flows, ...replays.length > 0 ? { replays } : {} });
+  return parseFeatureMap({
+    ...rest,
+    versions,
+    flows,
+    ...replays.length > 0 ? { replays } : {},
+    ...stories.length > 0 ? { stories } : {}
+  });
 }
 async function loadFile(target) {
   const displayName = path.basename(target.entry);
@@ -20246,7 +20289,7 @@ async function loadFeatureMap(targetPath) {
 
 // ../schema/dist/diff.js
 var FLOW_FIELDS = ["title", "subtitle", "group"];
-var CARD_FIELDS = ["title", "code", "subtitle", "note", "keywords", "surface", "position"];
+var CARD_FIELDS = ["title", "code", "subtitle", "kind", "cover", "note", "keywords", "surface", "position"];
 function stableStringify(value) {
   if (Array.isArray(value))
     return `[${value.map(stableStringify).join(",")}]`;
@@ -20269,19 +20312,28 @@ function diffFields(before, after, keys) {
   }
   return Object.keys(changes).length > 0 ? changes : void 0;
 }
+function withoutShot(view) {
+  if (!view?.shot)
+    return view;
+  const { shot: _shot, ...compared } = view;
+  return Object.keys(compared).length > 0 ? compared : void 0;
+}
+function withKind(card) {
+  return { ...card, kind: card.kind ?? "screen" };
+}
 function diffViews(before, after) {
   const keys = [.../* @__PURE__ */ new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])].sort();
   const changes = {};
   for (const key of keys) {
-    const previous = before?.[key];
-    const next = after?.[key];
+    const previous = withoutShot(before?.[key]);
+    const next = withoutShot(after?.[key]);
     if (!isEqual(previous, next))
       changes[key] = { before: previous, after: next };
   }
   return Object.keys(changes).length > 0 ? changes : void 0;
 }
 function diffCard(flowId, before, after) {
-  const fields = diffFields(before, after, CARD_FIELDS);
+  const fields = diffFields(withKind(before), withKind(after), CARD_FIELDS);
   const lifecycle = diffFields(before.lifecycle, after.lifecycle, LIFECYCLE_FIELDS);
   const conditions = diffFields(before.conditions, after.conditions, CONDITION_FIELDS);
   const views = diffViews(before.views, after.views);
@@ -20653,7 +20705,7 @@ function imageIdentity(map2, reference) {
   const relative = path3.posix.normalize(reference.replace(/^\/+/, ""));
   return map2.blobShaByPath.get(relative) ?? reference;
 }
-function comparableCard(map2, { position: _position, views, ...card }) {
+function comparableCard(map2, { position: _position, cover: _cover, views, ...card }) {
   if (!views) return card;
   const comparableViews = Object.entries(views).map(([column, view]) => {
     if (!view) return [column, view];

@@ -3,7 +3,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
-import { FeatureMapValidationError, formatIssue, resolveTarget, type ValidationIssue } from '@featuremap/schema'
+import { FeatureMapValidationError, formatIssue, resolveTarget, STORIES_DIR_NAME, type ValidationIssue } from '@featuremap/schema'
 import { renderIndexHtml, toReaderPage } from './index-html.js'
 import { collectAssetReferences, loadBundle, resolveAssetPath, toPayload, type BundlePayload } from './bundle.js'
 import { logoName, toReaderPayload, type ReaderOptions } from './reader-options.js'
@@ -74,7 +74,7 @@ async function loadPayload(target: string, reader: ReaderOptions | undefined): P
 async function watchedFiles(target: string): Promise<string[]> {
   const { kind, root, entry } = await resolveTarget(target).catch(() => ({ kind: 'file' as const, root: target, entry: target }))
   const files = [entry]
-  const dirs = kind === 'directory' ? [root, path.join(root, 'flows'), path.join(root, 'versions'), path.join(root, 'replays')] : [path.join(root, 'versions')]
+  const dirs = kind === 'directory' ? [root, path.join(root, 'flows'), path.join(root, 'versions'), path.join(root, 'replays'), path.join(root, STORIES_DIR_NAME)] : [path.join(root, 'versions')]
   for (const dir of dirs) {
     const names = await readdir(dir).catch(() => [] as string[])
     for (const name of names) if (name.endsWith('.json')) files.push(path.join(dir, name))

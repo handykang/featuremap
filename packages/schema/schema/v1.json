@@ -202,6 +202,17 @@
                               "subtitle": {
                                 "type": "string"
                               },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "screen",
+                                  "guide"
+                                ]
+                              },
+                              "cover": {
+                                "type": "string",
+                                "minLength": 1
+                              },
                               "note": {
                                 "type": "string"
                               },
@@ -327,6 +338,48 @@
                                         },
                                         "text": {
                                           "type": "string"
+                                        },
+                                        "shot": {
+                                          "type": "object",
+                                          "properties": {
+                                            "source": {
+                                              "type": "string",
+                                              "enum": [
+                                                "capture",
+                                                "manual",
+                                                "design"
+                                              ]
+                                            },
+                                            "environment": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "pattern": "^(?![\\s\\S]*:\\/\\/)"
+                                            },
+                                            "build": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            "capturedAt": {
+                                              "type": "string",
+                                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                            },
+                                            "verification": {
+                                              "type": "string",
+                                              "enum": [
+                                                "unchecked",
+                                                "verified",
+                                                "rejected"
+                                              ]
+                                            },
+                                            "masked": {
+                                              "type": "boolean"
+                                            },
+                                            "fingerprint": {
+                                              "type": "string",
+                                              "pattern": "^sha256:[0-9a-f]{64}$"
+                                            }
+                                          },
+                                          "additionalProperties": false
                                         }
                                       },
                                       "additionalProperties": false
@@ -470,6 +523,17 @@
                 "subtitle": {
                   "type": "string"
                 },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "screen",
+                    "guide"
+                  ]
+                },
+                "cover": {
+                  "type": "string",
+                  "minLength": 1
+                },
                 "note": {
                   "type": "string"
                 },
@@ -595,6 +659,48 @@
                           },
                           "text": {
                             "type": "string"
+                          },
+                          "shot": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "capture",
+                                  "manual",
+                                  "design"
+                                ]
+                              },
+                              "environment": {
+                                "type": "string",
+                                "minLength": 1,
+                                "pattern": "^(?![\\s\\S]*:\\/\\/)"
+                              },
+                              "build": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "capturedAt": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              "verification": {
+                                "type": "string",
+                                "enum": [
+                                  "unchecked",
+                                  "verified",
+                                  "rejected"
+                                ]
+                              },
+                              "masked": {
+                                "type": "boolean"
+                              },
+                              "fingerprint": {
+                                "type": "string",
+                                "pattern": "^sha256:[0-9a-f]{64}$"
+                              }
+                            },
+                            "additionalProperties": false
                           }
                         },
                         "additionalProperties": false
@@ -877,6 +983,52 @@
           "title",
           "video",
           "size",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "stories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "steps": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "card": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "column": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "card"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
           "steps"
         ],
         "additionalProperties": false

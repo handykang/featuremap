@@ -1,7 +1,9 @@
 import { convertInPage } from '../capture/in-page.js'
 import { launchChromium, type BrowserSource } from '../capture/launch.js'
+import { compareWith, UndecodableImageError, type IsSameScreen } from '../capture/same-screen.js'
 
 export interface TableBrowser {
+  isSameScreen: IsSameScreen
   toPng: (image: Buffer) => Promise<Buffer>
   drawSheet: (html: string) => Promise<Buffer>
   close: () => Promise<void>
@@ -16,6 +18,17 @@ const LARGEST_SIDE = 16_000
 export const openTableBrowser: OpenTableBrowser = async (source) => {
   const browser = await launchChromium('pr-table', source)
   return {
+    isSameScreen: async (before, after) => {
+      const page = await browser.newPage()
+      try {
+        return await compareWith(page)(before, after)
+      } catch (error) {
+        if (error instanceof UndecodableImageError) return false
+        throw error
+      } finally {
+        await page.close()
+      }
+    },
     toPng: async (image) => {
       if (image.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return image
       const page = await browser.newPage()

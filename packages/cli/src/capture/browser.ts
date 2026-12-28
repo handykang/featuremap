@@ -1,11 +1,11 @@
 import type { Browser, BrowserContext, Page } from 'playwright'
 import type { ResolvedSettings } from './config.js'
 import type { ImageFormat } from './image-format.js'
-import { areFontsAndImagesReady, convertInPage, decodeInPage, seedRandom } from './in-page.js'
+import { areFontsAndImagesReady, convertInPage, seedRandom } from './in-page.js'
 import type { CaptureShot } from './plan.js'
 import { firstLine, launchChromium, messageLines, type BrowserSource } from './launch.js'
 import { isSamePage } from './same-page.js'
-import { hasSamePixels } from './same-pixels.js'
+import { compareWith, type IsSameScreen } from './same-screen.js'
 
 export type ShotOutcome = { ok: true; png: Buffer } | { ok: false; reason: string }
 
@@ -70,20 +70,6 @@ function assertStillOnAddress(page: Page, url: string): void {
   if (isSamePage(url, page.url())) return
   const { origin, pathname } = new URL(page.url())
   throw new ShotError(`redirected to ${origin}${pathname} (set allowRedirect if this is expected)`)
-}
-
-type IsSameScreen = (before: Buffer, after: Buffer) => Promise<boolean>
-
-function compareWith(encoder: Page): IsSameScreen {
-  return async (before, after) => {
-    if (before.equals(after)) return true
-    const [decodedBefore, decodedAfter] = await encoder.evaluate(decodeInPage, [before.toString('base64'), after.toString('base64')])
-    if (!decodedAfter) throw new Error('the browser could not decode its own screenshot')
-    return (
-      decodedBefore?.width === decodedAfter.width &&
-      hasSamePixels(Buffer.from(decodedBefore.pixels, 'base64'), Buffer.from(decodedAfter.pixels, 'base64'))
-    )
-  }
 }
 
 async function takeSettledScreenshot(page: Page, { mask, hide }: ResolvedSettings, isSameScreen: IsSameScreen): Promise<Buffer> {

@@ -97,6 +97,21 @@ describe('featuremap affected', () => {
     expect((await affected(root)).unlinkedFiles).toEqual([])
   })
 
+  it('does not count the stories of a multi-file map as code', async () => {
+    const { flows, ...config } = JSON.parse(singleFileMap(CARDS)) as { flows: unknown[] }
+    const { root, write } = await makeGitWorkspace({
+      'map/featuremap.config.json': JSON.stringify(config),
+      'map/flows/main.json': JSON.stringify(flows[0]),
+    })
+    await write('map/stories/order.json', JSON.stringify({ id: 'order', title: 'Order', steps: [{ card: 'cart' }] }))
+    await write('map/stories/order.ts', 'code')
+    const { io, output } = makeIo(root)
+
+    await affectedCommand(['map', '--json'], io)
+
+    expect((JSON.parse(output.stdout) as AffectedReport).unlinkedFiles).toEqual(['map/stories/order.ts'])
+  })
+
   it('still counts code in a folder that is named like one of the map', async () => {
     const { root, write } = await makeShop()
     await write('versions/api.ts', 'code')

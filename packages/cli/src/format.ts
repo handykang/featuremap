@@ -87,6 +87,7 @@ function matchLines(match: QueryMatch): string[] {
   const conditions = match.conditions
   const lines = [`## ${match.title} (\`${match.id}\`) — ${match.flowTitle}`]
   if (match.subtitle) lines.push(match.subtitle)
+  if (match.step !== undefined) lines.push(`- step: ${match.step}${match.column ? ` (${match.column})` : ''}`)
   if (match.lifecycle) {
     const parts = Object.entries(match.lifecycle).map(([key, value]) => `${key}=${value}`)
     lines.push(`- lifecycle: ${parts.join(', ')}`)

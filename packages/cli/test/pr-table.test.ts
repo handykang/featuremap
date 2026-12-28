@@ -1,8 +1,10 @@
-import { readFile, readdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { Card } from '@featuremap/schema'
+import { FeatureMapValidationError, type Card } from '@featuremap/schema'
 import { prTableCommand } from '../src/commands/pr-table.js'
+import { UsageError } from '../src/io.js'
 import type { TableBrowser } from '../src/pr-table/browser.js'
 import { makeGitWorkspace, makeIo, singleFileMap } from './git-workspace.js'
 
@@ -11,6 +13,7 @@ const IMAGE_URL = 'https://github.com/acme/shop/blob/pr-screenshots/cart/{file}?
 const card = (id: string, title = id): Card => ({ id, title, views: { web: { path: `/${id}`, image: `shots/${id}.png` } } })
 
 const fakeBrowser: TableBrowser = {
+  isSameScreen: async (before, after) => before.toString().trimEnd() === after.toString().trimEnd(),
   toPng: async (image) => image,
   drawSheet: async (html) => Buffer.from(html),
   close: async () => undefined,
@@ -135,9 +138,98 @@ describe('featuremap pr-table', () => {
     expect((await prTable(root)).stdout).toContain('**home** · New screen')
   })
 
+  it('leaves out an image whose file changed but whose pixels did not', async () => {
+    const { root, write } = await makeShop()
+    await write('shots/home.png', 'old home ')
+    await write('shots/cart.png', 'new cart')
+
+    expect((await prTable(root)).stdout.match(/^\*\*.*$/gm)).toEqual(['**cart** · Changed'])
+  })
+
+  it('makes no table when only the files changed, not the pixels', async () => {
+    const { root, write } = await makeShop()
+    await write('shots/home.png', 'old home ')
+
+    expect(await prTable(root)).toEqual({ stdout: '', stderr: expect.stringMatching(/^no screenshot changed since main/) })
+    expect(await readdir(path.join(root, 'table'))).toEqual([])
+  })
+
   it.each(['https://example.com/no-placeholder', 'shots/{file}', 'javascript:{file}'])('refuses the image address %s', async (url) => {
     const { root } = await makeShop()
 
     await expect(prTable(root, '--image-url', url)).rejects.toThrow(/--image-url must be/)
+  })
+})
+
+async function makeFolder(files: Record<string, string>) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'featuremap-no-git-'))
+  for (const [file, content] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(root, file)), { recursive: true })
+    await writeFile(path.join(root, file), content)
+  }
+  return root
+}
+
+const mapFolder = (name: string, cards: Card[]) => {
+  const { flows, ...config } = JSON.parse(singleFileMap(cards)) as { flows: unknown[] }
+  return { [`${name}/featuremap.config.json`]: JSON.stringify(config), [`${name}/flows/main.json`]: JSON.stringify(flows[0]) }
+}
+
+describe('featuremap pr-table --before', () => {
+  it('compares two maps outside a Git repository', async () => {
+    const root = await makeFolder({
+      'featuremap.json': singleFileMap([card('home'), card('cart'), card('fresh')]),
+      'shots/home.png': 'home',
+      'shots/cart.png': 'new cart',
+      'shots/fresh.png': 'fresh',
+      'before/featuremap.json': singleFileMap([card('home'), card('cart'), card('old')]),
+      'before/shots/home.png': 'home',
+      'before/shots/cart.png': 'old cart',
+      'before/shots/old.png': 'old',
+    })
+
+    const { stdout, stderr } = await prTable(root, '--before', 'before/featuremap.json')
+
+    expect(stdout.match(/^\*\*.*$/gm)).toEqual(['**cart** · Changed', '**fresh** · New screen', '**old** · Removed'])
+    expect(stderr).toContain(`3 changed compared with ${path.join(root, 'before/featuremap.json')}`)
+    expect(await readFile(path.join(root, 'table/01-cart-web-before.png'), 'utf8')).toBe('old cart')
+    expect(await readFile(path.join(root, 'table/03-old-web-before.png'), 'utf8')).toBe('old')
+  })
+
+  it('compares two map folders', async () => {
+    const root = await makeFolder({
+      ...mapFolder('now', [card('home')]),
+      'now/shots/home.png': 'new home',
+      ...mapFolder('past', [card('home')]),
+      'past/shots/home.png': 'old home',
+    })
+    const { io, output } = makeIo(root)
+
+    await prTableCommand(['now', '--before', 'past', '--out', 'table'], io, async () => fakeBrowser)
+
+    expect(output.stdout).toContain('**home** · Changed')
+  })
+
+  it('says which map it compared with when nothing changed', async () => {
+    const files = { 'featuremap.json': singleFileMap([card('home')]), 'shots/home.png': 'home' }
+    const root = await makeFolder(files)
+    const before = await makeFolder(files)
+
+    expect(await prTable(root, '--before', `${before}/featuremap.json`)).toEqual({
+      stdout: '',
+      stderr: `no screenshot changed compared with ${before}/featuremap.json\n`,
+    })
+  })
+
+  it('refuses --since next to --before', async () => {
+    const { root } = await makeShop()
+
+    await expect(prTable(root, '--before', 'featuremap.json', '--since', 'main')).rejects.toThrow(UsageError)
+  })
+
+  it('refuses an earlier map that does not exist', async () => {
+    const { root } = await makeShop()
+
+    await expect(prTable(root, '--before', 'nowhere')).rejects.toThrow(FeatureMapValidationError)
   })
 })

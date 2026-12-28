@@ -34,6 +34,8 @@ function makeFullDocument(): FeatureMapDocument {
             title: '장바구니',
             subtitle: '담은 상품',
             code: `${SECRET}-1`,
+            kind: 'screen',
+            cover: 'web',
             position: { col: 0, row: 0 },
             keywords: [SECRET],
             note: SECRET,
@@ -56,11 +58,25 @@ function makeFullDocument(): FeatureMapDocument {
             },
             views: {
               design: { node: `${SECRET}:1`, image: `${SECRET}.png` },
-              web: { path: `/${SECRET}`, image: 'cart.webp', checkedAt: '2026-01-01', note: SECRET },
+              web: {
+                path: `/${SECRET}`,
+                image: 'cart.webp',
+                checkedAt: '2026-01-01',
+                note: SECRET,
+                shot: {
+                  source: 'capture',
+                  environment: SECRET,
+                  build: SECRET,
+                  capturedAt: '2026-01-02',
+                  verification: 'rejected',
+                  masked: false,
+                  fingerprint: `sha256:${'0'.repeat(64)}`,
+                },
+              },
               app: { text: SECRET },
             },
           },
-          { id: 'pay', title: '결제' },
+          { id: 'pay', title: '결제', cover: 'design' },
         ],
         edges: [{ from: 'cart', to: 'pay', label: '결제하기', surface: 'web' }],
       },
@@ -75,6 +91,14 @@ function makeFullDocument(): FeatureMapDocument {
         steps: [{ card: 'cart', title: '누르기', ...TIMELINE, action: { type: 'click', at: 1, x: 0.5, y: 0.5 } }],
       },
     ],
+    stories: [
+      {
+        id: 'first-order',
+        title: '첫 주문',
+        subtitle: '담고 결제하기',
+        steps: [{ card: 'cart', column: 'app' }, { card: 'pay', column: 'design' }, { card: 'cart' }],
+      },
+    ],
   }
 }
 
@@ -87,7 +111,7 @@ describe('toReaderDocument', () => {
     const text = JSON.stringify(toReaderDocument(makeFullDocument()))
 
     expect(text).not.toContain(SECRET)
-    for (const field of ['agent', 'codeRefs', 'guards', 'testRefs', 'who', 'why', 'how', 'checkedAt', 'recordedAt', 'snapshot', 'lifecycle', 'surface']) {
+    for (const field of ['agent', 'codeRefs', 'guards', 'testRefs', 'who', 'why', 'how', 'checkedAt', 'recordedAt', 'snapshot', 'lifecycle', 'surface', 'shot', 'environment', 'build', 'capturedAt', 'verification', 'masked', 'fingerprint']) {
       expect(text).not.toContain(`"${field}"`)
     }
   })
@@ -102,11 +126,29 @@ describe('toReaderDocument', () => {
       id: 'cart',
       title: '장바구니',
       subtitle: '담은 상품',
+      cover: 'web',
       position: { col: 0, row: 0 },
       conditions: { what: '담은 상품을 확인한다', when: '상품을 담았을 때', where: '오른쪽 위 장바구니 단추' },
       views: { web: { image: 'cart.webp' } },
     })
     expect(replays?.[0]).toMatchObject({ id: 'buy', video: 'buy.webm' })
+  })
+
+  it('keeps saved stories without the hidden columns', () => {
+    const { stories } = toReaderDocument(makeFullDocument())
+
+    expect(stories).toEqual([
+      {
+        id: 'first-order',
+        title: '첫 주문',
+        subtitle: '담고 결제하기',
+        steps: [{ card: 'cart', column: 'app' }, { card: 'pay' }, { card: 'cart' }],
+      },
+    ])
+  })
+
+  it('drops a cover that points at a hidden column', () => {
+    expect(toReaderDocument(makeFullDocument()).flows[0]?.cards[1]).not.toHaveProperty('cover')
   })
 
   it('keeps the design column when it is the only one', () => {
@@ -130,7 +172,7 @@ describe('listFieldsHiddenFromReaders', () => {
 
     expect(hidden).toContainEqual({ field: 'conditions.why', cards: 1 })
     expect(hidden.map(({ field }) => field).sort()).toEqual(
-      ['agent', 'code', 'conditions.how', 'conditions.ifBlocked', 'conditions.who', 'conditions.why', 'keywords', 'lifecycle', 'note', 'surface', 'views.note', 'views.text'],
+      ['agent', 'code', 'conditions.how', 'conditions.ifBlocked', 'conditions.who', 'conditions.why', 'cover', 'keywords', 'kind', 'lifecycle', 'note', 'surface', 'views.note', 'views.shot', 'views.text'],
     )
   })
 

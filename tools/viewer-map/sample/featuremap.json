@@ -1,0 +1,286 @@
+{
+  "$schema": "../../../packages/schema/schema/v1.json",
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "모리 상점",
+    "lang": "ko",
+    "frame": "desktop",
+    "currentVersion": "1.0.0",
+    "columns": [
+      {
+        "key": "web",
+        "label": "웹",
+        "short": "WB",
+        "kind": "web"
+      },
+      {
+        "key": "phone",
+        "label": "휴대폰",
+        "short": "PH",
+        "kind": "web",
+        "frame": "phone"
+      }
+    ],
+    "audiences": {
+      "guest": {
+        "label": "손님",
+        "tone": "neutral"
+      },
+      "member": {
+        "label": "회원",
+        "tone": "sky"
+      }
+    },
+    "staleAfterDays": 30
+  },
+  "flows": [
+    {
+      "id": "browse",
+      "title": "둘러보기",
+      "subtitle": "상품을 고르기까지",
+      "group": "쇼핑",
+      "cards": [
+        {
+          "id": "product-list",
+          "code": "A1",
+          "title": "상품 목록",
+          "subtitle": "분류와 가격으로 고르기",
+          "position": {
+            "col": 0,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "guest",
+              "member"
+            ],
+            "when": "언제나 볼 수 있어요.",
+            "where": "상단 메뉴의 「상품」",
+            "what": "상품을 훑어보고 하나를 누른다.",
+            "ifBlocked": "상품이 없으면 빈 화면 안내가 나와요."
+          },
+          "views": {
+            "web": {
+              "path": "/products",
+              "image": "shots/list-web.svg",
+              "checkedAt": "2025-12-20"
+            },
+            "phone": {
+              "path": "/products",
+              "image": "shots/list-phone.svg",
+              "checkedAt": "2025-12-20"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/products"
+            ],
+            "codeRefs": [
+              "src/pages/product-list.tsx"
+            ]
+          }
+        },
+        {
+          "id": "product-detail",
+          "code": "A2",
+          "title": "상품 상세",
+          "subtitle": "사진, 가격, 담기",
+          "position": {
+            "col": 1,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "guest",
+              "member"
+            ],
+            "when": "판매 중인 상품일 때",
+            "where": "상품 목록의 카드",
+            "what": "옵션을 고르고 「담기」를 누른다.",
+            "ifBlocked": "품절이면 단추가 꺼져요."
+          },
+          "views": {
+            "web": {
+              "path": "/products/mug",
+              "image": "shots/detail-web.svg",
+              "checkedAt": "2025-12-20"
+            },
+            "phone": {
+              "path": "/products/mug"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/products/:id"
+            ],
+            "codeRefs": [
+              "src/pages/product-detail.tsx"
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "product-list",
+          "to": "product-detail",
+          "label": "상품 누르기"
+        }
+      ]
+    },
+    {
+      "id": "order",
+      "title": "주문하기",
+      "subtitle": "장바구니부터 주문 완료까지",
+      "group": "쇼핑",
+      "cards": [
+        {
+          "id": "cart",
+          "code": "B1",
+          "title": "장바구니",
+          "subtitle": "담은 상품 확인",
+          "position": {
+            "col": 0,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "guest",
+              "member"
+            ],
+            "when": "상품을 하나라도 담았을 때",
+            "where": "상단 막대의 장바구니",
+            "what": "수량을 고치고 「주문하기」를 누른다.",
+            "ifBlocked": "비어 있으면 상품 목록으로 안내해요."
+          },
+          "views": {
+            "web": {
+              "path": "/cart"
+            },
+            "phone": {
+              "path": "/cart",
+              "image": "shots/cart-phone.svg",
+              "checkedAt": "2025-12-20"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/cart"
+            ],
+            "codeRefs": [
+              "src/pages/cart.tsx"
+            ]
+          },
+          "note": "수량은 바꾸는 즉시 저장된다."
+        },
+        {
+          "id": "payment",
+          "code": "B2",
+          "title": "결제",
+          "subtitle": "주소와 결제 수단",
+          "position": {
+            "col": 1,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "member"
+            ],
+            "when": "로그인했고 장바구니가 비어 있지 않을 때",
+            "where": "장바구니의 「주문하기」",
+            "what": "주소를 고르고 결제한다.",
+            "ifBlocked": "로그인하지 않았으면 로그인 화면으로 가요."
+          },
+          "views": {
+            "web": {
+              "path": "/payment",
+              "image": "shots/pay-web.svg",
+              "checkedAt": "2025-12-20"
+            },
+            "phone": null
+          },
+          "agent": {
+            "routes": [
+              "/payment"
+            ],
+            "codeRefs": [
+              "src/pages/payment.tsx"
+            ]
+          }
+        },
+        {
+          "id": "order-done",
+          "code": "B3",
+          "title": "주문 완료",
+          "subtitle": "주문 번호 안내",
+          "position": {
+            "col": 2,
+            "row": 0
+          },
+          "lifecycle": {
+            "since": "1.0.0",
+            "status": "active"
+          },
+          "conditions": {
+            "who": [
+              "member"
+            ],
+            "when": "결제가 끝난 뒤",
+            "where": "결제 화면",
+            "what": "주문 번호를 확인한다.",
+            "ifBlocked": "결제에 실패하면 결제 화면에 남아요."
+          },
+          "views": {
+            "web": {
+              "path": "/order-done"
+            },
+            "phone": {
+              "path": "/order-done"
+            }
+          },
+          "agent": {
+            "routes": [
+              "/order-done"
+            ],
+            "codeRefs": [
+              "src/pages/order-done.tsx"
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "cart",
+          "to": "payment",
+          "label": "주문하기"
+        },
+        {
+          "from": "payment",
+          "to": "order-done",
+          "label": "결제 성공"
+        }
+      ]
+    }
+  ],
+  "versions": [
+    {
+      "version": "1.0.0",
+      "title": "첫 버전"
+    }
+  ]
+}

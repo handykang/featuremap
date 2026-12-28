@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -251,6 +251,17 @@ describe('query', () => {
     expect(result.stdout).toContain('- ifBlocked: Guests are sent to /login')
     expect(result.stdout).toContain('- routes: /checkout/payment')
     expect(result.stdout).toContain('- code: apps/web/src/pages/checkout/payment.tsx')
+  })
+
+  it('lists the steps of a story in order, in JSON and Markdown', async () => {
+    const root = await copyExample('multi-file')
+    const story = { id: 'order', title: 'Order', steps: [{ card: 'cart' }, { card: 'login-form', column: 'web' }, { card: 'cart' }] }
+    await mkdir(path.join(root, 'stories'))
+    await writeFile(path.join(root, 'stories/order.json'), JSON.stringify(story))
+
+    expect(await ids(root, '--story', 'order')).toEqual(['cart', 'login-form', 'cart'])
+    const { stdout } = await cli('query', root, '--story', 'order', '--format', 'md')
+    expect(stdout.match(/^- step: .*$/gm)).toEqual(['- step: 1', '- step: 2 (web)', '- step: 3'])
   })
 
   it('returns zero matches without failing', async () => {
