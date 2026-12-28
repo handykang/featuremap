@@ -1,0 +1,158 @@
+{
+  "$schema": "../../packages/schema/schema/v1.json",
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "featuremap 뷰어",
+    "lang": "ko",
+    "frame": "desktop",
+    "currentVersion": "1.0.0",
+    "columns": [
+      {
+        "key": "desktop",
+        "label": "컴퓨터",
+        "kind": "web"
+      },
+      {
+        "key": "phone",
+        "label": "휴대폰",
+        "kind": "web",
+        "frame": "phone"
+      }
+    ]
+  },
+  "flows": [
+    {
+      "id": "viewer",
+      "title": "뷰어",
+      "cards": [
+        {
+          "id": "canvas",
+          "code": "V1",
+          "title": "캔버스",
+          "subtitle": "지도를 열면 처음 보이는 화면",
+          "position": {
+            "col": 0,
+            "row": 0
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/CanvasView.tsx",
+              "packages/react/src/components/CanvasBoard.tsx",
+              "packages/react/src/components/CardThumbnail.tsx",
+              "packages/react/src/components/TopControlBar.tsx",
+              "packages/react/src/components/SidebarNav.tsx"
+            ]
+          }
+        },
+        {
+          "id": "list",
+          "code": "V2",
+          "title": "목록",
+          "subtitle": "흐름별로 펼친 화면",
+          "position": {
+            "col": 1,
+            "row": 0
+          },
+          "views": {
+            "desktop": {
+              "path": "/?view=list"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ListView.tsx",
+              "packages/react/src/components/ScreenSurfacePreview.tsx"
+            ]
+          }
+        },
+        {
+          "id": "detail",
+          "code": "V3",
+          "title": "상세 패널",
+          "subtitle": "캔버스에서 카드를 눌렀을 때",
+          "position": {
+            "col": 0,
+            "row": 1
+          },
+          "views": {
+            "desktop": {
+              "path": "/?card=product-list"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/DetailDrawer.tsx"
+            ]
+          }
+        },
+        {
+          "id": "reader",
+          "code": "V4",
+          "title": "읽기 모드",
+          "subtitle": "사용자에게 보여 주는 지도와 카드",
+          "position": {
+            "col": 1,
+            "row": 1
+          },
+          "views": {
+            "desktop": {
+              "path": "/?card=product-list"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ReaderShell.tsx",
+              "packages/react/src/components/ReaderBar.tsx",
+              "packages/react/src/components/ReaderCard.tsx"
+            ]
+          }
+        },
+        {
+          "id": "phone-list",
+          "code": "V5",
+          "title": "휴대폰 목록",
+          "subtitle": "읽기 모드를 휴대폰으로 열었을 때",
+          "position": {
+            "col": 2,
+            "row": 1
+          },
+          "views": {
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ReaderList.tsx",
+              "packages/react/src/components/ReaderBar.tsx"
+            ]
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "canvas",
+          "to": "list"
+        },
+        {
+          "from": "canvas",
+          "to": "detail"
+        },
+        {
+          "from": "reader",
+          "to": "phone-list"
+        }
+      ]
+    }
+  ],
+  "versions": [
+    {
+      "version": "1.0.0"
+    }
+  ]
+}
