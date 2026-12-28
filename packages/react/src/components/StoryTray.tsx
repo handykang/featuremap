@@ -1,10 +1,11 @@
 import type { Meta } from '@featuremap/schema/browser'
-import { Route, Trash2, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { Braces, Check, Route, Trash2, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { Storyline } from '../lib/hooks/use-storyline'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
-import type { StoryStep } from '../model/storyline'
+import { DELIVERY_TEXT, copyTextOrSave, type Delivery } from '../lib/deliver'
+import { formatStoryJson, type StoryStep } from '../model/storyline'
 import { SortableList, SortableListGroup, SortableListHandle, SortableListItem } from '../ui/sortable-list'
 import { Tooltip } from '../ui/tooltip'
 import { TinyCover } from './TinyCover'
@@ -30,6 +31,11 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
     if (strip && steps.length > previousCount.current) strip.scrollLeft = strip.scrollWidth
     previousCount.current = steps.length
   }, [steps.length])
+
+  const storyJson = formatStoryJson(steps)
+  const [delivered, setDelivered] = useState<{ json: string; delivery: Delivery } | null>(null)
+  const delivery = delivered?.json === storyJson ? delivered.delivery : null
+  const copyJson = async () => setDelivered({ json: storyJson, delivery: await copyTextOrSave(storyJson, 'storyline.json', 'application/json') })
 
   return (
     <section
@@ -106,6 +112,12 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
           onClick={() => storyline.setNextPick(isPathArmed ? 'one' : 'path')}
         />
         <TrayButton
+          icon={delivery === 'copied' ? Check : Braces}
+          label={t(delivery ? DELIVERY_TEXT[delivery] : 'copyStoryJson')}
+          isUnavailable={steps.length === 0}
+          onClick={() => void copyJson()}
+        />
+        <TrayButton
           icon={Trash2}
           label={t('clearStoryline')}
           isUnavailable={steps.length === 0}
@@ -122,7 +134,7 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
         </button>
       </div>
       <span role="status" aria-live="polite" className="sr-only">
-        {announcement}
+        {delivery ? t(DELIVERY_TEXT[delivery]) : announcement}
       </span>
     </section>
   )

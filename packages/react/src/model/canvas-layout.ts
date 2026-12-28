@@ -12,6 +12,7 @@ import {
   type LanePlace,
 } from './edge-router'
 import type { GridCard } from './edge-routes'
+import { isStoryFlowId } from './story-flow'
 import { edgeDiffKey } from './versions'
 
 export type EdgeStyle = 'orthogonal' | 'curved'
@@ -212,7 +213,12 @@ export function computeCanvasLayout(
     edges:
       edgeStyle === 'curved'
         ? []
-        : edges.map((edge) => ({ from: edge.from, to: edge.to, labelWidth: estimateLabelWidth(edge) })),
+        : edges.map((edge) => ({
+            from: edge.from,
+            to: edge.to,
+            labelWidth: estimateLabelWidth(edge),
+            isStoryStep: isStoryFlowId(edge.flowId),
+          })),
   }
 
   const columns = planColumns(plan)

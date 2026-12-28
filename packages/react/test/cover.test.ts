@@ -14,13 +14,11 @@ const EVERY = ['design', 'web', 'app']
 
 describe('pickCover', () => {
   it.each([
-    ['the column the reader chose wins', cardWith(EVERY, { cover: 'web' }), { columnKey: 'design', stepColumnKey: 'app', isPhone: true }, 'design.png'],
-    ['then the column of the storyline step', cardWith(EVERY, { cover: 'web' }), { stepColumnKey: 'design', isPhone: true }, 'design.png'],
+    ['the column the reader chose wins', cardWith(EVERY, { cover: 'web' }), { columnKey: 'design', isPhone: true }, 'design.png'],
     ['then the cover of the card', cardWith(EVERY, { cover: 'design' }), { isPhone: true }, 'design.png'],
     ['then the phone screen on a phone', cardWith(EVERY), { isPhone: true }, 'app.png'],
     ['then the web screen', cardWith(EVERY), {}, 'web.png'],
     ['then the first column with an image', cardWith(['app', 'design']), {}, 'design.png'],
-    ['skips a step column without an image', cardWith(['web'], { cover: 'web' }), { stepColumnKey: 'app' }, 'web.png'],
     ['skips a cover without an image', cardWith(['app'], { cover: 'web' }), {}, 'app.png'],
     ['ignores a chosen column the map does not have', cardWith(EVERY), { columnKey: 'gone' }, 'web.png'],
   ])('%s', (_, card, choice, image) => {

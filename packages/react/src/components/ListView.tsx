@@ -6,6 +6,8 @@ import { evaluateFreshness, latestCheckedDate } from '../model/freshness'
 import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
+import { stopOf, type StoryFlow } from '../model/story-flow'
+import { formatFlowSize } from '../model/card-navigator'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { Tooltip } from '../ui/tooltip'
@@ -14,11 +16,13 @@ import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import type { CardRequest } from './CanvasView'
 import { ScreenSurfaceGrid } from './ScreenSurfacePreview'
+import { StepNumber } from './StepNumber'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
 
 export interface ListViewProps {
   meta: Meta
   flows: Flow[]
+  storyFlow?: StoryFlow | null
   selectedAudience: string | null
   selectedCardId: string | null
   isDiffEnabled: boolean
@@ -40,6 +44,7 @@ function summaryText(value: string | undefined): string {
 export function ListView({
   meta,
   flows,
+  storyFlow = null,
   selectedAudience,
   selectedCardId,
   isDiffEnabled,
@@ -112,7 +117,7 @@ export function ListView({
                   </div>
                   <p className="mt-0.5 text-[12.5px] text-muted-foreground">
                     {flow.subtitle ? `${flow.subtitle} · ` : ''}
-                    <span className="tabular-nums">{t('screenCount', { count: totalCount })}</span>
+                    <span className="tabular-nums">{storyFlow ? formatFlowSize(flow, t) : t('screenCount', { count: totalCount })}</span>
                     {isDiffEnabled && baseVersion
                       ? ` · ${t('comparing', { target: targetVersion, base: baseVersion })}`
                       : ` · v${targetVersion}`}
@@ -181,6 +186,7 @@ export function ListView({
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <StepNumber step={stopOf(storyFlow, card.id)?.step} />
                               {card.code && (
                                 <span className="inline-flex shrink-0 items-center rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                                   {card.code}

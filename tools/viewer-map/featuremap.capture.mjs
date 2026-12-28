@@ -8,6 +8,8 @@ export default {
     ? {
         reader: { path: `${readerUrl}/?card=product-list` },
         'reader-broken': { path: `${readerUrl}/?card=receipt` },
+        'reader-story': { path: `${readerUrl}/?storyline=first-order&card=product-list&step=3` },
+        'reader-story-list': { path: `${readerUrl}/?storyline=first-order` },
         'phone-list': { path: `${readerUrl}/` },
       }
     : {},

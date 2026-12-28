@@ -28,6 +28,11 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
       'column desktop',
       'story-preview desktop',
       'reader-broken desktop',
+      'saved-story desktop',
+      'saved-story phone',
+      'saved-story-list desktop',
+      'reader-story desktop',
+      'reader-story-list phone',
     ])
   })
 

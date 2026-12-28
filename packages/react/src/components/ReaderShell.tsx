@@ -8,11 +8,13 @@ import { isPhoneScreen } from '../lib/phone'
 import { ReaderProvider } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
-import { listNextPlaces, listReaderPlaces, openingFlowId, type ReaderPlace } from '../model/reader'
+import { listNextPlaces, listReaderPlaces, openReader, type ReaderPlace } from '../model/reader'
+import { listStoryFlows, stopOf, withoutUnmappedLinks } from '../model/story-flow'
 import { CanvasView } from './CanvasView'
 import type { FeatureMapViewerProps } from './FeatureMapViewer'
 import { ReaderBar } from './ReaderBar'
 import { ReaderCard, READER_CARD_WIDTH } from './ReaderCard'
+import { ReaderFlowMenu } from './ReaderFlowMenu'
 import { ReaderList } from './ReaderList'
 import { ReaderSearch } from './ReaderSearch'
 import type { ViewerMode } from './TopControlBar'
@@ -29,6 +31,8 @@ export type ReaderShellProps = Pick<
   | 'defaultView'
   | 'defaultFlowId'
   | 'defaultSelectedCardId'
+  | 'defaultStorylineId'
+  | 'defaultStorylineStep'
   | 'defaultReplayId'
   | 'defaultCommandPaletteOpen'
   | 'resolveImageUrl'
@@ -46,6 +50,8 @@ export function ReaderShell({
   defaultView = 'canvas',
   defaultFlowId = ALL_FLOWS,
   defaultSelectedCardId = null,
+  defaultStorylineId,
+  defaultStorylineStep,
   defaultReplayId,
   defaultCommandPaletteOpen = false,
   resolveImageUrl,
@@ -59,20 +65,33 @@ export function ReaderShell({
 }: ReaderShellProps) {
   const { locale } = useLocale()
   const document: FeatureMapDocument = useMemo(() => toReaderDocument(fullDocument), [fullDocument])
-  const { meta, flows, replays = [] } = document
-  const places = useMemo(() => listReaderPlaces(flows), [flows])
+  const { meta, flows, replays = [], stories } = document
+  const mapPlaces = useMemo(() => listReaderPlaces(flows), [flows])
+  const savedStories = useMemo(() => listStoryFlows(stories, flows), [stories, flows])
+  const storyFlows = useMemo(() => savedStories.map(({ flow }) => flow), [savedStories])
   const [viewMode, setViewMode] = useState<ViewerMode>(defaultView)
-  const [selectedCardId, setSelectedCardId] = useState(defaultSelectedCardId)
   const [isSearchOpen, setIsSearchOpen] = useState(defaultCommandPaletteOpen)
   const defaultReplay = replays.find(({ id }) => id === defaultReplayId) ?? null
   const { session, open: openReplay, close: closeReplay } = useReplaySession(defaultReplay, true)
-  const [requestedFlowId, setRequestedFlowId] = useState(() =>
-    openingFlowId(flows, { flowId: defaultFlowId, cardId: defaultSelectedCardId, isReplaying: defaultReplay !== null }),
+  const [opening] = useState(() =>
+    openReader({
+      flows,
+      savedStories,
+      flowId: defaultFlowId,
+      cardId: defaultSelectedCardId,
+      storylineId: defaultStorylineId,
+      storylineStep: defaultStorylineStep,
+      isReplaying: defaultReplay !== null,
+    }),
   )
+  const [selectedCardId, setSelectedCardId] = useState(opening.cardId)
+  const [requestedFlowId, setRequestedFlowId] = useState(opening.flowId)
 
   const [viewAfterReplay, setViewAfterReplay] = useState<ViewerMode>(() => (defaultReplay && isPhoneScreen() ? 'list' : 'canvas'))
 
-  const selectedFlow = flows.find(({ id }) => id === requestedFlowId)
+  const savedStory = savedStories.find(({ flow }) => flow.id === requestedFlowId) ?? null
+  const selectedFlow = savedStory?.flow ?? flows.find(({ id }) => id === requestedFlowId)
+  const places = useMemo(() => (savedStory ? listReaderPlaces([withoutUnmappedLinks(savedStory)]) : mapPlaces), [savedStory, mapPlaces])
   const flowId = selectedFlow?.id ?? ALL_FLOWS
   const shownFlows = useMemo(() => (selectedFlow ? [selectedFlow] : flows), [selectedFlow, flows])
   const position = places.findIndex(({ card }) => card.id === selectedCardId)
@@ -117,20 +136,28 @@ export function ReaderShell({
     setViewMode(viewAfterReplay)
   }
   const start = () => {
-    if (replays[0]) play(replays[0])
+    if (savedStory && places[0]) show(places[0])
+    else if (replays[0]) play(replays[0])
     else if (places[0]) show(places[0])
   }
 
+  const storyStop = place ? stopOf(savedStory, place.card.id) : undefined
+  const cardId = storyStop?.cardId ?? place?.card.id ?? null
+  const storylineId = savedStory?.story.id
+  const storylineStep = storyStop?.step
+
   const linkState = useMemo<ViewerLinkState>(
     () => ({
-      flowId,
-      cardId: place?.card.id ?? null,
+      flowId: storylineId === undefined ? flowId : ALL_FLOWS,
+      cardId,
       view: viewMode,
       version: meta.currentVersion,
       diffBase: null,
+      ...(storylineId !== undefined ? { storylineId } : {}),
+      ...(storylineStep !== undefined ? { storylineStep } : {}),
       ...(session ? { replayId: session.replay.id } : {}),
     }),
-    [flowId, place, viewMode, meta.currentVersion, session],
+    [flowId, cardId, storylineId, storylineStep, viewMode, meta.currentVersion, session],
   )
   useEffect(() => {
     onLinkStateChange?.(linkState)
@@ -154,12 +181,33 @@ export function ReaderShell({
         />
         <div className="@container relative flex min-h-0 min-w-0 flex-1">
           {viewMode === 'list' ? (
-            <ReaderList meta={meta} flows={shownFlows} resolveImageUrl={resolveImageUrl} onSelect={show} />
+            <ReaderList
+              key={flowId}
+              meta={meta}
+              flows={shownFlows}
+              storyFlow={savedStory}
+              flowMenu={
+                storyFlows.length > 0 && (
+                  <ReaderFlowMenu
+                    meta={meta}
+                    flows={flows}
+                    storyFlows={storyFlows}
+                    selectedFlowId={flowId}
+                    resolveImageUrl={resolveImageUrl}
+                    onSelectFlow={selectFlow}
+                  />
+                )
+              }
+              resolveImageUrl={resolveImageUrl}
+              onSelect={show}
+            />
           ) : (
             <CanvasView
               meta={meta}
               flows={shownFlows}
               allFlows={flows}
+              storyFlows={storyFlows}
+              storyFlow={savedStory}
               selectedFlowId={flowId}
               selectedCardId={place?.card.id ?? null}
               coveredWidth={place ? READER_CARD_WIDTH : 0}
@@ -200,7 +248,7 @@ export function ReaderShell({
         />
         <ReaderSearch
           open={isSearchOpen}
-          places={places}
+          places={mapPlaces}
           viewMode={viewMode}
           onOpenChange={setIsSearchOpen}
           onSelect={show}

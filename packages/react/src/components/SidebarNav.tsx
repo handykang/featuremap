@@ -1,15 +1,21 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Flow, FlowChange, Meta } from '@featuremap/schema/browser'
 import { Layers, Sparkles } from 'lucide-react'
 import { groupFlows } from '../model/filter'
 import type { VersionOption } from '../model/versions'
+import { isStoryFlowId } from '../model/story-flow'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
-import { audienceDotClass } from './badges'
+import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
+import { audienceDotClass, flowDotClass } from './badges'
+import { SidebarStories } from './SidebarStories'
+
+type SidebarTab = 'screens' | 'stories'
 
 export interface SidebarNavProps {
   meta: Meta
   flows: Flow[]
+  storyFlows: readonly Flow[]
   selectedFlowId: string
   selectedAudience: string | null
   onlyChanged: boolean
@@ -25,20 +31,10 @@ export interface SidebarNavProps {
   className?: string
 }
 
-function flowDotClass(change: FlowChange | undefined): string {
-  if (!change) return 'bg-border-strong'
-  if (change.type === 'added') return 'bg-emerald-500'
-  if (change.type === 'removed') return 'bg-rose-500'
-  const hasAddedCard = change.cards.some((card) => card.type === 'added')
-  const hasChangedCard = change.cards.some((card) => card.type === 'changed')
-  if (hasAddedCard) return 'bg-emerald-500'
-  if (hasChangedCard) return 'bg-amber-500'
-  return 'bg-rose-500'
-}
-
 export function SidebarNav({
   meta,
   flows,
+  storyFlows,
   selectedFlowId,
   selectedAudience,
   onlyChanged,
@@ -57,6 +53,11 @@ export function SidebarNav({
   const groups = groupFlows(flows, t)
   const audienceEntries = Object.entries(meta.audiences)
   const totalCards = flows.reduce((sum, flow) => sum + flow.cards.length, 0)
+  const [opened, setOpened] = useState<{ tab: SidebarTab; whileShowing: string } | null>(null)
+  const tabOfSelection: SidebarTab = isStoryFlowId(selectedFlowId) ? 'stories' : 'screens'
+  const openTab = opened?.whileShowing === selectedFlowId ? opened.tab : tabOfSelection
+  const hasStories = storyFlows.length > 0
+  const isShowingStories = hasStories && openTab === 'stories'
 
   return (
     <aside
@@ -66,62 +67,91 @@ export function SidebarNav({
       )}
     >
       <div>
-        <div className="mb-2 px-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-          {t('flows')}
-        </div>
-        <button
-          type="button"
-          onClick={() => onSelectFlow('all')}
-          className={cn(
-            'mb-2 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition-colors active:scale-[0.98]',
-            selectedFlowId === 'all'
-              ? 'bg-accent text-accent-foreground font-semibold'
-              : 'text-secondary-foreground hover:bg-muted',
-          )}
-        >
-          <span className="inline-flex items-center gap-2">
-            <Layers className="size-3.5" />
-            {t('allFlows')}
-          </span>
-          <span className="font-mono text-[11px] tabular-nums opacity-70">{totalCards}</span>
-        </button>
+        {hasStories ? (
+          <Tabs
+            value={openTab}
+            onValueChange={(tab: SidebarTab) => setOpened({ tab, whileShowing: selectedFlowId })}
+            variant="segment"
+            className="mb-3"
+          >
+            <TabsList className="h-8 w-full rounded-lg bg-muted/70 p-0.5 [&>div]:flex-1">
+              <TabsTrigger value="screens" className="h-7 w-full rounded-md px-2 text-xs font-medium">
+                {t('screens')}
+              </TabsTrigger>
+              <TabsTrigger value="stories" className="h-7 w-full rounded-md px-2 text-xs font-medium">
+                {t('storyline')}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        ) : (
+          <div className="mb-2 px-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            {t('flows')}
+          </div>
+        )}
+        {isShowingStories ? (
+          <SidebarStories
+            storyFlows={storyFlows}
+            selectedFlowId={selectedFlowId}
+            flowChangesById={flowChangesById}
+            onSelectFlow={onSelectFlow}
+          />
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => onSelectFlow('all')}
+              className={cn(
+                'mb-2 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[12.5px] font-medium transition-colors active:scale-[0.98]',
+                selectedFlowId === 'all'
+                  ? 'bg-accent text-accent-foreground font-semibold'
+                  : 'text-secondary-foreground hover:bg-muted',
+              )}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Layers className="size-3.5" />
+                {t('allFlows')}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums opacity-70">{totalCards}</span>
+            </button>
 
-        <div className="space-y-3">
-          {groups.map((section) => (
-            <div key={section.group}>
-              <div className="px-2 pb-1 text-[11px] font-semibold text-muted-foreground">
-                {section.group}
-              </div>
-              <div className="space-y-0.5">
-                {section.flows.map((flow) => {
-                  const change = isDiffEnabled ? flowChangesById.get(flow.id) : undefined
-                  const isActive = selectedFlowId === flow.id
-                  return (
-                    <button
-                      key={flow.id}
-                      type="button"
-                      onClick={() => onSelectFlow(flow.id)}
-                      className={cn(
-                        'flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[12.5px] transition-colors active:scale-[0.98]',
-                        isActive
-                          ? 'bg-muted font-semibold text-foreground'
-                          : 'font-medium text-secondary-foreground hover:bg-muted/70 hover:text-foreground',
-                      )}
-                    >
-                      <span className="inline-flex min-w-0 items-center gap-2">
-                        <span className={cn('size-1.5 shrink-0 rounded-full', flowDotClass(change))} />
-                        <span className="truncate">{flow.title}</span>
-                      </span>
-                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                        {flow.cards.length}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+            <div className="space-y-3">
+              {groups.map((section) => (
+                <div key={section.group}>
+                  <div className="px-2 pb-1 text-[11px] font-semibold text-muted-foreground">
+                    {section.group}
+                  </div>
+                  <div className="space-y-0.5">
+                    {section.flows.map((flow) => {
+                      const change = isDiffEnabled ? flowChangesById.get(flow.id) : undefined
+                      const isActive = selectedFlowId === flow.id
+                      return (
+                        <button
+                          key={flow.id}
+                          type="button"
+                          onClick={() => onSelectFlow(flow.id)}
+                          className={cn(
+                            'flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[12.5px] transition-colors active:scale-[0.98]',
+                            isActive
+                              ? 'bg-muted font-semibold text-foreground'
+                              : 'font-medium text-secondary-foreground hover:bg-muted/70 hover:text-foreground',
+                          )}
+                        >
+                          <span className="inline-flex min-w-0 items-center gap-2">
+                            <span className={cn('size-1.5 shrink-0 rounded-full', flowDotClass(change))} />
+                            <span className="truncate">{flow.title}</span>
+                          </span>
+                          <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                            {flow.cards.length}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        )}
       </div>
 
       {audienceEntries.length > 0 && (
