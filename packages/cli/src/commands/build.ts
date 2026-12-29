@@ -1,19 +1,24 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import type { HiddenField } from '@featuremap/schema'
-import { loadBundle, resolveAssetPath, toPayload, type LoadedBundle } from '../bundle.js'
+import type { HiddenField, ShownChecks } from '@featuremap/schema'
+import { listOnlineReferences, loadBundle, resolveAssetPath, toPayload, type LoadedBundle } from '../bundle.js'
 import { CHECKS_OPTIONS, loadShownChecks, parseViewerChecksOptions } from '../checks.js'
 import { nameAssetsByContent } from '../content-names.js'
 import { renderIndexHtml, toReaderPage } from '../index-html.js'
 import { requirePath, UsageError, type CliIo } from '../io.js'
 import { logoName, parseReaderOptions, READER_FLAGS, toReaderPayload, type ReaderOptions } from '../reader-options.js'
-import { resolveViewerDir } from '../viewer-dir.js'
+import { assertSingleFileTarget, toDataUrl, writeSingleFile } from '../single-file.js'
+import { resolveSingleFileViewerDir, resolveViewerDir } from '../viewer-dir.js'
 
 export const STATIC_ASSET_DIR = 'featuremap-assets'
 export const STATIC_BUNDLE_FILE = 'featuremap-bundle.json'
 const CODE_HIGHLIGHT_DIR = 'assets/highlight'
 const DEFAULT_OUT = 'featuremap-dist'
+const DEFAULT_SINGLE_FILE_OUT = 'featuremap.html'
+const HTTP_URL = /^https?:\/\//i
+const MEGABYTE = 1_000_000
+const HEAVY_SINGLE_FILE_BYTES = 100 * MEGABYTE
 
 export function normalizeBase(raw: string | undefined): string | null {
   if (raw === undefined) return null
@@ -59,34 +64,21 @@ function describeAccent(reader: ReaderOptions | undefined): string[] {
     .map(([theme, { line }]) => `--accent ${color} is hard to see on the ${theme} background, so lines and focus rings use ${line}`)
 }
 
-export async function buildCommand(args: string[], io: CliIo): Promise<number> {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      out: { type: 'string', short: 'o', default: DEFAULT_OUT },
-      base: { type: 'string' },
-      title: { type: 'string' },
-      json: { type: 'boolean', default: false },
-      ...CHECKS_OPTIONS,
-      ...READER_FLAGS,
-    },
-  })
-  const target = requirePath(positionals, 'build')
-  const out = path.resolve(io.cwd, values.out)
-  const base = normalizeBase(values.base)
-  const reader = await parseReaderOptions(values, io)
+interface Site {
+  bundle: LoadedBundle
+  title: string
+  base: string | null
+  reader: ReaderOptions | undefined
+  checks: ShownChecks | undefined
+}
 
-  const checksRequest = await parseViewerChecksOptions(values, target, { command: 'build', cwd: io.cwd })
-  const loaded = await loadBundle(path.resolve(io.cwd, target), reader !== undefined)
-  const checks = await loadShownChecks(checksRequest, loaded.document, io.stderr)
+async function buildFolder(out: string, { bundle: loaded, title, base, reader, checks }: Site): Promise<void> {
   const { bundle, publishedNames } = reader ? await nameAssetsByContent(loaded) : { bundle: loaded, publishedNames: null }
   const viewerDir = await resolveViewerDir()
   await prepareOutDir(out, bundle.root)
 
   const highlightDir = path.join(viewerDir, CODE_HIGHLIGHT_DIR)
   await cp(viewerDir, out, { recursive: true, filter: (source) => !reader || source !== highlightDir })
-  const title = values.title ?? bundle.document.meta.name
   const template = await readFile(path.join(viewerDir, 'index.html'), 'utf8')
   await writeFile(path.join(out, 'index.html'), renderIndexHtml(template, { title, base, lang: bundle.document.meta.lang, reader: reader && toReaderPage(reader, './', bundle.document) }))
 
@@ -104,26 +96,115 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
   })
   await writeFile(path.join(out, STATIC_BUNDLE_FILE), `${JSON.stringify(payload)}\n`)
   await writeFile(path.join(out, '.nojekyll'), '')
+}
+
+async function buildSingleFile(out: string, { bundle, title, reader, checks }: Site): Promise<number> {
+  const { document } = bundle
+  const template = await readFile(path.join(await resolveViewerDir(), 'index.html'), 'utf8')
+  const viewerDir = await resolveSingleFileViewerDir(reader ? 'reader' : 'developer')
+  const page = reader && toReaderPage(reader, '', document)
+  const icon = page?.icon && reader?.logoFile ? { ...page.icon, href: await toDataUrl(reader.logoFile) } : undefined
+  return writeSingleFile(out, {
+    template,
+    viewerDir,
+    bundle,
+    payload: toPayload(bundle, '', { title, ...(reader ? { reader: toReaderPayload({ ...reader, logoFile: undefined }, '') } : { checks }) }),
+    renderHead: (html) => renderIndexHtml(html, { title, lang: document.meta.lang, reader: page && { ...page, icon } }),
+  })
+}
+
+function assertWorksInSingleFile(base: string | undefined, reader: ReaderOptions | undefined): void {
+  if (base !== undefined) throw new UsageError('featuremap build: --base does not work with --single-file, which needs no address')
+  const link = [reader?.home, reader?.button?.href].find((href) => href !== undefined && !HTTP_URL.test(href))
+  if (link !== undefined) {
+    throw new UsageError(`featuremap build: with --single-file, --home and --button need a full address such as https://example.com (got "${link}")`)
+  }
+}
+
+function describeSize(bytes: number): string {
+  return `${(bytes / MEGABYTE).toFixed(1)} MB`
+}
+
+function describeLeftOut({ leftOut: { storylines, replays } }: LoadedBundle): string[] {
+  const parts = [
+    ...(storylines.length > 0 ? [`storylines ${storylines.join(', ')}`] : []),
+    ...(replays.length > 0 ? [`replays ${replays.join(', ')}`] : []),
+  ]
+  return parts.length > 0 ? [`left out, because they also pass through other flows: ${parts.join('; ')}`] : []
+}
+
+function describeSelection(isSelected: boolean, { document: { versions } }: LoadedBundle): string[] {
+  const hasNotes = versions.some(({ title, summary }) => title || summary)
+  return isSelected && hasNotes ? ['the titles and summaries of the versions are kept and may mention other flows'] : []
+}
+
+function describeSingleFile(bytes: number, isReader: boolean, hasFlows: boolean): string[] {
+  return [
+    ...(isReader ? [] : ['the file contains internal details such as code paths and conditions; add --reader before you give it to people outside the team']),
+    ...(bytes > HEAVY_SINGLE_FILE_BYTES
+      ? [`! ${describeSize(bytes)} is slow to open, above all on a phone; ${hasFlows ? 'choose fewer flows' : 'choose the flows to export'} with --flow <id>`]
+      : []),
+  ]
+}
+
+export async function buildCommand(args: string[], io: CliIo): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      out: { type: 'string', short: 'o' },
+      'single-file': { type: 'boolean', default: false },
+      flow: { type: 'string', multiple: true, default: [] },
+      base: { type: 'string' },
+      title: { type: 'string' },
+      json: { type: 'boolean', default: false },
+      ...CHECKS_OPTIONS,
+      ...READER_FLAGS,
+    },
+  })
+  const target = requirePath(positionals, 'build')
+  const isSingleFile = values['single-file']
+  const isSelected = values.flow.length > 0
+  const out = path.resolve(io.cwd, values.out ?? (isSingleFile ? DEFAULT_SINGLE_FILE_OUT : DEFAULT_OUT))
+  const base = normalizeBase(values.base)
+  const reader = await parseReaderOptions(values, io)
+  if (isSingleFile) assertWorksInSingleFile(values.base, reader)
+
+  const checksRequest = await parseViewerChecksOptions(values, target, { command: 'build', cwd: io.cwd })
+  const bundle = await loadBundle(path.resolve(io.cwd, target), { isReader: reader !== undefined, flows: values.flow })
+  const checks = await loadShownChecks(checksRequest, bundle.wholeDocument, io.stderr, isSelected ? bundle.document : undefined)
+  const site: Site = { bundle, title: values.title ?? bundle.document.meta.name, base, reader, checks }
+  if (isSingleFile) await assertSingleFileTarget(out)
+  const bytes = isSingleFile ? await buildSingleFile(out, site) : await buildFolder(out, site)
 
   const summary = {
     out,
-    base: base ?? './',
+    ...(isSingleFile ? { bytes } : { base: base ?? './' }),
     flows: bundle.document.flows.length,
     versions: bundle.document.versions.length,
     assets: bundle.assets.length,
     missingAssets: bundle.missingAssets,
+    ...(isSingleFile ? { onlineAssets: listOnlineReferences(bundle.document) } : {}),
+    ...(isSelected ? { leftOut: bundle.leftOut } : {}),
     ...(reader ? { hiddenFields: bundle.hiddenFields, unconfirmedImages: bundle.unconfirmedImages } : {}),
   }
   if (values.json) {
     io.stdout(`${JSON.stringify({ built: true, ...summary }, null, 2)}\n`)
-  } else {
-    for (const missing of bundle.missingAssets) io.stderr(`! missing file: ${missing}\n`)
-    io.stdout(
-      `✓ built ${bundle.document.meta.name} -> ${path.relative(io.cwd, out) || '.'} (${summary.flows} flows, ${summary.versions} versions, ${summary.assets} files)\n`,
-    )
-    if (bundle.hiddenFields.length > 0) io.stdout(`  not on the reader page: ${bundle.hiddenFields.map(describeHiddenField).join(', ')}\n`)
-    for (const note of [...describeUnconfirmedImages(bundle), ...describeAccent(reader)]) io.stdout(`  ${note}\n`)
+    return 0
   }
+  for (const missing of bundle.missingAssets) io.stderr(`! missing file: ${missing}\n`)
+  for (const online of summary.onlineAssets ?? []) io.stderr(`! needs the internet: ${online}\n`)
+  io.stdout(
+    `✓ built ${bundle.document.meta.name} -> ${path.relative(io.cwd, out) || '.'} (${bytes === undefined ? '' : `${describeSize(bytes)}, `}${summary.flows} flows, ${summary.versions} versions, ${summary.assets} files)\n`,
+  )
+  if (bundle.hiddenFields.length > 0) io.stdout(`  not on the reader page: ${bundle.hiddenFields.map(describeHiddenField).join(', ')}\n`)
+  const notes = [
+    ...describeUnconfirmedImages(bundle),
+    ...describeAccent(reader),
+    ...describeLeftOut(bundle),
+    ...describeSelection(isSelected, bundle),
+    ...(bytes === undefined ? [] : describeSingleFile(bytes, reader !== undefined, isSelected)),
+  ]
+  for (const note of notes) io.stdout(`  ${note}\n`)
   return 0
 }
-

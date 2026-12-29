@@ -2,12 +2,18 @@ import path from 'node:path'
 import type { FeatureMapDocument, Meta } from '@featuremap/schema'
 import { accentCss, type Accent } from './accent.js'
 import type { ReaderTheme } from './bundle.js'
+import { IMAGE_TYPES } from './media-types.js'
 import { logoName, type ReaderOptions } from './reader-options.js'
+
+interface PageIcon {
+  type: string | undefined
+  href: string
+}
 
 interface ReaderPage {
   theme: ReaderTheme
   accent?: Accent
-  icon?: string
+  icon?: PageIcon
   description?: string
 }
 
@@ -42,15 +48,6 @@ const PAGE_TRANSITION = [
       }
     </script>`,
 ]
-const ICON_TYPES: Record<string, string> = {
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.avif': 'image/avif',
-  '.gif': 'image/gif',
-}
 const FLOWS_IN_DESCRIPTION = 5
 const DESCRIPTION: Record<Meta['lang'], (name: string, flows: string) => string> = {
   ko: (name, flows) => `${name}에 어떤 화면이 있고 어떤 순서로 쓰는지 보여 주는 지도: ${flows}`,
@@ -70,7 +67,7 @@ export function toReaderPage({ theme, accent, logoFile }: ReaderOptions, logoBas
   return {
     theme,
     accent,
-    ...(logoFile !== undefined ? { icon: `${logoBase}${logoName(logoFile)}` } : {}),
+    ...(logoFile !== undefined ? { icon: { type: IMAGE_TYPES[path.extname(logoFile).toLowerCase()], href: `${logoBase}${logoName(logoFile)}` } } : {}),
     ...(document ? { description: describeMap(document) } : {}),
   }
 }
@@ -86,7 +83,7 @@ function readerHead({ theme, accent, icon, description }: ReaderPage): string[] 
   return [
     ...(description ? [`<meta name="description" content="${escapeHtml(description)}" />`] : []),
     ...themeColors(theme),
-    ...(icon ? [`<link rel="icon" type="${ICON_TYPES[path.extname(icon)]}" href="${escapeHtml(icon)}" />`] : []),
+    ...(icon ? [`<link rel="icon" type="${icon.type}" href="${escapeHtml(icon.href)}" />`] : []),
     ...(accent ? [`<style>\n      ${accentCss(accent)}\n    </style>`] : []),
     ...PAGE_TRANSITION,
   ]

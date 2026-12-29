@@ -197,7 +197,8 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [checks options] [--format json|md]
 featuremap add-run  <path> --checks <file> --scenario <id> --result passed|failed|blocked --actual <text> [--reason <text>] [--environment <name>] [--build <label>] [--id <run id>] [--repo <folder>] [--from <card> --to <card> --action <text> --expected <text> [--given <text>]]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
-featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
+featuremap build    <path> [--out <dir>] [--flow <id>]... [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
+featuremap build    <path> --single-file [--out <file.html>] [--flow <id>]... [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
@@ -216,7 +217,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **diff**: 두 버전(또는 버전과 `current`)을 비교해 추가·삭제·변경된 flow, 카드, 엣지를 보고합니다. 변경 카드는 `conditions` 5W1H 필드별, `views` 컬럼별, `lifecycle`, `agent` 변경을 나열합니다.
 - **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다. `--story` 는 저장한 스토리의 카드를 단계 순서대로, 단계 번호와 컬럼을 붙여 보여 줍니다.
 - **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json`, `stories/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다.
-- **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. `--checks` 를 붙이면 [화면마다 해 본 동작](#뷰어에서-기록-보기)도 보여 줍니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다.
+- **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. `--checks` 를 붙이면 [화면마다 해 본 동작](#뷰어에서-기록-보기)도 보여 줍니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다. `--flow <id>` 를 붙이면 고른 흐름만 만듭니다. `--single-file` 은 폴더 대신 HTML 파일 하나를 만듭니다. [지도를 파일 하나로 보내기](#지도를-파일-하나로-보내기)를 보세요.
 - **add-run**: 방금 화면에서 해 본 결과를 확인 기록 파일에 더합니다. [기록 더하기](#기록-더하기)를 보세요.
 - **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
 - **affected**, **pr-table**: 브랜치가 바꾼 화면을 찾아 PR 에 넣을 표를 만듭니다. [PR 을 열기 전에](#pr-을-열기-전에)를 보세요.
@@ -233,6 +234,22 @@ featuremap query examples/multi-file --who admin --format md
 ```
 
 뷰어는 `window.__FEATUREMAP_DATA__` 가 있으면 그것을, 없으면 `./featuremap-bundle.json`(`dev` 에서는 `/__featuremap/data.json`)을 읽습니다.
+
+## 지도를 파일 하나로 보내기
+
+```sh
+featuremap build featuremap --single-file --out map.html
+featuremap build featuremap --single-file --flow checkout --flow login --out checkout.html
+```
+
+뷰어, 이미지, 녹화가 모두 `map.html` 안에 들어갑니다. 받은 사람은 파일을 두 번 누르기만 하면 됩니다. 서버도 설치도 인터넷도 필요 없습니다. 이름을 정하지 않으면 `featuremap.html` 입니다. 같은 이름의 예전 내보내기는 바꿔 쓰고, 다른 파일이면 멈춥니다.
+
+- **`--reader` 가 없으면 코드 경로, 조건, 예전 버전 같은 내부 정보가 파일에 들어갑니다.** 팀 밖으로 보낼 때는 `--reader` 를 붙이세요. 이때 `--home` 과 `--button` 에는 `https://…` 로 시작하는 전체 주소를 적습니다.
+- `--flow <id>` 는 고른 흐름만 남깁니다. 고르지 않은 흐름은 예전 버전과 이미지에서도 빠집니다. 다른 흐름도 지나가는 스토리라인, 재생, 확인 기록은 통째로 빠지고, 무엇이 빠졌는지 알려 줍니다. 버전의 제목과 요약, 컬럼 이름, 사용자 종류는 지도 전체의 것이라 남습니다.
+- 끝나면 파일 크기를 알려 줍니다. 같은 이미지는 한 번만 담습니다. 100MB 를 넘으면 여는 데 오래 걸려서 `--flow` 를 권합니다. 메일은 훨씬 작은 크기에서도 막힐 수 있습니다.
+- 지도에 웹 주소로 적은 이미지는 파일에 담지 않습니다. 목록으로 알려 주며, 보려면 인터넷이 필요합니다.
+- 디스크에서 연 파일에는 **링크 복사**가 없습니다. 그 컴퓨터에서만 열리는 주소이기 때문입니다. 스토리라인 미리보기의 **마크다운 복사**도 파일 안의 이미지에는 쓸 수 없으니 PNG 를 쓰세요.
+- 메일이나 메신저의 미리 보기는 스크립트를 실행하지 않을 때가 많습니다. 브라우저에서 여세요.
 
 ## 읽기 모드: 사용자에게 지도 보여 주기
 

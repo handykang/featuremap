@@ -6,7 +6,10 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "pnpm run \"/^build:/\"",
+    "build:folder": "vite build",
+    "build:single-file": "vite build --config vite.single-file.config.ts --mode developer",
+    "build:single-file-reader": "vite build --config vite.single-file.config.ts --mode reader",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

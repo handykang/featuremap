@@ -4,6 +4,13 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## Unreleased
+
+### Added
+
+- `build --single-file` puts the whole map into one HTML file. The person who gets it double-clicks it and needs no server, installation or internet. Add `--reader` before you send it outside the team: without it the file contains code paths and conditions.
+- `build --flow <id>` builds only the flows you name, as a folder or as one file.
+
 ## 0.4.0 (2026-12-29)
 
 A zoomed-out map shows the action names on its lines, a flow can name its own Start cards, and `capture` puts up with a few unstable pixels.

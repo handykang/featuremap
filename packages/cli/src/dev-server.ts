@@ -7,6 +7,7 @@ import { FeatureMapValidationError, formatIssue, resolveTarget, STORIES_DIR_NAME
 import { renderIndexHtml, toReaderPage } from './index-html.js'
 import { collectAssetReferences, loadBundle, resolveAssetPath, toPayload, type BundlePayload } from './bundle.js'
 import { loadShownChecks, type ChecksRequest } from './checks.js'
+import { MEDIA_TYPES } from './media-types.js'
 import { logoName, toReaderPayload, type ReaderOptions } from './reader-options.js'
 import { createSettledReload } from './settled-reload.js'
 import { resolveViewerDir } from './viewer-dir.js'
@@ -21,16 +22,7 @@ const MIME: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
-  '.ico': 'image/x-icon',
-  '.webm': 'video/webm',
-  '.mp4': 'video/mp4',
+  ...MEDIA_TYPES,
   '.woff2': 'font/woff2',
 }
 
@@ -66,7 +58,7 @@ function toIssues(error: unknown): ValidationIssue[] {
 
 async function loadPayload({ target, reader, checks }: DevServerOptions, warn: (text: string) => void): Promise<BundlePayload> {
   try {
-    const bundle = await loadBundle(target, reader !== undefined)
+    const bundle = await loadBundle(target, { isReader: reader !== undefined })
     return toPayload(
       bundle,
       ASSET_PREFIX,

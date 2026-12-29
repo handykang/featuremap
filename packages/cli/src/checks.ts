@@ -25,6 +25,7 @@ import {
 import { loadCaptureConfig, type AffectedSettings } from './capture/config.js'
 import { CODE_OPTIONS, describeStaleSharedFiles, section, type CodeValues } from './git/affected.js'
 import { openFreshnessJudge } from './git/freshness.js'
+import { listCardIds } from './flow-selection.js'
 import { UsageError, type CliIo } from './io.js'
 
 export const CHECKS_OPTIONS = {
@@ -262,14 +263,30 @@ function toShownChecks({ byCard }: JudgedChecks): ShownChecks {
   return Object.fromEntries([...byCard].filter(([, checks]) => checks.length > 0).map(([card, checks]) => [card, checks.map(toShownCheck)]))
 }
 
+function keepChecksBetween(byCard: JudgedChecks['byCard'], cardIds: ReadonlySet<string>): { byCard: JudgedChecks['byCard']; leftOut: string[] } {
+  const isShown = (check: JudgedCheck) => cardIds.has(check.to)
+  const withoutOutsideRun = ({ earlierRun, ...check }: JudgedCheck): JudgedCheck =>
+    earlierRun && cardIds.has(earlierRun.from) && cardIds.has(earlierRun.to) ? { ...check, earlierRun } : check
+  const ofShownCards = [...byCard].filter(([card]) => cardIds.has(card))
+  return {
+    byCard: new Map(ofShownCards.map(([card, checks]) => [card, checks.filter(isShown).map(withoutOutsideRun)])),
+    leftOut: ofShownCards.flatMap(([, checks]) => checks.filter((check) => !isShown(check)).map(({ id }) => id)),
+  }
+}
+
 export async function loadShownChecks(
   request: ChecksRequest | undefined,
   doc: FeatureMapDocument,
   warn: (text: string) => void,
+  selection?: FeatureMapDocument,
 ): Promise<ShownChecks | undefined> {
   if (!request) return undefined
   const judged = await judgeChecks(request, doc)
-  const warnings = describeCodeSettingWarnings(judged)
+  const { byCard, leftOut } = selection ? keepChecksBetween(judged.byCard, listCardIds(selection)) : { byCard: judged.byCard, leftOut: [] }
+  const warnings = [
+    describeCodeSettingWarnings(judged),
+    section('these scenarios lead to a card of another flow and are left out:', leftOut),
+  ].join('')
   if (warnings) warn(warnings)
-  return toShownChecks(judged)
+  return toShownChecks({ ...judged, byCard })
 }

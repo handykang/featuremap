@@ -4,6 +4,8 @@ import type { FeatureMapDocument, ShownChecks, ValidationIssue } from '@featurem
 export const DEV_DATA_URL = '/__featuremap/data.json'
 export const DEV_EVENTS_URL = '/__featuremap/events'
 export const STATIC_BUNDLE_URL = './featuremap-bundle.json'
+const EXTERNAL_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
+const MISSING_FILE_URL = 'data:,'
 
 export interface ReaderPayload {
   theme: ThemeSetting
@@ -13,7 +15,7 @@ export interface ReaderPayload {
 }
 
 export type BundlePayload =
-  | { ok: true; document: FeatureMapDocument; assetBase: string; title?: string; reader?: ReaderPayload; checks?: ShownChecks }
+  | { ok: true; document: FeatureMapDocument; assetBase: string; files?: Record<string, string>; title?: string; reader?: ReaderPayload; checks?: ShownChecks }
   | { ok: false; issues: ValidationIssue[] }
 
 declare global {
@@ -30,7 +32,8 @@ export function isDevMode(): boolean {
 }
 
 export async function loadBundle(fetchImpl: typeof fetch = fetch): Promise<BundlePayload> {
-  if (window.__FEATUREMAP_DATA__) return window.__FEATUREMAP_DATA__
+  const embedded = window.__FEATUREMAP_DATA__
+  if (embedded) return embedded.ok && embedded.reader ? { ...embedded, reader: { logo: pageIconUrl(), ...embedded.reader } } : embedded
   const url = isDevMode() ? DEV_DATA_URL : STATIC_BUNDLE_URL
   const response = await fetchImpl(url, { cache: 'no-store' })
   if (!response.ok) {
@@ -42,10 +45,63 @@ export async function loadBundle(fetchImpl: typeof fetch = fetch): Promise<Bundl
 export function makeImageResolver(assetBase: string): (imagePath: string) => string {
   const base = assetBase.endsWith('/') ? assetBase : `${assetBase}/`
   return (imagePath) => {
-    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(imagePath)) return imagePath
+    if (EXTERNAL_URL.test(imagePath)) return imagePath
     const clean = imagePath.replace(/^\.?\/+/, '')
     return `${base}${clean.split('/').map(encodeURIComponent).join('/')}`
   }
+}
+
+const objectUrls = new Map<string, string>()
+
+function decodeBase64(text: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(text)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
+  return bytes
+}
+
+function readEmbeddedFile(id: string): Blob | null {
+  const element = document.getElementById(id)
+  if (!element) return null
+  const bytes = decodeBase64(element.textContent ?? '')
+  element.remove()
+  return new Blob([bytes], { type: element.dataset.type })
+}
+
+function objectUrlOf(id: string): string {
+  const known = objectUrls.get(id)
+  if (known) return known
+  const file = readEmbeddedFile(id)
+  const url = file ? URL.createObjectURL(file) : MISSING_FILE_URL
+  objectUrls.set(id, url)
+  return url
+}
+
+export function makeEmbeddedResolver(files: Readonly<Record<string, string>>): (reference: string) => string {
+  const idByReference = new Map(Object.entries(files))
+  return (reference) => {
+    if (reference.startsWith('//')) return `https:${reference}`
+    if (EXTERNAL_URL.test(reference)) return reference
+    const id = idByReference.get(reference)
+    return id === undefined ? MISSING_FILE_URL : objectUrlOf(id)
+  }
+}
+
+export function hasShareableAddress(): boolean {
+  return /^https?:$/.test(window.location.protocol)
+}
+
+export function rememberInAddress(url: string): void {
+  if (url === window.location.href) return
+  try {
+    window.history.replaceState(null, '', url)
+  } catch {
+    return
+  }
+}
+
+function pageIconUrl(): string | undefined {
+  return document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href
 }
 
 const HOME_LABEL = { en: 'Back to {name}', ko: '{name} 홈으로' }
