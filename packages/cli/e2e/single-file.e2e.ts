@@ -202,7 +202,9 @@ it.concurrent('still works in a mail preview, where the page has no address of i
   onTestFinished(() => context.close())
   const page = await context.newPage()
   const html = await readFile(path.join(folder, 'developer.html'), 'utf8')
-  await page.setContent('<iframe sandbox="allow-scripts" style="width: 1400px; height: 850px"></iframe>')
+  const mail = path.join(folder, 'mail.html')
+  await writeFile(mail, '<iframe sandbox="allow-scripts" style="width: 1400px; height: 850px"></iframe>')
+  await page.goto(pathToFileURL(mail).href)
   await page.locator('iframe').evaluate((frame: HTMLIFrameElement, source) => (frame.srcdoc = source), html)
   const preview = page.frameLocator('iframe')
 
