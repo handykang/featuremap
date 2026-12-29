@@ -54,10 +54,10 @@ function doOverlap(a: Box, b: Box): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
 
-function labelBox({ labelLines = [], labelX, labelY }: PositionedEdge): Box {
+function labelBox({ labelLines = [], labelX, labelY }: PositionedEdge, scale = 1): Box {
   const lineWidths = labelLines.map((line) => [...line].reduce((sum, char) => sum + (char >= '\u1100' ? 12 : 7.4), 18))
-  const width = Math.max(0, ...lineWidths)
-  const height = labelLines.length * 16 + 8
+  const width = Math.max(0, ...lineWidths) * scale
+  const height = (labelLines.length * 16 + 8) * scale
   return { left: labelX - width / 2, right: labelX + width / 2, top: labelY - height / 2, bottom: labelY + height / 2 }
 }
 
@@ -116,6 +116,17 @@ export function findProblems(layout: CanvasLayout): string[] {
     if (!sitsOnLine) problems.push(`label of ${nameOf(edge)} is off its line`)
   }
   return problems
+}
+
+export function findCrowdedLabels(layout: CanvasLayout, scale: number): string[] {
+  const shown = layout.edges.filter((edge) => edge.label && edge.labelRoom >= scale)
+  const cards = layout.nodes.map((node) => ({ left: node.x, top: node.y, right: node.x + node.width, bottom: node.y + node.height }))
+  return shown.flatMap((edge, index) => {
+    const box = labelBox(edge, scale)
+    const lines = layout.edges.filter((other) => other !== edge).flatMap(segmentsOf).map(boxOf)
+    const others = shown.slice(index + 1).map((other) => labelBox(other, scale))
+    return [...cards, ...lines, ...others].some((other) => doOverlap(box, other)) ? [`${edge.label} at ${scale}`] : []
+  })
 }
 
 export const GRID: Cell[] = [

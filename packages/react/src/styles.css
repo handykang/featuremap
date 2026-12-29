@@ -268,3 +268,22 @@
     --fm-edge-on: 9px;
   }
 }
+
+.fm-world[data-label-step="1"] [data-fits] { scale: 1.2; }
+.fm-world[data-label-step="2"] [data-fits] { scale: 1.4; }
+.fm-world[data-label-step="3"] [data-fits] { scale: 1.65; }
+.fm-world[data-label-step="4"] [data-fits] { scale: 1.9; }
+.fm-world[data-label-step="5"] [data-fits] { scale: 2.05; }
+.fm-world[data-label-step="6"] [data-fits] { scale: 2.4; }
+.fm-world[data-label-step="7"] [data-fits] { scale: 2.75; }
+.fm-world[data-label-step="8"] [data-fits] { scale: 3.3; }
+
+.fm-world[data-label-step="1"] [data-fits]:not([data-fits~="1"]),
+.fm-world[data-label-step="2"] [data-fits]:not([data-fits~="2"]),
+.fm-world[data-label-step="3"] [data-fits]:not([data-fits~="3"]),
+.fm-world[data-label-step="4"] [data-fits]:not([data-fits~="4"]),
+.fm-world[data-label-step="5"] [data-fits]:not([data-fits~="5"]),
+.fm-world[data-label-step="6"] [data-fits]:not([data-fits~="6"]),
+.fm-world[data-label-step="7"] [data-fits]:not([data-fits~="7"]),
+.fm-world[data-label-step="8"] [data-fits]:not([data-fits~="8"]),
+.fm-world[data-label-step="9"] [data-fits]:not([data-fits~="9"]) { opacity: 0; }

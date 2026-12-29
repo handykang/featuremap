@@ -12,6 +12,8 @@ import {
   type LanePlace,
 } from './edge-router'
 import { isSideRoute, type GridCard } from './edge-routes'
+import { findLabelRooms, moveToRoomiestPlaces } from './label-room'
+import type { Rect } from './minimap'
 import { WIDE_CARD, type CardShape } from './card-shape'
 import { isStoryFlowId } from './story-flow'
 import { edgeDiffKey } from './versions'
@@ -32,7 +34,12 @@ const BOARD_PADDING = 48
 const BAND_WIDTH_IN_CARDS = 5.75
 const LABEL_PADDING_X = 18
 const LABEL_PADDING_Y = 8
-const LABEL_LINES: Record<FlowDirection, number> = { sideways: 2, downward: 3 }
+const ROOMY_LABEL_SCALE: Record<FlowDirection, number> = { sideways: 2, downward: 2.5 }
+const LABEL_LINES = 2
+const ONE_LINE_BELOW = 200
+const ONE_LINE_BESIDE = 120
+const FLOW_NAME_SCALE = 2.4
+const FLOW_NAME_HEIGHT = 44
 const LATIN_CHAR_WIDTH = 7.4
 const WIDE_CHAR_WIDTH = 12
 const FIRST_WIDE_CHAR = '\u1100'
@@ -64,6 +71,7 @@ export interface PositionedCard {
   flowId: string
   flowTitle: string
   card: Card
+  col: number
   x: number
   y: number
   width: number
@@ -74,6 +82,7 @@ export interface PositionedLane {
   flowId: string
   title: string
   group?: string
+  starts?: readonly string[]
   x: number
   y: number
   width: number
@@ -90,6 +99,7 @@ export interface PositionedEdge {
   path: string
   labelX: number
   labelY: number
+  labelRoom: number
   diffType?: EdgeChange['type']
 }
 
@@ -188,10 +198,16 @@ function measureLabel(lines: readonly string[]): { width: number; height: number
   }
 }
 
-function fitLabel(edge: FlowEdge, maxLines: number, widest: number): readonly string[] {
+function fitLabel(edge: FlowEdge, widest: number, maxLines = 1): readonly string[] {
   const lines = linesOfLabel(edge, maxLines)
   const wordCount = (edge.edge.label ?? '').split(' ').length
-  return measureLabel(lines).width <= widest || maxLines >= wordCount ? lines : fitLabel(edge, maxLines + 1, widest)
+  return measureLabel(lines).width <= widest || maxLines >= wordCount ? lines : fitLabel(edge, widest, maxLines + 1)
+}
+
+function breakDownwardLabel(edge: FlowEdge, widest: number): readonly string[] {
+  const oneLine = linesOfLabel(edge, 1)
+  if (measureLabel(oneLine).width <= Math.min(widest, ONE_LINE_BELOW)) return oneLine
+  return fitLabel(edge, widest, LABEL_LINES)
 }
 
 const swapPairs = (path: string) => path.replace(/(-?[\d.e-]+) (-?[\d.e-]+)/g, '$2 $1')
@@ -261,6 +277,7 @@ export function computeCanvasLayout(
   const rowsPadTop = isDownward ? LANE_PAD_SIDE : LANE_PAD_TOP
   const planWith = (labels: ReadonlyArray<readonly string[]>): EdgePlanInput => ({
     metrics,
+    labelScale: ROOMY_LABEL_SCALE[direction],
     lanes: flows.map((_, lane) => {
       const own = cards.filter((card) => card.lane === lane)
       return {
@@ -284,14 +301,14 @@ export function computeCanvasLayout(
           }),
   })
 
-  const shortLabels = edges.map((edge) => linesOfLabel(edge, LABEL_LINES[direction]))
+  const shortLabels = edges.map((edge) => linesOfLabel(edge, LABEL_LINES))
   const firstPlan = planWith(shortLabels)
   const firstColumns = planColumns(firstPlan)
   const labels = isDownward
     ? edges.map((edge, index) => {
         const route = firstColumns.routes[index]
-        const widest = route && isSideRoute(route) ? firstColumns.slots.entrySlot(route).widestLabel : Infinity
-        return fitLabel(edge, LABEL_LINES[direction], widest)
+        if (route && isSideRoute(route)) return breakDownwardLabel(edge, firstColumns.slots.entrySlot(route).widestLabel)
+        return measureLabel(linesOfLabel(edge, 1)).width <= ONE_LINE_BESIDE ? linesOfLabel(edge, 1) : linesOfLabel(edge, LABEL_LINES)
       })
     : shortLabels
   const plan = isDownward ? planWith(labels) : firstPlan
@@ -319,6 +336,7 @@ export function computeCanvasLayout(
       flowId: flow.id,
       title: flow.title,
       ...(flow.group !== undefined ? { group: flow.group } : {}),
+      ...(flow.starts !== undefined ? { starts: flow.starts } : {}),
       x,
       y: bandTops[band] ?? BOARD_PADDING,
       width: columns.laneWidth(lane),
@@ -333,6 +351,7 @@ export function computeCanvasLayout(
         flowId: flow.id,
         flowTitle: flow.title,
         card,
+        col,
         x: (lanes[lane]?.x ?? 0) + columns.colX(lane, col),
         y: (lanes[lane]?.y ?? 0) + rowsPadTop + rows.rowY(lane, row),
         width: metrics.nodeWidth,
@@ -353,11 +372,21 @@ export function computeCanvasLayout(
           bandBottoms,
         })
 
+  const nodes = [...nodeByGridId.values()]
+  const labelAreas = [...nodes, ...lanes.map((lane) => flowNameArea(lane, isDownward))]
+  const placedLabels = moveToRoomiestPlaces(
+    geometries.map(({ labelX, labelY, corners = [] }, index) => {
+      const { width, height } = measureLabel(labels[index] ?? [])
+      return { x: labelX, y: labelY, width: isDownward ? height : width, height: isDownward ? width : height, corners }
+    }),
+    labelAreas,
+  )
+  const labelRooms = findLabelRooms(placedLabels, labelAreas)
   const layout: CanvasLayout = {
     width: Math.max(...lanes.map((lane) => lane.x + lane.width)) + BOARD_PADDING,
     height,
     lanes,
-    nodes: [...nodeByGridId.values()],
+    nodes,
     edges: geometries.flatMap((geometry, index): PositionedEdge[] => {
       const routed = edges[index]
       if (!routed) return []
@@ -370,13 +399,21 @@ export function computeCanvasLayout(
           to: edge.to,
           ...(edge.label !== undefined ? { label: edge.label } : {}),
           ...(labels[index]?.length ? { labelLines: labels[index] } : {}),
-          ...geometry,
+          path: geometry.path,
+          labelX: placedLabels[index]?.x ?? geometry.labelX,
+          labelY: placedLabels[index]?.y ?? geometry.labelY,
+          labelRoom: labelRooms[index] ?? Infinity,
           ...(diffType ? { diffType } : {}),
         },
       ]
     }),
   }
   return isDownward ? transposeLayout(layout) : layout
+}
+
+function flowNameArea({ x, y, title, group }: PositionedLane, isDownward: boolean): Rect {
+  const length = Math.ceil(textWidth(group ? `${group} · ${title}` : title) * FLOW_NAME_SCALE) + LABEL_PADDING_X
+  return isDownward ? { x, y, width: FLOW_NAME_HEIGHT, height: length } : { x, y, width: length, height: FLOW_NAME_HEIGHT }
 }
 
 function transposeRect<T extends { x: number; y: number; width: number; height: number }>(rect: T): T {

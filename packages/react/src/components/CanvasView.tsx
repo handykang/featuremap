@@ -22,6 +22,7 @@ import {
 } from '../model/canvas-layout'
 import { acceptsCanvasShortcut, resolveCanvasShortcut, type CanvasShortcut } from '../model/canvas-shortcuts'
 import { chooseCardShape } from '../model/card-shape'
+import { labelStepAt } from '../model/label-steps'
 import {
   hasVisibleCard,
   listNavigatorCards,
@@ -743,6 +744,8 @@ function CanvasWorld({
       const { x, y, zoom } = camera.get()
       const level = zoomLevel(zoom)
       if (world.dataset.zoom !== level) world.dataset.zoom = level
+      const step = `${labelStepAt(zoom)}`
+      if (world.dataset.labelStep !== step) world.dataset.labelStep = step
       world.toggleAttribute('data-small', zoom < SMALL_ZOOM)
       world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
     }

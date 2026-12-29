@@ -1,6 +1,6 @@
 export const TRACK_GAP = 14
 export const LINE_MARGIN = 18
-export const ARROW_LENGTH = 10
+export const ARROW_LENGTH = 16
 const LABEL_MARGIN = 4
 
 export interface ChannelGap {

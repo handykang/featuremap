@@ -2,6 +2,7 @@ import type { CardChange, Meta } from '@featuremap/schema/browser'
 import { memo, useMemo, type ReactNode } from 'react'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import { LABEL_LINE_HEIGHT, type CanvasLayout, type PositionedCard, type PositionedEdge } from '../model/canvas-layout'
+import { listFittingSteps } from '../model/label-steps'
 import { findLinkedPath, findStartCards, type LinkedPath } from '../model/linked-path'
 import { isUnmappedLink, stopOf, type StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
@@ -231,8 +232,9 @@ function CanvasEdgeLabel({ edge, isLinked, isFaded }: { edge: PositionedEdge; is
   return (
     <div
       data-edge-label=""
+      data-fits={listFittingSteps(edge.labelRoom)}
       className={cn(
-        'pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-lg border px-2 py-[3px] text-center text-[12px] font-semibold whitespace-nowrap shadow-xs group-data-[small]/world:opacity-0',
+        'pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-lg border px-2 py-[3px] text-center text-[12px] font-semibold whitespace-nowrap shadow-xs',
         isFaded ? FADED_EDGE_LABEL : EDGE_LABEL[tone],
       )}
       style={{ left: edge.labelX, top: edge.labelY, lineHeight: `${LABEL_LINE_HEIGHT}px` }}
