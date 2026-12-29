@@ -7,6 +7,8 @@ const FORMAT_BY_EXTENSION: Record<string, ImageFormat> = {
   '.webp': 'image/webp',
 }
 
+export const WRITABLE_EXTENSIONS = Object.keys(FORMAT_BY_EXTENSION)
+
 export function imageFormatOf(file: string): ImageFormat | undefined {
   return FORMAT_BY_EXTENSION[path.extname(file).toLowerCase()]
 }

@@ -1,9 +1,10 @@
-import { access, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { access, mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { FLOWS_DIR_NAME, type FeatureMapDocument, type Flow, type ResolvedTarget, type View } from '@featuremap/schema'
 import { isLocalImage, listLocalImages, resolveAssetPath } from '../bundle.js'
+import { openRepository } from '../git/repository.js'
 import { UsageError } from '../io.js'
-import { imageFormatOf } from './image-format.js'
+import { imageFormatOf, WRITABLE_EXTENSIONS } from './image-format.js'
 import type { CaptureTarget } from './plan.js'
 
 export const DEFAULT_SHOTS_DIR = 'shots'
@@ -31,6 +32,21 @@ async function isFile(file: string): Promise<boolean> {
 
 export function fileNamePart(text: string): string {
   return text.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'screen'
+}
+
+async function realPathOfNearest(folder: string): Promise<string> {
+  return realpath(folder).catch((error: unknown) => {
+    const parent = path.dirname(folder)
+    if (parent === folder) throw error
+    return realPathOfNearest(parent)
+  })
+}
+
+export async function assertInsideRepository(root: string, file: string, reference: string): Promise<void> {
+  const top = await openRepository(root, 'capture').then((repository) => repository.top, () => root)
+  const relative = path.relative(await realpath(top), await realPathOfNearest(path.dirname(file)))
+  const isOutside = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
+  if (isOutside) throw new UsageError(`featuremap capture: ${reference} is in a linked folder that leads outside the repository`)
 }
 
 export async function writeAtomically(file: string, content: string | Uint8Array): Promise<void> {
@@ -61,6 +77,11 @@ export async function findUnusedImage(
   return isOnlyUse && (await isFile(file)) ? previous : undefined
 }
 
+function usesOnlyWebp({ flows }: FeatureMapDocument): boolean {
+  const formats = listLocalImages(flows).map(imageFormatOf)
+  return formats.length > 0 && formats.every((format) => format === 'image/webp')
+}
+
 export async function chooseImagePath(root: string, document: FeatureMapDocument, target: CaptureTarget): Promise<string> {
   const usesOf = (file: string) => countUses(root, document, file)
   const current = target.image && isLocalImage(target.image) ? target.image : undefined
@@ -68,9 +89,15 @@ export async function chooseImagePath(root: string, document: FeatureMapDocument
   const hasSupportedFormat = current !== undefined && imageFormatOf(current) !== undefined
 
   if (current && currentFile && hasSupportedFormat && usesOf(currentFile) === 1) return current
+  if (current && currentFile && !hasSupportedFormat && !(await exists(currentFile))) {
+    throw new UsageError(
+      `views.${target.column}.image is "${current}", but capture can only write ${WRITABLE_EXTENSIONS.join(' and ')}. Change the extension, or leave image out`,
+    )
+  }
 
   const directory = current && currentFile && hasSupportedFormat ? path.posix.dirname(current) : DEFAULT_SHOTS_DIR
-  const extension = current && hasSupportedFormat ? path.posix.extname(current) : DEFAULT_EXTENSION
+  const newExtension = target.image === undefined && usesOnlyWebp(document) ? '.webp' : DEFAULT_EXTENSION
+  const extension = current && hasSupportedFormat ? path.posix.extname(current) : newExtension
   const name = `${fileNamePart(target.cardId)}-${fileNamePart(target.column)}`
   for (let attempt = 1; ; attempt += 1) {
     const candidate = path.posix.join(directory, `${name}${attempt === 1 ? '' : `-${attempt}`}${extension}`)
@@ -121,6 +148,7 @@ export async function saveShot(
 ): Promise<void> {
   const file = resolveAssetPath(resolved.root, view.image)
   if (!file) throw new UsageError(`featuremap capture: image path leaves the featuremap directory: ${view.image}`)
+  await assertInsideRepository(resolved.root, file, view.image)
   await writeAtomically(file, bytes)
   await updateView(resolved, target, view)
 }

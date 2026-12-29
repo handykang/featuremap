@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -167,6 +167,53 @@ describe('capture', () => {
     await capture({ home: 'new home' })
 
     expect((await loadFeatureMap(root)).flows[0]!.cards[0]!.views!.web!.image).toBe('shots/home-web.png')
+  })
+
+  it.each([
+    ['WebP when every image of the map is WebP', ['shots/home.webp', 'shots/cart.webp'], 'shots/fresh-web.webp'],
+    ['PNG when only some are WebP', ['shots/home.webp', 'shots/cart.png'], 'shots/fresh-web.png'],
+    ['PNG when the map has no image yet', [], 'shots/fresh-web.png'],
+  ])('saves a card without an image as %s', async (_name, images, expected) => {
+    const others = images.map((image, index) => ({ id: `other${index}`, title: 'Other', views: { web: { image } } }))
+    await writeJson('flows/main.json', { ...flow, cards: [...others, flow.cards[2]] })
+
+    await capture({ fresh: 'fresh' }, '--card', 'fresh')
+
+    expect((await loadFeatureMap(root)).flows[0]!.cards.at(-1)!.views!.web!.image).toBe(expected)
+  })
+
+  it('saves a new image at the path that is written on the card', async () => {
+    await writeJson('flows/main.json', { ...flow, cards: [{ id: 'new', title: 'New', views: { web: { path: '/', image: 'pictures/web/new.webp' } } }] })
+
+    await capture({ new: 'new screen' })
+
+    expect(await readText('pictures/web/new.webp')).toBe('new screen')
+  })
+
+  it.each(['shots/new.avif', 'shots/new.jpg', 'shots/new'])('explains that it cannot write a new %s', async (image) => {
+    await writeJson('flows/main.json', { ...flow, cards: [{ id: 'new', title: 'New', views: { web: { path: '/', image } } }, flow.cards[0]] })
+
+    const result = await capture({ new: 'new screen', home: 'new home' })
+
+    expect(result).toMatchObject({ code: 1, stderr: expect.stringMatching(/new · web: .*only write \.png and \.webp/) })
+    expect(result.stderr).toContain(image)
+    expect(await readdir(path.join(root, 'shots'))).toEqual(['cart.png', 'home.png'])
+    expect(await readText('shots/home.png')).toBe('new home')
+  })
+
+  it('writes through a linked folder only when it stays in the repository', async () => {
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'featuremap-outside-'))
+    await symlink(outside, path.join(root, 'linked'))
+    await mkdir(path.join(root, 'real'))
+    await symlink(path.join(root, 'real'), path.join(root, 'inside'))
+    const cardAt = (id: string, image: string) => ({ id, title: id, views: { web: { path: '/', image } } })
+    await writeJson('flows/main.json', { ...flow, cards: [cardAt('out', 'linked/deep/a.png'), cardAt('in', 'inside/b.png')] })
+
+    const result = await capture({ out: 'secret', in: 'screen' })
+
+    expect(result.stderr).toMatch(/^✗ out · web: .*linked\/deep\/a\.png.*outside/)
+    expect(await readdir(outside)).toEqual([])
+    expect(await readText('real/b.png')).toBe('screen')
   })
 
   it('goes on with the other cards when one image cannot be written', async () => {
