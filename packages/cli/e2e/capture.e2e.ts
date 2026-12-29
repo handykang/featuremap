@@ -214,6 +214,24 @@ describe.concurrent('capture in a real browser', () => {
     expect(await byDefault.readShots()).toEqual(await withWaitFor.readShots())
   })
 
+  it('does not wait for lazy images that are cut off, and waits for one that shows in part', async () => {
+    const { writeMap, capture, readShots } = await makeWorkspace()
+    const waitForImage = `{ afterOpen: ({ page }) => page.locator('img').evaluate((image) => image.decode()) }`
+    await writeMap(
+      [
+        { id: 'clipped', path: '/clipped' },
+        { id: 'half', path: '/half-clipped' },
+        { id: 'loaded', path: '/half-clipped' },
+      ],
+      `{ cards: { loaded: ${waitForImage} } }`,
+    )
+
+    expect((await capture('--column', 'web')).statuses).toEqual(['saved', 'saved', 'saved'])
+
+    const shots = await readShots()
+    expect(shots['half-web.png']).toBe(shots['loaded-web.png'])
+  })
+
   it('explains each failure and still captures the rest', async () => {
     const { writeMap, capture } = await makeWorkspace()
     await writeMap(
