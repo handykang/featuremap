@@ -365,6 +365,102 @@ describe('an image that a person compressed', () => {
   })
 })
 
+describe('maxDiffPixels', () => {
+  const CACHE = '.featuremap-cache'
+  const allow = (settings: string) => writeFile(path.join(root, 'featuremap.capture.mjs'), `export default ${settings}`)
+  const onlyHome = (web: object) => writeJson('flows/main.json', { ...flow, cards: [{ id: 'home', title: 'Home', views: { web } }] })
+  const readHome = async () => (await loadFeatureMap(root)).flows[0]!.cards[0]!.views!.web!
+
+  it('ignores a difference up to the limit and says how large it was', async () => {
+    await allow('{ maxDiffPixels: 1 }')
+    const before = await readText('flows/main.json')
+
+    const { stdout } = await capture({ home: 'old homz', cart: 'odd carz' }, '--card', 'home', '--card', 'cart')
+
+    expect(stdout).toBe(
+      [
+        '= home · web: unchanged, ignored 1 different pixel (50.0000% of the image, by up to 21 of 255)',
+        '✓ cart · web: saved shots/cart.png',
+        '1 saved, 1 unchanged (1 with small differences that maxDiffPixels ignored), 0 skipped, 0 failed\n',
+      ].join('\n'),
+    )
+    expect(await readText('shots/home.png')).toBe('old home')
+    expect(before).toContain('"checkedAt": "2026-01-01"')
+  })
+
+  it('puts the difference into --json', async () => {
+    await allow('{ cards: { home: { maxDiffPixels: 1 } } }')
+
+    const { stdout } = await capture({ home: 'old homz', cart: 'old carz' }, '--card', 'home', '--card', 'cart', '--json')
+
+    expect(JSON.parse(stdout)).toMatchObject({
+      saved: 1,
+      unchanged: 1,
+      ignored: 1,
+      results: [{ status: 'unchanged', ignored: { pixels: 1, share: 0.5, largestStep: 21 } }, { card: 'cart', status: 'saved' }],
+    })
+  })
+
+  it('keeps no originals and ignores nothing unless it is set', async () => {
+    const { stdout } = await capture({ home: 'old homz' }, '--card', 'home')
+
+    expect(stdout).toContain('1 saved, 0 unchanged, 0 skipped')
+    expect(await readdir(root)).not.toContain(CACHE)
+  })
+
+  it('compares a compressed image through the original, by the same limit', async () => {
+    await allow('{ maxDiffPixels: 1 }')
+    await onlyHome({ path: '/', image: 'shots/home.png' })
+    await capture({ home: 'same screen!' })
+    await writeFile(path.join(root, 'shots/home.jpg'), Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('small one')]))
+    await onlyHome({ ...(await readHome()), image: 'shots/home.jpg' })
+
+    expect((await capture({ home: 'same screen?' })).stdout).toContain('ignored 1 different pixel (33.3333%')
+    expect((await capture({ home: 'some screen?' })).stdout).toContain('1 saved')
+  })
+
+  it('takes a compressed image again when its original is gone or is not the recorded one', async () => {
+    await allow('{ maxDiffPixels: 1 }')
+    const fingerprint = fakeFingerprint('same screen!')
+    await writeFile(path.join(root, 'shots/home.jpg'), Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('small one')]))
+    await mkdir(path.join(root, CACHE, 'featuremap.config.json'), { recursive: true })
+    await writeFile(path.join(root, CACHE, 'featuremap.config.json', `${fingerprint.slice(7)}.png`), 'same screen?')
+    await onlyHome({ path: '/', image: 'shots/home.jpg', shot: { fingerprint } })
+
+    expect((await capture({ home: 'same screen?' })).stdout).toContain('1 saved')
+  })
+
+  it('keeps the originals out of Git and drops the ones that no card uses', async () => {
+    await allow('{ maxDiffPixels: 1 }')
+    await onlyHome({ path: '/', image: 'shots/home.png' })
+    for (const screen of ['screen 1', 'other  2', 'thing  3']) await capture({ home: screen })
+
+    const names = await readdir(path.join(root, CACHE, 'featuremap.config.json'))
+
+    expect(names.sort()).toEqual(['other  2', 'thing  3'].map((screen) => `${fakeFingerprint(screen).slice(7)}.png`).sort())
+    expect(await readText(`${CACHE}/.gitignore`)).toBe('*\n')
+  })
+
+  it('keeps the originals of another map in the same folder', async () => {
+    await allow('{ maxDiffPixels: 1 }')
+    const { meta } = JSON.parse(await readText('featuremap.config.json'))
+    const io = { stdout: () => undefined, stderr: () => undefined, now: () => CAPTURE_DAY, cwd: root }
+    for (const name of ['a', 'b']) {
+      const cards = [{ id: 'home', title: 'Home', views: { web: { path: '/', image: `shots/${name}.png` } } }]
+      await writeJson(`${name}.json`, { schemaVersion: '1.0', meta, flows: [{ id: 'main', title: 'Main', cards }] })
+      await captureCommand([path.join(root, `${name}.json`), ...BASE], io, async () => fakeBrowser({ home: `screen ${name}` }))
+    }
+
+    expect(await readdir(path.join(root, CACHE, 'a.json'))).toEqual([`${fakeFingerprint('screen a').slice(7)}.png`])
+  })
+
+  it.each(['-1', '1.5', '"5"'])('refuses %s', async (value) => {
+    await allow(`{ maxDiffPixels: ${value} }`)
+
+    await expect(capture({})).rejects.toThrow(/maxDiffPixels/)
+  })
+})
+
 describe('capture day', () => {
   const { TZ } = process.env
   afterEach(() => {

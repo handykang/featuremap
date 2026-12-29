@@ -285,6 +285,31 @@ describe.concurrent('capture in a real browser', () => {
     ])
   })
 
+  it('ignores a few pixels by maxDiffPixels in PNG, WebP and AVIF alike', async () => {
+    const { writeMap, writeConfig, capture, readShots, replaceImage } = await makeWorkspace()
+    const cards = [
+      { id: 'png', path: '/login', image: 'shots/png.png' },
+      { id: 'lossless', path: '/login', image: 'shots/lossless.webp' },
+      { id: 'lossy', path: '/slow', image: 'shots/lossy.png' },
+      { id: 'avif', path: '/colors', image: 'shots/avif.png' },
+    ]
+    const withDot = (width: number) =>
+      `{ maxDiffPixels: 12, afterOpen: ({ page }) => page.evaluate(() => {
+        document.body.insertAdjacentHTML('beforeend', '<i style="position:fixed;left:600px;top:500px;height:3px;width:${width}px;background:#123"></i>')
+      }) }`
+    await writeMap(cards, '{ maxDiffPixels: 12 }')
+    await capture('--column', 'web')
+    const lossyBytes = await toLossyWebp(Buffer.from((await readShots())['lossy.png']!, 'base64'))
+    await replaceImage('shots/lossy.png', 'shots/lossy.webp', lossyBytes)
+    await replaceImage('shots/avif.png', 'shots/colors.avif', await readFile(path.join(here, 'fixtures/colors.avif')))
+
+    const few = await capture('--column', 'web', '--config', await writeConfig('few.mjs', withDot(4)))
+    const more = await capture('--column', 'web', '--config', await writeConfig('more.mjs', withDot(5)))
+
+    expect(few.results.map((result) => 'ignored' in result && result.ignored?.pixels)).toEqual([12, 12, 12, 12])
+    expect(more.statuses).toEqual(['saved', 'saved', 'saved', 'saved'])
+  })
+
   it('records that something was covered only when a selector found it on the screen', async () => {
     const { writeMap, capture, readShot } = await makeWorkspace()
     const settings = {

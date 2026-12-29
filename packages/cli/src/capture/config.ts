@@ -30,6 +30,7 @@ export interface CaptureSettings {
   waitFor?: string
   mask?: string[]
   hide?: string[]
+  maxDiffPixels?: number
   allowRedirect?: boolean
   stepTimeout?: number
   reducedMotion?: 'reduce' | 'no-preference'
@@ -102,6 +103,7 @@ export interface ResolvedSettings {
   waitFor: string | undefined
   mask: string[]
   hide: string[]
+  maxDiffPixels: number
   allowRedirect: boolean
   stepTimeout: number | undefined
   reducedMotion: 'reduce' | 'no-preference' | undefined
@@ -127,6 +129,7 @@ const SettingsSchema = z
     waitFor: z.string().min(1),
     mask: z.array(z.string().min(1)),
     hide: z.array(z.string().min(1)),
+    maxDiffPixels: z.number().int().nonnegative(),
     allowRedirect: z.boolean(),
     stepTimeout: z.number().int().positive().max(LONGEST_TIMER_MS),
     reducedMotion: z.enum(['reduce', 'no-preference']),
@@ -247,6 +250,7 @@ export function resolveSettings(
     waitFor: pick('waitFor'),
     mask: layers.flatMap((layer) => layer.mask ?? []),
     hide: layers.flatMap((layer) => layer.hide ?? []),
+    maxDiffPixels: pick('maxDiffPixels') ?? 0,
     allowRedirect: pick('allowRedirect') ?? false,
     stepTimeout: pick('stepTimeout'),
     reducedMotion: pick('reducedMotion'),

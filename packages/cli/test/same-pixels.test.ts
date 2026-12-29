@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasSamePixels } from '../src/capture/same-pixels.js'
+import { findSmallDifference, hasSamePixels } from '../src/capture/same-pixels.js'
 
 const PIXELS = 100_000
 
@@ -23,5 +23,20 @@ describe('hasSamePixels', () => {
 
   it('treats another size as another screen', () => {
     expect(hasSamePixels(new Uint8Array(4), new Uint8Array(8))).toBe(false)
+  })
+})
+
+describe('findSmallDifference', () => {
+  it.each([
+    ['as many pixels as allowed', 50, 40, { pixels: 50, share: 0.0005, largestStep: 40 }],
+    ['one pixel more', 51, 40, null],
+    ['only GPU noise', 200, 1, { pixels: 0, share: 0, largestStep: 1 }],
+    ['a whole area by one step', 201, 1, null],
+  ])('measures images that differ in %s', (_name, pixelCount, step, expected) => {
+    expect(findSmallDifference(repaint(0, 0), repaint(pixelCount, step), 50)).toEqual(expected)
+  })
+
+  it('treats another size as another screen', () => {
+    expect(findSmallDifference(new Uint8Array(4), new Uint8Array(8), 50)).toBeNull()
   })
 })
