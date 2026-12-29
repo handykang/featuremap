@@ -268,3 +268,23 @@
     --fm-edge-on: 9px;
   }
 }
+
+@utility fm-lines {
+  --fm-edge: calc(2.4px * var(--fm-label-scale, 1));
+  --fm-edge-on: calc(3.2px * var(--fm-label-scale, 1));
+}
+
+.fm-line-name {
+  --beside: calc(8px * var(--fm-label-scale, 1));
+  scale: var(--fm-label-scale, 1);
+  translate: -50% -50%;
+  &[data-side="right"] {
+    translate: var(--beside) -50%;
+    transform-origin: left center;
+  }
+  &[data-side="left"] {
+    translate: calc(-100% - var(--beside)) -50%;
+    transform-origin: right center;
+  }
+  opacity: clamp(0, 1 + (var(--fm-label-room) - var(--fm-label-scale, 1)) * 10000, 1);
+}

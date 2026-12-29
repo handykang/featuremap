@@ -1,7 +1,9 @@
 import type { Rect } from './minimap'
+import type { Point } from './rounded-path'
 
 export interface EdgeGeometry {
   path: string
+  corners?: readonly Point[]
   labelX: number
   labelY: number
 }

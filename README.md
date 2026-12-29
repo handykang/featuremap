@@ -146,7 +146,7 @@ The viewer fills its parent. For a full-screen page, give the parent `height: 10
 The Quick Start takes the newest code from `main`. For a project, use a release, so that nothing changes until you upgrade:
 
 ```sh
-git clone --branch v0.3.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.4.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -167,7 +167,7 @@ This is the version of the tool. It is separate from `schemaVersion` (the format
 
 ## Move around the canvas
 
-A card shows the whole screen without cropping it (only a very long page shows its top). Who it is for and its address appear on the picked card, and zooming out leaves the picture, a large title and the lines. The first screen of a flow says **Start**. Picking a card brings out the path before and after it. On a narrow screen the flow goes from top to bottom; the positions in the map file stay the same.
+A card shows the whole screen without cropping it (only a very long page shows its top). Who it is for and its address appear on the picked card, and zooming out leaves the picture, a large title, the lines and the action names that have room to stay readable without making the cards smaller. The other names show up when you zoom in or point at the card they leave from. The first screen of a flow says **Start**: a card no line leads into, or the ones you list in the flow's optional `starts` (`"starts": ["login"]`). Picking a card brings out the path before and after it. On a narrow screen the flow goes from top to bottom; the positions in the map file stay the same.
 
 The bar at the bottom has one tick per card, in flow order. Slide over the ticks to preview screens, then click (or lift your finger) to fly there. With Diff on, ticks are colored by status and the preview names it. The location at the top switches flows.
 
@@ -306,7 +306,7 @@ stories/*.json                  one saved story per file (optional)
 
 JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-snapshot.json` and `v1-checks.json` (the checks file, not part of the map). Regenerate with `pnpm schema:generate`.
 
-Beyond field shapes, the loader cross-validates duplicate ids, edges that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys and `cover` missing from `meta.columns`, story steps that point to a missing card or column, and snapshot files that do not match their `versions[]` entry or escape the directory.
+Beyond field shapes, the loader cross-validates duplicate ids, edges and `starts` that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys and `cover` missing from `meta.columns`, story steps that point to a missing card or column, and snapshot files that do not match their `versions[]` entry or escape the directory.
 
 ## Retake screenshots
 
@@ -703,7 +703,7 @@ jobs:
           path: featuremap
 ```
 
-Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.3.0 --jq .sha`. `@v0.3.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
+Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.4.0 --jq .sha`. `@v0.4.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
 
 - **One comment.** Later pushes edit it. If the change is undone it says "No screen changes", and a pull request that touches no card gets no comment. Do not add a `paths` filter, or an undone change is never noticed.
 - **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt`, `shot`, `cover` and canvas positions do not. Cards whose text alone changed are listed without pictures.

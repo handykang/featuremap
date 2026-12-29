@@ -65,7 +65,7 @@ export interface FeatureMapDiff {
   summary: DiffSummary
 }
 
-const FLOW_FIELDS = ['title', 'subtitle', 'group'] as const
+const FLOW_FIELDS = ['title', 'subtitle', 'group', 'starts'] as const
 const CARD_FIELDS = ['title', 'code', 'subtitle', 'kind', 'cover', 'note', 'keywords', 'surface', 'position'] as const
 
 function stableStringify(value: unknown): string {

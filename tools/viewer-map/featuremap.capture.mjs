@@ -1,4 +1,5 @@
 const readerUrl = process.env.VIEWER_MAP_READER_URL
+const manyUrl = process.env.VIEWER_MAP_MANY_URL
 const checksUrl = process.env.VIEWER_MAP_CHECKS_URL
 
 async function showOnlyProblems({ page, column }) {
@@ -23,6 +24,7 @@ export default {
       'reader-story-list': { path: `${readerUrl}/?storyline=first-order` },
       'phone-list': { path: `${readerUrl}/` },
     }),
+    ...(manyUrl && { 'many-cards': { path: `${manyUrl}/` } }),
     ...(checksUrl && {
       linked: { path: `${checksUrl}/`, afterOpen: pickPayment },
       checks: { path: `${checksUrl}/` },

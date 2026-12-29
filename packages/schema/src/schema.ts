@@ -155,6 +155,7 @@ export const FlowSchema = z
     title: TextSchema,
     subtitle: z.string().optional(),
     group: z.string().optional(),
+    starts: z.array(KeySchema).min(1).optional(),
     cards: z.array(CardSchema),
     edges: z.array(EdgeSchema).default([]),
   })

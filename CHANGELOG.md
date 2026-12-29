@@ -4,6 +4,48 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## 0.4.0 (2026-12-29)
+
+A zoomed-out map shows the action names on its lines, a flow can name its own Start cards, and `capture` puts up with a few unstable pixels.
+
+### Before you upgrade
+
+Map files and capture configs that work today need no edits, apart from the image paths in the fourth point.
+
+- **Upgrade every copy of featuremap before you write `starts`.** 0.3.0 and earlier reject a map that has it with `Unrecognized key: "starts"`. This includes the pull request comment action, so pin the commit of `v0.4.0`. `schemaVersion` is still `1.0`, so it does not warn you.
+- **`validate --coverage` now runs `featuremap.capture.mjs` as code** to read the new `coverage` setting. Use it only in a repository and on a branch you trust. `validate` without `--coverage` does not run it.
+- **A new image may be WebP instead of PNG.** This happens when a card has no `image` path and every image of the map is WebP. Write a `.png` path on the card to keep PNG.
+- **A card that names a `.avif` or `.jpg` image that does not exist yet is now an error in `capture`.** It was saved as PNG under another name before. Change the path to `.png` or `.webp`, or leave `image` out. Images that already exist work as before.
+- **`capture` does not save into a folder that is linked to a place outside the repository.** It stops with an error for that card.
+- **`maxDiffPixels` makes a `.featuremap-cache/` folder next to the map** with the uncompressed screenshots. Git ignores it and you can delete it. Without the setting there is no folder.
+- **If you call `computeCanvasLayout` yourself, check how you draw the names.**
+  - Each edge has a new `labelSide`. `labelX` and `labelY` are the center of the name only when it is `on`. When it is `left` or `right`, they are a point on the line, and the name goes on that side of it. Drawing every name centered puts some of them on top of their line.
+  - `labelRoom` tells how many times larger the name can be drawn before it touches something. Hide the name when you draw it larger than that.
+  - The gaps between cards differ a little from 0.3.0, so do not rely on fixed positions.
+  - An optional sixth argument `{ width, height }` is the space on the screen. With it, the names get the space the cards leave free.
+
+### Added
+
+**Look at a map**
+
+- Zoomed out, the action names that have room stay readable. Cards do not get smaller for it. Zoom in or point at a card to see the other names.
+- `starts` on a flow lists its **Start** cards, for example `"starts": ["login"]`. `validate` reports an id that is not in the flow.
+
+**Keep screenshots and records up to date**
+
+- `maxDiffPixels` in the capture config lets a screen count as unchanged when only a few pixels differ. The default 0 works as before, and every ignored difference is printed.
+- `coverage.screens` in the capture config says where your screen files are, and `validate --coverage` lists the ones that no card names.
+- `featuremap add-run` adds what you just tried to a checks file, with the time, an id and the full commit SHA.
+- `userAgent` in the capture config sets the browser name, for everything, per column or per card.
+
+### Fixed
+
+- A card reached by a line that goes up is no longer marked **Start**, and the path of a picked card no longer stops at such a line.
+- On a narrow screen, action names no longer break into three lines.
+- Piping a command into `head` no longer ends in an `EPIPE` error.
+- `affected` no longer lists the images of the map as changed code.
+- `capture` no longer waits 30 seconds and fails because of a lazy image that is cut off from view.
+
 ## 0.3.0 (2026-12-28)
 
 Canvas cards show the whole screen, and picking a card brings out the path through it.

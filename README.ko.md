@@ -146,7 +146,7 @@ export function Flows() {
 빠른 시작은 `main` 의 최신 코드를 받습니다. 프로젝트에서는 릴리스를 쓰세요. 직접 올리기 전에는 아무것도 바뀌지 않습니다.
 
 ```sh
-git clone --branch v0.3.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.4.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -167,7 +167,7 @@ node packages/cli/dist/bin.js validate <내 지도>
 
 ## 캔버스에서 이동하기
 
-카드는 화면을 자르지 않고 전체를 보여 줍니다(아주 긴 페이지만 위쪽을 보여 줍니다). 대상과 주소는 고른 카드에만 나오고, 축소하면 이미지와 큰 제목, 연결선만 남습니다. 흐름의 첫 화면에는 **시작** 이라고 적힙니다. 카드를 고르면 그 카드 앞뒤로 이어진 길만 또렷해집니다. 좁은 화면에서는 흐름이 위에서 아래로 놓이며, 지도 파일의 위치는 바뀌지 않습니다.
+카드는 화면을 자르지 않고 전체를 보여 줍니다(아주 긴 페이지만 위쪽을 보여 줍니다). 대상과 주소는 고른 카드에만 나오고, 축소하면 이미지와 큰 제목, 연결선, 그리고 카드를 줄이지 않고도 읽을 수 있는 크기로 들어갈 자리가 있는 동작 이름이 남습니다. 나머지 이름은 확대하거나 그 선이 나가는 카드에 마우스를 올리면 보입니다. 흐름의 첫 화면에는 **시작** 이라고 적힙니다. 들어오는 선이 없는 카드를 자동으로 고르고, 직접 정하려면 흐름에 `starts` 를 적습니다(`"starts": ["login"]`). 카드를 고르면 그 카드 앞뒤로 이어진 길만 또렷해집니다. 좁은 화면에서는 흐름이 위에서 아래로 놓이며, 지도 파일의 위치는 바뀌지 않습니다.
 
 아래 막대에는 카드마다 눈금이 하나씩 흐름 순서대로 있습니다. 눈금 위를 움직이면 화면을 미리 보고, 누르거나 손을 떼면 그 카드로 이동합니다. Diff 를 켜면 눈금에 상태 색이 붙고 미리보기에 상태 이름이 나옵니다. 위쪽 현재 위치를 누르면 흐름을 바꿀 수 있습니다.
 
@@ -298,7 +298,7 @@ stories/*.json                  파일당 저장한 스토리 하나 (선택)
 
 JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인합니다: `packages/schema/schema/v1.json`(단일 파일), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-snapshot.json`, `v1-checks.json`(확인 기록 파일. 지도에는 들어가지 않습니다). 재생성은 `pnpm schema:generate`.
 
-필드 형태 외에도 중복 id, 없는 카드를 가리키는 엣지, `meta.audiences` 에 없는 `conditions.who`, `meta.columns` 에 없는 `views` 키와 `cover`, 없는 카드나 컬럼을 가리키는 스토리 단계, `versions[]` 항목과 맞지 않거나 디렉터리를 벗어나는 스냅샷 파일을 교차 검증합니다.
+필드 형태 외에도 중복 id, 없는 카드를 가리키는 엣지와 `starts`, `meta.audiences` 에 없는 `conditions.who`, `meta.columns` 에 없는 `views` 키와 `cover`, 없는 카드나 컬럼을 가리키는 스토리 단계, `versions[]` 항목과 맞지 않거나 디렉터리를 벗어나는 스냅샷 파일을 교차 검증합니다.
 
 ## 화면 다시 찍기
 
@@ -695,7 +695,7 @@ jobs:
           path: featuremap
 ```
 
-액션은 릴리스의 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/v0.3.0 --jq .sha`. `@v0.3.0` 도 되지만, 태그는 옮겨질 수 있고 커밋은 그렇지 않습니다. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
+액션은 릴리스의 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/v0.4.0 --jq .sha`. `@v0.4.0` 도 되지만, 태그는 옮겨질 수 있고 커밋은 그렇지 않습니다. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
 
 - **댓글은 하나입니다.** 다시 푸시하면 같은 댓글을 고칩니다. 변경을 되돌리면 "바뀐 화면 없음"으로 바뀌고, 카드를 건드리지 않은 PR 에는 달지 않습니다. `paths` 조건은 넣지 마세요. 되돌린 것을 알아채지 못합니다.
 - **비교 기준:** 브랜치가 갈라진 지점과 비교합니다. 파일 이름이 같아도 그림이 바뀌면 변경입니다. `checkedAt`, `shot`, `cover`, 캔버스 위치는 보지 않습니다. 설명만 바뀐 카드는 그림 없이 이름만 적습니다.
