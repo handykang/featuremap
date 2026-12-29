@@ -16,12 +16,12 @@
 ## Schema essentials (schemaVersion "1.0")
 
 - meta: name, lang (ko|en), frame (desktop|tablet|mobile; phone = legacy alias of mobile), currentVersion, columns[{key,label,short?,kind: figma|web|app|image, frame? (overrides meta.frame per column)}], surfaces? (column keys), audiences{key:{label,tone?}}, staleAfterDays (default 30)
-- flow: id, title, subtitle?, group?, cards[], edges[{from,to,label?,surface?}]
+- flow: id, title, subtitle?, group?, starts?[card ids that say Start; default: cards no line leads into], cards[], edges[{from,to,label?,surface?}]
 - card: id (unique across the whole document), title, code?, subtitle?, kind? (screen|guide; guide = explains something, has no screen), cover? (column key of the main image), note?, keywords?, surface?, position?{col,row}, lifecycle?{since,updatedIn,deprecatedIn,status: active|draft|deprecated}, conditions?, views?{columnKey: {image,checkedAt(YYYY-MM-DD),path,node,note,text,shot?} | null}, agent?{routes,codeRefs,guards,testRefs}
 - shot (where a screenshot came from): source? capture|manual|design, environment? (a name, never an address), build?, capturedAt? YYYY-MM-DD, verification? unchecked|verified|rejected, masked? boolean, fingerprint? sha256:<64 hex>
 - stories[]: { id, title, subtitle?, steps[{card, column?}] }; a card may repeat. The viewer draws kind, cover and shot (developer viewer only for kind and shot). Never copy a card to put it in another journey: write a story that points at the card. The viewer lists stories in the sidebar and the flow menu and opens one with ?storyline=<id> (&card=<id>&step=<n> for one step, &storylineview=1 for the preview). A step without a map edge from the previous card gets a dashed arrow. Canvas card image: column chosen in the viewer (?column=key) > column of the story step > cover > phone column (reader mode on a phone) > web column > first column with an image.
 - versions[]: { version, releasedAt?, title?, summary?, snapshot?: path | { flows[] } }
-- Cross checks: conditions.who must be keys of meta.audiences; views keys must be meta.columns keys; edges must reference cards of the same flow; surfaces must be column keys; cover and story columns must be column keys; story cards must exist in some flow; no duplicate flow/card/story ids.
+- Cross checks: conditions.who must be keys of meta.audiences; views keys must be meta.columns keys; edges and starts must reference cards of the same flow; surfaces must be column keys; cover and story columns must be column keys; story cards must exist in some flow; no duplicate flow/card/story ids.
 
 ## Checks file (separate JSON, read only by validate, query, dev and build with --checks)
 

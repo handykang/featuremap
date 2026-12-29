@@ -143,6 +143,12 @@ describe('the path through a card', () => {
     expect(pathOf('h')).toEqual(['a', 'e', 'h'])
   })
 
+  it('goes on after a line that goes up', () => {
+    const upward = layoutOf([flowOf('flow', [['first', 0, 1], ['up', 0, 0], ['next', 1, 0]], [['first', 'up'], ['up', 'next']])])
+
+    expect(findLinkedPath(upward, cardKey('flow', 'first')).cards.size).toBe(3)
+  })
+
   it('is only the card when nothing is connected', () => {
     expect(pathOf('g')).toEqual(['g'])
   })
@@ -165,6 +171,39 @@ describe('the first card of a flow', () => {
 
   it('is still the first one when a later card leads back to it', () => {
     expect(startsOf(flowOf('flow', GRID, [['a', 'b'], ['b', 'c'], ['c', 'a', 'home'], ['d', 'b']]))).toEqual(['a', 'd'])
+  })
+
+  it('is not a card that a line reaches by going up', () => {
+    const cells: Cell[] = [['up', 0, 0], ['next', 1, 0], ['first', 0, 1]]
+
+    for (const direction of DIRECTIONS) {
+      const layout = layoutOf([flowOf('flow', cells, [['first', 'up'], ['up', 'next']])], direction)
+      expect([...findStartCards(layout)]).toEqual([cardKey('flow', 'first')])
+    }
+  })
+
+  it.each<[string, Cell[]]>([
+    ['above', [['first', 0, 1], ['list', 1, 1], ['popup', 1, 0]]],
+    ['up and to the left of', [['first', 0, 1], ['list', 2, 1], ['popup', 1, 0]]],
+  ])('is not a popup placed %s the card that opens it, even when it leads back', (_, cells) => {
+    const links: Link[] = [['first', 'list'], ['list', 'popup', 'open'], ['popup', 'list', 'cancel']]
+
+    for (const direction of DIRECTIONS) {
+      expect([...findStartCards(layoutOf([flowOf('flow', cells, links)], direction))]).toEqual([cardKey('flow', 'first')])
+    }
+  })
+
+  it('is found in every group of cards, also in one that only goes round', () => {
+    const cells: Cell[] = [['a', 0, 0], ['b', 1, 0], ['c', 0, 1], ['d', 0, 2]]
+
+    expect(startsOf(flowOf('flow', cells, [['a', 'b'], ['c', 'd'], ['d', 'c']]))).toEqual(['a', 'c'])
+  })
+
+  it('is the one the map names, however the lines go', () => {
+    const flow = flowOf('flow', GRID, [['a', 'b'], ['b', 'c']])
+
+    expect(startsOf({ ...flow, starts: ['b', 'g'] })).toEqual(['b', 'g'])
+    expect(startsOf({ ...flow, cards: flow.cards.filter(({ id }) => id !== 'b'), starts: ['b'] })).toEqual([])
   })
 
   it('is not marked without lines, and is marked once per flow', () => {

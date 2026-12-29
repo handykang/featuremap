@@ -167,7 +167,7 @@ This is the version of the tool. It is separate from `schemaVersion` (the format
 
 ## Move around the canvas
 
-A card shows the whole screen without cropping it (only a very long page shows its top). Who it is for and its address appear on the picked card, and zooming out leaves the picture, a large title and the lines. The first screen of a flow says **Start**. Picking a card brings out the path before and after it. On a narrow screen the flow goes from top to bottom; the positions in the map file stay the same.
+A card shows the whole screen without cropping it (only a very long page shows its top). Who it is for and its address appear on the picked card, and zooming out leaves the picture, a large title, the lines and every action name that has room to stay readable. The first screen of a flow says **Start**: a card no line leads into, or the ones you list in the flow's optional `starts` (`"starts": ["login"]`). Picking a card brings out the path before and after it. On a narrow screen the flow goes from top to bottom; the positions in the map file stay the same.
 
 The bar at the bottom has one tick per card, in flow order. Slide over the ticks to preview screens, then click (or lift your finger) to fly there. With Diff on, ticks are colored by status and the preview names it. The location at the top switches flows.
 
@@ -303,7 +303,7 @@ stories/*.json                  one saved story per file (optional)
 
 JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-snapshot.json` and `v1-checks.json` (the checks file, not part of the map). Regenerate with `pnpm schema:generate`.
 
-Beyond field shapes, the loader cross-validates duplicate ids, edges that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys and `cover` missing from `meta.columns`, story steps that point to a missing card or column, and snapshot files that do not match their `versions[]` entry or escape the directory.
+Beyond field shapes, the loader cross-validates duplicate ids, edges and `starts` that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys and `cover` missing from `meta.columns`, story steps that point to a missing card or column, and snapshot files that do not match their `versions[]` entry or escape the directory.
 
 ## Retake screenshots
 

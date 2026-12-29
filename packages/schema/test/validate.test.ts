@@ -72,6 +72,15 @@ describe('parseFeatureMap', () => {
     expect(issues).toContain('flows: duplicate card id "card-a"')
   })
 
+  it('accepts the cards a flow starts with, and reports the ones that are missing', () => {
+    const issuesWith = (starts: unknown) => issuesOf(makeRawDocument({ flows: [{ ...makeFlow(), starts }] }))
+
+    expect(issuesWith(undefined)).toEqual([])
+    expect(issuesWith(['card-b', 'card-a'])).toEqual([])
+    expect(issuesWith(['card-a', 'ghost'])).toEqual(['flows[0].starts[1]: card "ghost" does not exist in this flow'])
+    expect(issuesWith([])).toHaveLength(1)
+  })
+
   it('reports edges that point to missing cards', () => {
     const flow = makeFlow({ edges: [{ from: 'card-a', to: 'ghost' }, { from: 'ghost-2', to: 'card-b' }] })
     const issues = issuesOf(makeRawDocument({ flows: [flow] }))

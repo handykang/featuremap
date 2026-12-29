@@ -166,11 +166,12 @@ describe('diffFeatureMaps', () => {
   })
 
   it('reports flow-level field changes', () => {
-    const from = makeDocument({ flows: [makeFlow({ group: 'Account' })] })
-    const to = makeDocument({ flows: [makeFlow({ group: 'Billing', title: 'Flow A2' })] })
+    const from = makeDocument({ flows: [makeFlow({ group: 'Account', starts: ['card-a'] })] })
+    const to = makeDocument({ flows: [makeFlow({ group: 'Billing', title: 'Flow A2', starts: ['card-b'] })] })
     expect(diffFeatureMaps(from, to).flows[0]?.fields).toEqual({
       title: { before: 'Flow A', after: 'Flow A2' },
       group: { before: 'Account', after: 'Billing' },
+      starts: { before: ['card-a'], after: ['card-b'] },
     })
   })
 })

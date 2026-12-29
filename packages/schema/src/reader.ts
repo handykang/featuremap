@@ -72,12 +72,13 @@ export function listFieldsHiddenFromReaders({ meta, flows }: FeatureMapDocument)
   return [...cardsByField].map(([field, cards]) => ({ field, cards }))
 }
 
-function readerFlow({ id, title, subtitle, group, cards, edges }: Flow, columns: readonly Column[]): Flow {
+function readerFlow({ id, title, subtitle, group, starts, cards, edges }: Flow, columns: readonly Column[]): Flow {
   return {
     id,
     title,
     ...(subtitle !== undefined ? { subtitle } : {}),
     ...(group !== undefined ? { group } : {}),
+    ...(starts !== undefined ? { starts } : {}),
     cards: cards.map((card) => readerCard(card, columns)),
     edges: edges.map(({ from, to, label }) => ({ from, to, ...(label !== undefined ? { label } : {}) })),
   }

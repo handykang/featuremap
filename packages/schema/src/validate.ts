@@ -96,6 +96,11 @@ export function validateFlows(flows: Flow[], meta: Meta | null): ValidationIssue
     const flowPath = `flows[${flowIndex}]`
     const cardIds = new Set(flow.cards.map((card) => card.id))
     issues.push(...validateEdges(flow.edges, cardIds, surfaces, flowPath))
+    for (const [index, start] of (flow.starts ?? []).entries()) {
+      if (!cardIds.has(start)) {
+        issues.push({ path: `${flowPath}.starts[${index}]`, message: `card "${start}" does not exist in this flow` })
+      }
+    }
 
     for (const [cardIndex, card] of flow.cards.entries()) {
       const cardPath = `${flowPath}.cards[${cardIndex}]`

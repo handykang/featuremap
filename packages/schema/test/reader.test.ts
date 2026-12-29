@@ -78,6 +78,7 @@ function makeFullDocument(): FeatureMapDocument {
           },
           { id: 'pay', title: '결제', cover: 'design' },
         ],
+        starts: ['pay'],
         edges: [{ from: 'cart', to: 'pay', label: '결제하기', surface: 'web' }],
       },
     ],
@@ -121,7 +122,7 @@ describe('toReaderDocument', () => {
 
     expect(meta).toMatchObject({ name: 'Shop', lang: 'ko' })
     expect(meta.columns.map(({ key }) => key)).toEqual(['web', 'app'])
-    expect(flows[0]).toMatchObject({ title: '주문', subtitle: '고르고 결제하기', group: '구매', edges: [{ from: 'cart', to: 'pay', label: '결제하기' }] })
+    expect(flows[0]).toMatchObject({ title: '주문', subtitle: '고르고 결제하기', group: '구매', starts: ['pay'], edges: [{ from: 'cart', to: 'pay', label: '결제하기' }] })
     expect(flows[0]?.cards[0]).toEqual({
       id: 'cart',
       title: '장바구니',
