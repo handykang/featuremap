@@ -6,10 +6,19 @@ These are the versions of the tool: the CLI, the viewer and the library share on
 
 ## Unreleased
 
+### Before you upgrade
+
+- **`dev` answers only to the addresses it was opened with.** `localhost`, IP addresses after `--host 0.0.0.0`, and the name in `--host <name>` work as before. If you reach it through a tunnel, a proxy or a forwarded port, it may now answer 403: make that tool send `Host: localhost:<port of dev>`.
+
 ### Added
 
 - `build --single-file` puts the whole map into one HTML file. The person who gets it double-clicks it and needs no server, installation or internet. Add `--reader` before you send it outside the team: without it the file contains code paths and conditions.
 - `build --flow <id>` builds only the flows you name, as a folder or as one file.
+
+### Fixed
+
+- `dev` refuses a request with an unknown `Host`, so a website cannot read your map and screenshots through DNS rebinding.
+- `dev --host ::1` prints an address that opens, `http://[::1]:4173`.
 
 ## 0.4.0 (2026-12-29)
 

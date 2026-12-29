@@ -30,7 +30,7 @@ describe('the version in the root package.json', () => {
     expect(await readVersion(file)).toBe(toolVersion)
   })
 
-  it.each(['CHANGELOG.md', 'CHANGELOG.ko.md'])('is the newest released entry of %s', async (file) => {
+  it.each(['CHANGELOG.md', 'CHANGELOG.ko.md'])('is the newest numbered entry of %s', async (file) => {
     expect(/^## (\d\S*)/m.exec(await read(file))?.[1]).toBe(toolVersion)
   })
 
