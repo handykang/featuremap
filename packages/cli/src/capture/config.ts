@@ -25,6 +25,7 @@ export interface CaptureSettings {
   locale?: string
   timezone?: string
   theme?: 'light' | 'dark'
+  userAgent?: string
   now?: string
   waitFor?: string
   mask?: string[]
@@ -96,6 +97,7 @@ export interface ResolvedSettings {
   locale: string
   timezone: string
   theme: 'light' | 'dark'
+  userAgent: string | undefined
   now: string
   waitFor: string | undefined
   mask: string[]
@@ -120,6 +122,7 @@ const SettingsSchema = z
     locale: z.string().min(1),
     timezone: z.string().min(1),
     theme: z.enum(['light', 'dark']),
+    userAgent: z.string().regex(/^[\t\x20-\x7e]+$/, 'must be one line of plain letters, digits and signs'),
     now: z.iso.datetime({ offset: true, error: 'must be an ISO date-time such as 2026-01-01T12:00:00+09:00' }),
     waitFor: z.string().min(1),
     mask: z.array(z.string().min(1)),
@@ -239,6 +242,7 @@ export function resolveSettings(
     locale: pick('locale') ?? region.locale,
     timezone: pick('timezone') ?? region.timezone,
     theme: pick('theme') ?? 'light',
+    userAgent: pick('userAgent'),
     now: pick('now') ?? DEFAULT_NOW,
     waitFor: pick('waitFor'),
     mask: layers.flatMap((layer) => layer.mask ?? []),

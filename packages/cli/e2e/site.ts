@@ -62,6 +62,7 @@ const PAGES: Record<string, string> = {
     <div style="overflow:clip"><img loading="lazy" src="/image?clipped"></div><div style="clip-path:inset(0)"><img loading="lazy" src="/image?cut"></div>`,
   ),
   '/half-clipped': page(`<div style="width:300px;height:200px;overflow:clip"><img loading="lazy" src="/late-image" style="margin-left:260px;width:80px;height:80px"></div>`),
+  '/agent': page('<p id="agent"></p><script>agent.textContent = navigator.userAgent</script>'),
   '/login': page('<h1>로그인</h1>'),
 }
 

@@ -232,6 +232,13 @@ describe.concurrent('capture in a real browser', () => {
     expect(shots['half-web.png']).toBe(shots['loaded-web.png'])
   })
 
+  it('opens the page with the userAgent of the config', async () => {
+    const { writeMap, capture } = await makeWorkspace()
+    await writeMap([{ id: 'agent', path: '/agent' }], `{ stepTimeout: 2000, waitFor: 'text=Shop test browser', columns: { web: { userAgent: 'Shop test browser' } } }`)
+
+    expect((await capture()).statuses).toEqual(['saved', 'failed'])
+  })
+
   it('explains each failure and still captures the rest', async () => {
     const { writeMap, capture } = await makeWorkspace()
     await writeMap(

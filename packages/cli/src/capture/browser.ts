@@ -51,6 +51,7 @@ export function openContext(
     locale: settings.locale,
     timezoneId: settings.timezone,
     colorScheme: settings.theme,
+    ...(settings.userAgent === undefined ? {} : { userAgent: settings.userAgent }),
     reducedMotion: settings.reducedMotion ?? defaultMotion,
     serviceWorkers: 'block',
   })
