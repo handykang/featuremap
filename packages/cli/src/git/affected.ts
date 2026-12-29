@@ -188,6 +188,7 @@ export function foldersOfCodeRefs(repository: Repository, mapFolder: string | nu
 
 export interface CodeOfMap {
   repository: Repository
+  listCodeChangedSince: (sha: string) => Promise<string[]>
   findCardsChangedSince: (sha: string) => Promise<AffectedCards>
 }
 
@@ -208,14 +209,16 @@ export async function openCodeOfMap(
   const folders = foldersOfCodeRefs(repository, mapFolder)
   const isMapFile = mapFolder === null ? () => false : recognizeMapFiles(document, resolved, mapFolder)
 
-  const findCardsChangedSince = async (sha: string) => {
-    const [changed, trackedFiles, earlierAssets] = await Promise.all([
+  const listCodeChangedSince = async (sha: string) => {
+    const [changed, earlierAssets] = await Promise.all([
       listChangedFiles(repository, sha),
-      listTrackedFiles(repository),
       mapFolder === null ? [] : listAssetsAt(repository, sha, resolved, mapFolder),
     ])
     const notCode = new Set([...besideCode, ...earlierAssets])
-    const codeFiles = changed.filter((file) => !isMapFile(file) && !notCode.has(file))
+    return changed.filter((file) => !isMapFile(file) && !notCode.has(file))
+  }
+  const findCardsChangedSince = async (sha: string) => {
+    const [codeFiles, trackedFiles] = await Promise.all([listCodeChangedSince(sha), listTrackedFiles(repository)])
     const ignored = new Set([...(settings.ignore ?? []), ...values.ignore].flatMap((pattern) => filesOfCodeRef(pattern, folders, codeFiles)))
     return findAffectedCards(document, {
       folders,
@@ -224,7 +227,7 @@ export async function openCodeOfMap(
       shared,
     })
   }
-  return { repository, findCardsChangedSince }
+  return { repository, listCodeChangedSince, findCardsChangedSince }
 }
 
 async function locateFile(repository: Repository, file: string): Promise<string | null> {
