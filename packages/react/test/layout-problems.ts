@@ -123,7 +123,8 @@ export function findCrowdedLabels(layout: CanvasLayout, scale: number): string[]
   const cards = layout.nodes.map((node) => ({ left: node.x, top: node.y, right: node.x + node.width, bottom: node.y + node.height }))
   return shown.flatMap((edge, index) => {
     const box = labelBox(edge, scale)
-    const lines = layout.edges.filter((other) => other !== edge).flatMap(segmentsOf).map(boxOf)
+    const ownTurns = segmentsOf(edge).slice(0, -1)
+    const lines = [...layout.edges.filter((other) => other !== edge).flatMap(segmentsOf), ...ownTurns].map(boxOf)
     const others = shown.slice(index + 1).map((other) => labelBox(other, scale))
     return [...cards, ...lines, ...others].some((other) => doOverlap(box, other)) ? [`${edge.label} at ${scale}`] : []
   })

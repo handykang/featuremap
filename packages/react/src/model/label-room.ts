@@ -57,7 +57,11 @@ function listPlacesOnLastLine({ x, y, corners }: PlacedLabel): Point[] {
 
 function listObstacles(labels: readonly PlacedLabel[], areas: readonly Rect[]): Rect[][] {
   const lines = labels.map(linesOf)
-  return labels.map((label, index) => [...areas, ...arrowOf(label), ...lines.filter((_, other) => other !== index).flat()])
+  return labels.map((label, index) => [
+    ...areas,
+    ...arrowOf(label),
+    ...lines.flatMap((own, other) => (other === index ? own.slice(0, -1) : own)),
+  ])
 }
 
 const roomAmong = (label: PlacedLabel, obstacles: readonly Rect[]) =>

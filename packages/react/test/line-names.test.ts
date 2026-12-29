@@ -39,7 +39,7 @@ describe('the size of the names on the lines', () => {
 })
 
 describe.each(DIRECTIONS)('the names on the lines, %s', (direction) => {
-  it('cover no card, no other line and no other name at any size', () => {
+  it('cover no card, no turn, no other line and no other name at any size', () => {
     const problems = Array.from({ length: 80 }, (_, seed) => seed + 1).flatMap((seed) => {
       const layout = layoutOf(randomFlow(seed), direction)
       return SHOWN_STEPS.flatMap(({ scale }) => findCrowdedLabels(layout, scale)).map((problem) => `${seed}: ${problem}`)

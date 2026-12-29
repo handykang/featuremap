@@ -198,7 +198,7 @@ function measureLabel(lines: readonly string[]): { width: number; height: number
   }
 }
 
-function fitLabel(edge: FlowEdge, widest: number, maxLines = 1): readonly string[] {
+function fitLabel(edge: FlowEdge, widest: number, maxLines: number): readonly string[] {
   const lines = linesOfLabel(edge, maxLines)
   const wordCount = (edge.edge.label ?? '').split(' ').length
   return measureLabel(lines).width <= widest || maxLines >= wordCount ? lines : fitLabel(edge, widest, maxLines + 1)
