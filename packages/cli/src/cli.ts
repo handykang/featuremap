@@ -17,8 +17,9 @@ import { TOOL_VERSION } from './tool-version.js'
 export const USAGE = `featuremap <command> <path> [options]
 
 Commands:
-  validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [checks options] [--json]
-           (--repo also checks agent.codeRefs, --coverage counts the captured screens,
+  validate <path> [--repo <folder>] [--coverage [--config <file>]] [--checks <file>]... [checks options] [--json]
+           (--repo also checks agent.codeRefs, --coverage counts the captured screens and lists
+           the files of coverage.screens in the capture config that no card names,
            --checks also checks a file of scenarios and their runs, and lists runs older than the code)
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
   diff     <path> --from <v1> --to <v2|current> [--format md|json]

@@ -79,6 +79,11 @@ export interface AffectedSettings {
   shared?: SharedFiles[]
 }
 
+export interface CoverageSettings {
+  screens: string[]
+  ignore?: string[]
+}
+
 export interface CaptureConfig extends CaptureSettings {
   baseUrl?: string
   environment?: string
@@ -89,6 +94,7 @@ export interface CaptureConfig extends CaptureSettings {
   cards?: Record<string, CardCaptureSettings>
   replays?: Record<string, ReplayPlan>
   affected?: AffectedSettings
+  coverage?: CoverageSettings
 }
 
 export interface ResolvedSettings {
@@ -171,6 +177,8 @@ const AffectedSettingsSchema = z
   })
   .strict()
 
+const CoverageSettingsSchema = z.object({ screens: NamesSchema, ignore: z.array(z.string().min(1)).optional() }).strict()
+
 const { environment: EnvironmentSchema, build: BuildSchema } = ShotSchema.shape
 
 const CaptureConfigSchema = SettingsSchema.extend({
@@ -185,6 +193,7 @@ const CaptureConfigSchema = SettingsSchema.extend({
     .optional(),
   replays: z.record(z.string().regex(/^[\p{L}\p{N}_-]+$/u, 'may only use letters, digits, "-" and "_"'), ReplayPlanSchema).optional(),
   affected: AffectedSettingsSchema.optional(),
+  coverage: CoverageSettingsSchema.optional(),
 }).strict()
 
 const DESKTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, isMobile: false }

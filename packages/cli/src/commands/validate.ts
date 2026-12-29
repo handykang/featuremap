@@ -8,6 +8,8 @@ import {
   type FeatureMapDocument,
   type ValidationIssue,
 } from '@featuremap/schema'
+import { CAPTURE_CONFIG_FILE, loadCaptureConfig, type CoverageSettings } from '../capture/config.js'
+import { firstLine } from '../capture/launch.js'
 import {
   CHECKS_OPTIONS,
   describeChecks,
@@ -19,6 +21,7 @@ import {
 } from '../checks.js'
 import { formatCoverage, measureCoverage } from '../coverage.js'
 import { describeStaleCodeRefs, findStaleCodeRefs } from '../git/affected.js'
+import { findScreenFiles, formatScreenFiles, type ScreenFiles } from '../git/screen-files.js'
 import { requirePath, type CliIo } from '../io.js'
 
 function summarize(doc: FeatureMapDocument) {
@@ -42,6 +45,16 @@ function reportFailure(issues: ValidationIssue[], json: boolean, io: CliIo): num
   return 1
 }
 
+async function loadCoverageSettings(root: string, explicitConfig: string | undefined, io: CliIo): Promise<CoverageSettings | undefined> {
+  try {
+    return (await loadCaptureConfig(root, explicitConfig, 'validate')).coverage
+  } catch (error) {
+    if (explicitConfig !== undefined) throw error
+    io.stderr(`! did not look for screens without a card, because ${CAPTURE_CONFIG_FILE} could not be read: ${firstLine(error)}\n`)
+    return undefined
+  }
+}
+
 export async function validateCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseArgs({
     args,
@@ -56,15 +69,19 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
 
   try {
     const doc = await loadFeatureMap(target)
-    const request = await parseChecksOptions(values, target, { command: 'validate', cwd: io.cwd }, ['repo'])
+    const request = await parseChecksOptions(values, target, { command: 'validate', cwd: io.cwd }, [
+      'repo',
+      ...(values.coverage ? (['config'] as const) : []),
+    ])
     const judged = request && (await judgeChecks(request, doc))
     const { root } = await resolveTarget(target)
     const summary = summarize(doc)
-    const staleCodeRefs =
-      values.repo === undefined
-        ? undefined
-        : await findStaleCodeRefs(doc, root, values.repo && path.resolve(io.cwd, values.repo), 'validate')
-    const coverage = values.coverage ? await measureCoverage(doc, root) : undefined
+    const repo = values.repo && path.resolve(io.cwd, values.repo)
+    const staleCodeRefs = repo === undefined ? undefined : await findStaleCodeRefs(doc, root, repo, 'validate')
+    const settings = values.coverage ? await loadCoverageSettings(root, values.config && path.resolve(io.cwd, values.config), io) : undefined
+    const screenFiles: ScreenFiles | undefined = settings && (await findScreenFiles(doc, root, settings, repo, 'validate'))
+    const measured = values.coverage ? await measureCoverage(doc, root) : undefined
+    const coverage = measured && { ...measured, ...(screenFiles ? { screenFiles } : {}) }
     const checks = judged && reportChecks(judged, doc)
     if (values.json) {
       io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs, coverage, checks }, null, 2)}\n`)
@@ -73,6 +90,7 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
         `✓ valid: ${summary.name} (current ${summary.currentVersion}) — ${summary.flows} flows, ${summary.cards} cards, ${summary.edges} edges, ${summary.versions} versions\n`,
       )
       if (coverage) io.stdout(formatCoverage(coverage, doc.meta))
+      if (screenFiles) io.stdout(formatScreenFiles(screenFiles))
       if (checks) io.stdout(describeChecks(checks))
       io.stderr(describeStaleCodeRefs('these codeRefs match no file in the repository:', staleCodeRefs ?? []))
       if (checks) io.stderr(describeEdgeWarnings(checks) + describeFreshnessWarnings(checks))

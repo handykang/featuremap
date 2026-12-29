@@ -178,11 +178,11 @@ function listNamedAssets(json: string): string[] {
   return named
 }
 
-async function openCode(repo: string | undefined, root: string, command: string): Promise<Repository> {
+export async function openCode(repo: string | undefined, root: string, command: string): Promise<Repository> {
   return repo === undefined ? openRepository(root, command, `\n${REPO_HINT}`) : openOtherRepository(repo, command)
 }
 
-function foldersOfCodeRefs(repository: Repository, mapFolder: string | null): string[] {
+export function foldersOfCodeRefs(repository: Repository, mapFolder: string | null): string[] {
   return mapFolder === null ? [repository.folder] : [repository.folder, mapFolder]
 }
 
