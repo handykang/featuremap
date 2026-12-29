@@ -167,7 +167,7 @@ This is the version of the tool. It is separate from `schemaVersion` (the format
 
 ## Move around the canvas
 
-A card shows the whole screen without cropping it (only a very long page shows its top). Who it is for and its address appear on the picked card, and zooming out leaves the picture, a large title, the lines and every action name that has room to stay readable. The first screen of a flow says **Start**: a card no line leads into, or the ones you list in the flow's optional `starts` (`"starts": ["login"]`). Picking a card brings out the path before and after it. On a narrow screen the flow goes from top to bottom; the positions in the map file stay the same.
+A card shows the whole screen without cropping it (only a very long page shows its top). Who it is for and its address appear on the picked card, and zooming out leaves the picture, a large title, the lines and the action names that have room to stay readable without making the cards smaller. The other names show up when you zoom in or point at the card they leave from. The first screen of a flow says **Start**: a card no line leads into, or the ones you list in the flow's optional `starts` (`"starts": ["login"]`). Picking a card brings out the path before and after it. On a narrow screen the flow goes from top to bottom; the positions in the map file stay the same.
 
 The bar at the bottom has one tick per card, in flow order. Slide over the ticks to preview screens, then click (or lift your finger) to fly there. With Diff on, ticks are colored by status and the preview names it. The location at the top switches flows.
 

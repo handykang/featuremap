@@ -2,7 +2,6 @@ import {
   labelCenterAfter,
   labelCenterBefore,
   labelRoom,
-  LINE_MARGIN,
   openChannel,
   TRACK_GAP,
   type ChannelGap,
@@ -26,9 +25,11 @@ export interface GridMetrics {
   nodeWidth: number
   nodeHeight: number
   colGap: number
+  lineMargin: number
   rowGap: number
   padLeft: number
   padRight: number
+  padTop: number
   padBottom: number
 }
 
@@ -39,8 +40,6 @@ export interface LaneGrid {
 
 export interface EdgePlanInput {
   metrics: GridMetrics
-  labelScale: number
-  dropLabelScale: number
   lanes: readonly LaneGrid[]
   cards: readonly GridCard[]
   edges: readonly EdgeRequest[]
@@ -116,17 +115,21 @@ function planVerticalRuns(routes: readonly SideRoute[], slots: SlotPlan): RunCol
   return runs
 }
 
-export function planColumns({ metrics, labelScale, lanes, cards, edges }: EdgePlanInput): ColumnPlan {
+export function planColumns({ metrics, lanes, cards, edges }: EdgePlanInput): ColumnPlan {
   const lookup = createCardLookup(cards)
   const routes = chooseRoutes(edges, lookup, metrics.nodeWidth)
   const sideRoutes = routes.filter(isSideRoute)
-  const slots = planSlots(sideRoutes, lookup, metrics.nodeHeight / 2 - SLOT_EDGE_MARGIN, labelScale)
+  const slots = planSlots(sideRoutes, lookup, metrics.nodeHeight / 2 - SLOT_EDGE_MARGIN)
   const runs = planVerticalRuns(sideRoutes, slots)
 
   const entryRoom = new Map<string, number>()
+  const arrowLengths = new Map<string, number>()
   for (const route of sideRoutes) {
-    const key = `${route.entrySide}|${channelKey(route.request.to.lane, arrivalChannel(route))}`
-    const room = labelRoom(route.request.labelWidth * labelScale, slots.entrySlot(route).laneCount)
+    const channel = channelKey(route.request.to.lane, arrivalChannel(route))
+    const key = `${route.entrySide}|${channel}`
+    const { labelWidth, arrowLength } = route.request
+    arrowLengths.set(channel, Math.max(arrowLengths.get(channel) ?? 0, arrowLength))
+    const room = labelWidth === 0 ? metrics.lineMargin + arrowLength : labelRoom(labelWidth, arrowLength, slots.entrySlot(route).laneCount)
     entryRoom.set(key, Math.max(entryRoom.get(key) ?? 0, room))
   }
 
@@ -140,8 +143,9 @@ export function planColumns({ metrics, labelScale, lanes, cards, edges }: EdgePl
       const gap = openChannel({
         minSize: isFirst ? metrics.padLeft : isLast ? metrics.padRight : metrics.colGap,
         trackCount: tracks.count,
-        before: entryRoom.get(`right|${key}`) ?? emptyRoom(tracks, isFirst),
-        after: entryRoom.get(`left|${key}`) ?? emptyRoom(tracks, isLast),
+        before: entryRoom.get(`right|${key}`) ?? emptyRoom(tracks, isFirst, metrics.lineMargin),
+        after: entryRoom.get(`left|${key}`) ?? emptyRoom(tracks, isLast, metrics.lineMargin),
+        arrowLength: arrowLengths.get(key) ?? 0,
       })
       return { gap, tracks }
     })
@@ -169,9 +173,9 @@ export function planColumns({ metrics, labelScale, lanes, cards, edges }: EdgePl
   }
 }
 
-function emptyRoom(tracks: TrackPlan, isLaneEdge: boolean): number {
+function emptyRoom(tracks: TrackPlan, isLaneEdge: boolean, lineMargin: number): number {
   if (tracks.count === 0) return 0
-  return isLaneEdge ? EDGE_OF_LANE : LINE_MARGIN
+  return isLaneEdge ? EDGE_OF_LANE : lineMargin
 }
 
 function at<T>(items: readonly T[], index: number): T {
@@ -213,21 +217,22 @@ function nextRowStart(
 }
 
 export function planRows(
-  { metrics, dropLabelScale, lanes, cards }: EdgePlanInput,
+  { metrics, lanes, cards }: EdgePlanInput,
   columns: ColumnPlan,
   places: readonly LanePlace[],
 ): RowPlan {
   const runs = new RunCollector()
   const bandRuns = new RunCollector()
-  const labelledDrops = new Map<string, number>()
+  const labelledDrops = new Map<string, { room: number; arrowLength: number }>()
   const addRun = (target: RunCollector, key: string, net: string, start: number, end: number) =>
     target.add(key, { net, low: Math.min(start, end), high: Math.max(start, end), order: 0 })
 
   for (const route of columns.routes) {
-    const { from, to, labelWidth, labelBreadth } = route.request
+    const { from, to, labelWidth, labelBreadth, arrowLength } = route.request
     if (route.kind === 'drop' && labelWidth > 0) {
       const key = channelKey(from.lane, from.row)
-      labelledDrops.set(key, Math.max(labelledDrops.get(key) ?? 0, labelBreadth))
+      const room = labelRoom(labelBreadth, arrowLength)
+      if (room > (labelledDrops.get(key)?.room ?? 0)) labelledDrops.set(key, { room, arrowLength })
     }
     if (route.kind !== 'around' && route.kind !== 'cross-flow') continue
     const leaving = trackX(columns, metrics, from.lane, from.col, from.id)
@@ -256,12 +261,14 @@ export function planRows(
     for (let row = 0; row < rows; row += 1) {
       const key = channelKey(lane, row)
       const tracks = runs.plan(key)
+      const labelledDrop = labelledDrops.get(key)
       const isLast = row === rows - 1
       const gap = openChannel({
         minSize: isLast ? metrics.padBottom : metrics.rowGap,
         trackCount: tracks.count,
-        before: emptyRoom(tracks, false),
-        after: labelledDrops.has(key) ? labelRoom((labelledDrops.get(key) ?? 0) * dropLabelScale) : emptyRoom(tracks, isLast),
+        before: emptyRoom(tracks, false, metrics.lineMargin),
+        after: labelledDrop?.room ?? emptyRoom(tracks, isLast, metrics.lineMargin),
+        arrowLength: labelledDrop?.arrowLength ?? 0,
       })
       rowStarts.push(y)
       channels.push({ gap, tracks })

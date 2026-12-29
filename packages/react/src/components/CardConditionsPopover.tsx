@@ -9,22 +9,29 @@ import { cn } from '../lib/utils'
 const POPOVER_WIDTH = 300
 const POPOVER_FIELDS = ['who', 'where'] as const
 
+export interface LeavingLine {
+  key: string
+  label: string
+  target: string
+}
+
 export interface CardConditionsPopoverProps {
   id: string
   meta: Meta
   card: Card
+  leavingLines: readonly LeavingLine[]
   anchor: Rect
   stage: Size
 }
 
-export function CardConditionsPopover({ id, meta, card, anchor, stage }: CardConditionsPopoverProps) {
+export function CardConditionsPopover({ id, meta, card, leavingLines, anchor, stage }: CardConditionsPopoverProps) {
   const t = useViewerText()
   const ref = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0)
 
   useLayoutEffect(() => {
     setHeight(ref.current?.offsetHeight ?? 0)
-  }, [card, meta])
+  }, [card, meta, leavingLines])
 
   return (
     <div
@@ -61,6 +68,19 @@ export function CardConditionsPopover({ id, meta, card, anchor, stage }: CardCon
           )
         })}
       </dl>
+      {leavingLines.length > 0 && (
+        <div className="border-t border-border px-3 py-1.5 text-[11.5px]">
+          <div className="text-[10px] font-bold uppercase tracking-[0.04em] text-muted-foreground">{t('readerNext')}</div>
+          <ul className="mt-0.5">
+            {leavingLines.map(({ key, label, target }) => (
+              <li key={key} className="leading-relaxed break-words">
+                <span className="font-semibold">{label}</span>
+                <span className="text-muted-foreground"> → {target}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }

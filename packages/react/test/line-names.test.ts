@@ -1,73 +1,111 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import type { Flow } from '@featuremap/schema/browser'
 import { describe, expect, it } from 'vitest'
-import { computeCanvasLayout, type FlowDirection } from '../src/model/canvas-layout'
+import { makeSizedMap, type MapSize } from '../../../tools/viewer-map/sample/sized-map.mjs'
+import { computeCanvasLayout, type CanvasLayout, type FlowDirection } from '../src/model/canvas-layout'
 import { WIDE_CARD } from '../src/model/card-shape'
-import { LABEL_STEPS, labelStepAt, listFittingSteps } from '../src/model/label-steps'
-import { findCrowdedLabels, flowOf, randomFlow, type Cell, type Link } from './layout-problems'
+import { labelScaleAt } from '../src/model/label-size'
+import { computeContentBounds } from '../src/model/minimap'
+import { chooseOpeningView, zoomToFit } from '../src/model/opening-view'
+import { findCrowdedLabels, findProblems, flowOf, randomFlow, type Cell, type Link } from './layout-problems'
 
 const FONT_SIZE = 12
 const DIRECTIONS: FlowDirection[] = ['sideways', 'downward']
-const SHOWN_STEPS = LABEL_STEPS.filter(({ scale }) => Number.isFinite(scale))
-const layoutOf = (flow: Flow, direction: FlowDirection) => computeCanvasLayout([flow], new Map(), 'orthogonal', WIDE_CARD, direction)
+const DESKTOP = { width: 1168, height: 708 }
+const PHONE = { width: 358, height: 604 }
+const AREAS = { sideways: DESKTOP, downward: PHONE }
+const SHOWN_SCALES = [0.3, 0.36, 0.42, 0.5, 0.58, 0.7, 0.85].map(labelScaleAt)
+
+const layoutOf = (flows: Flow[], direction: FlowDirection, area = AREAS[direction]) =>
+  computeCanvasLayout(flows, new Map(), 'orthogonal', WIDE_CARD, direction, area)
+const openingOf = (layout: CanvasLayout, direction: FlowDirection, area = AREAS[direction]) =>
+  chooseOpeningView(computeContentBounds(layout.lanes, layout), area, WIDE_CARD.width, direction)
 
 describe('the size of the names on the lines', () => {
-  it('stays readable on the screen at every zoom that shows them', () => {
-    for (let zoom = 0.25; zoom < 1; zoom += 0.01) {
-      const size = FONT_SIZE * zoom * LABEL_STEPS[labelStepAt(zoom)]!.scale
-      expect(size).toBeGreaterThanOrEqual(9.5)
-      expect(size).toBeLessThanOrEqual(12.5)
+  it('stays readable on the screen at every zoom', () => {
+    for (let zoom = 0.1; zoom < 1; zoom += 0.01) {
+      const size = FONT_SIZE * zoom * labelScaleAt(zoom)
+      expect(size).toBeGreaterThanOrEqual(9.59)
+      expect(size).toBeLessThanOrEqual(12)
     }
   })
 
-  it('is the same in the styles', () => {
-    const css = readFileSync(path.resolve(process.cwd(), 'packages/react/src/styles.css'), 'utf8')
-    const scales = [...css.matchAll(/data-label-step="(\d+)"\] \[data-fits\] \{ scale: ([\d.]+); \}/g)].map(([, step, scale]) => [Number(step), Number(scale)])
-    const hidingSteps = [...css.matchAll(/data-label-step="(\d+)"\] \[data-fits\]:not\(\[data-fits~="(\d+)"\]\)/g)].map(([, step, fit]) => [Number(step), Number(fit)])
-
-    expect(scales).toEqual(SHOWN_STEPS.slice(1).map(({ scale }, index) => [index + 1, scale]))
-    expect(hidingSteps).toEqual(LABEL_STEPS.slice(1).map((_, index) => [index + 1, index + 1]))
+  it('takes less of the map the further it is zoomed in, so a shown name is never hidden again', () => {
+    for (let zoom = 0.1; zoom < 1; zoom += 0.01) expect(labelScaleAt(zoom + 0.01)).toBeLessThanOrEqual(labelScaleAt(zoom))
   })
+})
 
-  it('never hides a name again while zooming in', () => {
-    for (const room of [1, 1.7, 2.2, 4]) {
-      const steps = listFittingSteps(room).split(' ').map(Number)
-      expect(steps).toEqual(steps.map((_, index) => index))
-    }
+const ZOOM_IN_0_3_0: Array<[size: MapSize, lang: 'ko' | 'en', sideways: number, downward: number]> = [
+  [5, 'ko', 0.58, 0.36],
+  [8, 'ko', 0.57, 0.35],
+  [14, 'ko', 0.57, 0.31],
+  [22, 'ko', 0.42, 0.5],
+  [47, 'ko', 0.3, 0.5],
+  [5, 'en', 0.56, 0.35],
+  [8, 'en', 0.54, 0.35],
+  [14, 'en', 0.54, 0.31],
+  [22, 'en', 0.42, 0.5],
+  [47, 'en', 0.3, 0.5],
+]
+
+describe.each(ZOOM_IN_0_3_0)('a map of %i cards, %s', (size, lang, sideways, downward) => {
+  const { flows } = makeSizedMap(size, lang)
+
+  it.each([
+    ['sideways', sideways],
+    ['downward', downward],
+  ] as const)('opens with cards at least as large as in 0.3.0 and names most lines, %s', (direction, zoomBefore) => {
+    const layout = layoutOf(flows, direction)
+    const { zoom } = openingOf(layout, direction)
+    const shown = layout.edges.filter(({ labelRoom }) => labelRoom >= labelScaleAt(zoom))
+
+    expect(zoom).toBeGreaterThanOrEqual(zoomBefore)
+    expect(shown.length).toBeGreaterThanOrEqual(layout.edges.length * 0.6)
+    expect([...findProblems(layout), ...findCrowdedLabels(layout, labelScaleAt(zoom))]).toEqual([])
   })
 })
 
 describe.each(DIRECTIONS)('the names on the lines, %s', (direction) => {
-  it('cover no card, no turn, no other line and no other name at any size', () => {
+  it('cover no card, no arrow, no turn, no other line and no other name at any size', () => {
     const problems = Array.from({ length: 80 }, (_, seed) => seed + 1).flatMap((seed) => {
-      const layout = layoutOf(randomFlow(seed), direction)
-      return SHOWN_STEPS.flatMap(({ scale }) => findCrowdedLabels(layout, scale)).map((problem) => `${seed}: ${problem}`)
+      const layout = layoutOf([randomFlow(seed)], direction)
+      return [...findProblems(layout), ...SHOWN_SCALES.flatMap((scale) => findCrowdedLabels(layout, scale))].map((problem) => `${seed}: ${problem}`)
     })
 
     expect(problems).toEqual([])
   })
+})
 
-  it('all have room when the whole of a plain flow is on the screen', () => {
-    const cells = Array.from({ length: 14 }, (_, card): Cell => [`c${card}`, card % 5, Math.floor(card / 5)])
-    const links = cells.slice(1).map(([id], index): Link => [index % 5 === 4 ? `c${index - 4}` : `c${index}`, id, '책 고르기'])
+describe('the names on a computer', () => {
+  it.each([
+    ['wide', { width: 1700, height: 500 }],
+    ['tall', { width: 500, height: 1100 }],
+    ['small', { width: 300, height: 300 }],
+  ])('never make the whole map smaller than it is without names in a %s window', (_, area) => {
+    const zoomOf = (layout: CanvasLayout) => zoomToFit(computeContentBounds(layout.lanes, layout), area)
+    const smaller = Array.from({ length: 40 }, (__, seed) => seed + 1).filter((seed) => {
+      const flows = [randomFlow(seed)]
+      const plain = computeCanvasLayout(flows, new Map(), 'orthogonal', WIDE_CARD, 'sideways')
+      return zoomOf(layoutOf(flows, 'sideways', area)) < zoomOf(plain)
+    })
 
-    expect(Math.min(...layoutOf(flowOf('flow', cells, links), direction).edges.map(({ labelRoom }) => labelRoom))).toBeGreaterThanOrEqual(2)
+    expect(smaller).toEqual([])
   })
 })
 
 describe('the names on a phone', () => {
   const linesOf = (label: string, cells: Cell[], links: Link[]) =>
-    layoutOf(flowOf('flow', cells, links), 'downward').edges.find((edge) => edge.label === label)!.labelLines
+    layoutOf([flowOf('flow', cells, links)], 'downward').edges.find((edge) => edge.label === label)!.labelLines
+
+  const LONG = ['책을 돌려주고 의견을 쓴 다음 책장 보기', 'Return the book and write a short review']
+  const BELOW: Cell[] = [['a', 0, 0], ['b', 1, 0]]
+  const BESIDE: Cell[] = [['a', 0, 0], ['b', 0, 1], ['c', 1, 0], ['d', 2, 0], ['e', 3, 0], ['f', 4, 0], ['g', 5, 0]]
 
   it.each([
-    ['below', [['a', 0, 0], ['b', 1, 0]]],
-    ['beside', [['a', 0, 0], ['b', 0, 1]]],
-  ] as Array<[string, Cell[]]>)('keep a short name in one line and a long one in two: %s', (_, cells) => {
+    ['below', BELOW],
+    ['beside', BESIDE],
+  ])('keep a short name in one line and a long one in two: %s', (_, cells) => {
     for (const label of ['책 다시 찾기', 'Go to cart']) expect(linesOf(label, cells, [['a', 'b', label]])).toEqual([label])
-    for (const label of ['책을 돌려주고 의견을 쓴 다음 책장 보기', 'Return the book and write a short review']) {
-      expect(linesOf(label, cells, [['a', 'b', label]])).toHaveLength(2)
-    }
+    for (const label of LONG) expect(linesOf(label, cells, [['a', 'b', label]])).toHaveLength(2)
   })
 
   it.each([2, 3])('keep to two lines when %i lines reach the same card', (count) => {

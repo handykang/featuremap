@@ -22,7 +22,7 @@ import {
 } from '../model/canvas-layout'
 import { acceptsCanvasShortcut, resolveCanvasShortcut, type CanvasShortcut } from '../model/canvas-shortcuts'
 import { chooseCardShape } from '../model/card-shape'
-import { labelStepAt } from '../model/label-steps'
+import { labelScaleAt } from '../model/label-size'
 import {
   hasVisibleCard,
   listNavigatorCards,
@@ -33,6 +33,7 @@ import {
 } from '../model/card-navigator'
 import { ALL_FLOWS } from '../model/deep-link'
 import { computeContentBounds, computeVisibleWorldRect, type Rect, type Size } from '../model/minimap'
+import { chooseOpeningView, FIT_ZOOM } from '../model/opening-view'
 import { easeInOut, jumpHalfway } from '../model/replay-easing'
 import { buildReplayTrack, frameReplay } from '../model/replay-scene'
 import type { StoryFlow } from '../model/story-flow'
@@ -51,7 +52,7 @@ import { CanvasBoard } from './CanvasBoard'
 import { CanvasLocation } from './CanvasLocation'
 import { CanvasMinimap } from './CanvasMinimap'
 import { CanvasNavigator } from './CanvasNavigator'
-import { CardConditionsPopover } from './CardConditionsPopover'
+import { CardConditionsPopover, type LeavingLine } from './CardConditionsPopover'
 import { ReplayBar } from './ReplayBar'
 import { ReplayScreen } from './ReplayScreen'
 import { ReplayDot, ReplayTrail } from './ReplayTrail'
@@ -94,6 +95,7 @@ interface FocusSession {
 
 interface ShownCanvas {
   layout: CanvasLayout
+  nameArea: Size | undefined
   direction: FlowDirection
   selectedFlowId: string
   selectedCardId: string | null
@@ -106,13 +108,10 @@ const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
 const DEFAULT_CAMERA: CanvasCamera = { x: 16, y: 54, zoom: 0.92 }
 const DEFAULT_STAGE: Size = { width: 960, height: 600 }
 const CARD_ZOOM = 2
-const FIT_ZOOM = 1.4
-const READABLE_ZOOM = 0.3
 const READER_READABLE_ZOOM = 0.6
 const SMALL_ZOOM = 0.6
 const TINY_ZOOM = 0.42
 const PHONE_MAX_STAGE_WIDTH = 640
-const TWO_COLUMNS_MIN_ZOOM = 0.39
 const PHONE_START_ZOOM = 0.8
 const BUTTON_ZOOM_STEP = 0.12
 const WHEEL_ZOOM_STEP = 0.08
@@ -122,6 +121,8 @@ const STACKED_MAX_STAGE_WIDTH = 900
 const STORY_TRAY_HEIGHT = 84
 const STACKED_TOGGLE_HEIGHT = 48
 const CARD_MIN_ROOM = 320
+const SAME_WIDTH = 24
+const SAME_HEIGHT = 120
 
 function hasRoomForMinimap({ width }: Size, isPicking: boolean): boolean {
   return width >= (isPicking ? STACKED_MAX_STAGE_WIDTH : MINIMAP_MIN_STAGE_WIDTH)
@@ -145,6 +146,17 @@ function cardInsets(insets: Insets, stage: Size, coveredWidth: number): Insets {
   if (isCardVisibleBeside) return { ...insets, right: coveredWidth + insets.left }
   const side = Math.max(insets.left, insets.right)
   return { ...insets, left: side, right: side }
+}
+
+function areaInside({ width, height }: Size, { top, right, bottom, left }: Insets): Size {
+  return { width: Math.max(width - left - right, 1), height: Math.max(height - top - bottom, 1) }
+}
+
+function useSettledStage(stage: Size): Size {
+  const [settled, setSettled] = useState(stage)
+  const isSame = Math.abs(settled.width - stage.width) < SAME_WIDTH && Math.abs(settled.height - stage.height) < SAME_HEIGHT
+  if (!isSame) setSettled(stage)
+  return isSame ? settled : stage
 }
 
 function isSameCamera(a: CanvasCamera, b: CanvasCamera): boolean {
@@ -234,9 +246,14 @@ export function CanvasView({
     () => chooseCardShape(flows.flatMap((flow) => flow.cards), meta, coverChoice, areChecksShown),
     [flows, meta, coverChoice, areChecksShown],
   )
+  const settledStage = useSettledStage(stageSize)
+  const nameArea = useMemo(
+    () => (isMeasured ? areaInside(settledStage, stageInsets(settledStage, isDiffEnabled, false)) : undefined),
+    [isMeasured, settledStage, isDiffEnabled],
+  )
   const layout = useMemo(
-    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, cardShape, direction),
-    [flows, visibleEdgeChanges, edgeStyle, cardShape, direction],
+    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea),
+    [flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea],
   )
   const cards = useMemo(
     () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),
@@ -296,24 +313,12 @@ export function CanvasView({
 
   const frameFirstCard = () => frameStart(computeContentBounds(layout.lanes, layout), layout.nodes[0])
 
-  const frameTwoColumns = (): CanvasCamera => {
-    const bounds = computeContentBounds(layout.lanes, layout)
-    const [firstRight = 0, secondRight = firstRight] = [...new Set(layout.nodes.map(({ x, width }) => x + width))].sort((a, b) => a - b)
-    const zoom = Math.max((stageSize.width - insets.left - insets.right) / (secondRight - bounds.x), TWO_COLUMNS_MIN_ZOOM)
-    return { zoom, x: insets.left - bounds.x * zoom, y: insets.top - bounds.y * zoom }
-  }
-
   const openingCamera = (): CanvasCamera => {
     if (isReader) return frameFirstCard()
-    const whole = frameAll()
-    if (whole.zoom >= READABLE_ZOOM) return whole
-    if (isNarrow) return frameTwoColumns()
     const bounds = computeContentBounds(layout.lanes, layout)
-    return {
-      zoom: READABLE_ZOOM,
-      x: insets.left - bounds.x * READABLE_ZOOM,
-      y: insets.top - bounds.y * READABLE_ZOOM,
-    }
+    const { kind, zoom } = chooseOpeningView(bounds, areaInside(stageSize, insets), cardShape.width, direction)
+    if (kind === 'whole') return frameAll()
+    return { zoom, x: insets.left - bounds.x * zoom, y: insets.top - bounds.y * zoom }
   }
 
   const pickCard = (index: number) => {
@@ -408,13 +413,31 @@ export function CanvasView({
     camera.moveTo(target)
   }
 
+  const keepInPlace = (previousLayout: CanvasLayout) => {
+    const from = camera.destination()
+    if (fittedCamera.current && isSameCamera(from, fittedCamera.current)) {
+      fittedCamera.current = frameAll()
+      camera.moveTo(fittedCamera.current)
+      return
+    }
+    const before = listNavigatorCards(previousLayout, visibleChanges, isDiffEnabled)
+    const anchor = before.find((card) => card.key === place?.cardKey) ?? before[nearestCardIndex(before, visibleWorld(from))]
+    const moved = cards.find((card) => card.key === anchor?.key)
+    if (!anchor || !moved) return
+    camera.moveTo({
+      ...from,
+      x: from.x + (anchor.node.x - moved.node.x) * from.zoom,
+      y: from.y + (anchor.node.y - moved.node.y) * from.zoom,
+    })
+  }
+
   const isOnCanvas = ({ flowId, cardKey: key }: CanvasPlace) =>
     key ? cards.some((card) => card.key === key) : layout.lanes.some((lane) => lane.flowId === flowId)
 
   const showChangedCanvas = () => {
     if (!isMeasured) return
     const previous = shownCanvas.current
-    shownCanvas.current = { layout, direction, selectedFlowId, selectedCardId, cardRequest }
+    shownCanvas.current = { layout, nameArea, direction, selectedFlowId, selectedCardId, cardRequest }
     const wasOpenedHere = cardOpenedHere.current === selectedCardId
     cardOpenedHere.current = null
     const isNewSelection = selectedCardId !== null && selectedCardId !== previous?.selectedCardId
@@ -451,6 +474,7 @@ export function CanvasView({
       showTurnedCanvas()
       return
     }
+    if (nameArea !== previous.nameArea) keepInPlace(previous.layout)
     if (!hasVisibleCard(layout, visibleWorld(camera.destination()))) fitAll()
   }
   const showLatestCanvas = useLatest(showChangedCanvas)
@@ -699,7 +723,7 @@ export function CanvasView({
       )}
 
       {hoveredNode && (
-        <HoveredCardPopover id={popoverId} meta={meta} node={hoveredNode} camera={camera} stageSize={stageSize} />
+        <HoveredCardPopover id={popoverId} meta={meta} node={hoveredNode} layout={layout} camera={camera} stageSize={stageSize} />
       )}
     </main>
   )
@@ -745,14 +769,16 @@ function CanvasWorld({
       const { x, y, zoom } = camera.get()
       const level = zoomLevel(zoom)
       if (world.dataset.zoom !== level) world.dataset.zoom = level
-      const step = `${labelStepAt(zoom)}`
-      if (world.dataset.labelStep !== step) world.dataset.labelStep = step
+      const labelScale = labelScaleAt(zoom).toFixed(3)
+      for (const lines of world.querySelectorAll<HTMLElement>('[data-lines]')) {
+        if (lines.style.getPropertyValue('--fm-label-scale') !== labelScale) lines.style.setProperty('--fm-label-scale', labelScale)
+      }
       world.toggleAttribute('data-small', zoom < SMALL_ZOOM)
       world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
     }
     paint()
     return camera.subscribe(paint)
-  }, [camera])
+  }, [camera, children])
   const size: CSSProperties = { width: layout.width, height: layout.height }
   return (
     <div ref={ref} className="fm-world group/world relative origin-top-left" style={size}>
@@ -786,26 +812,37 @@ function DiffLegend({ summary }: { summary: DiffSummary }) {
   )
 }
 
+function listLeavingLines({ edges, nodes }: CanvasLayout, { flowId, card }: PositionedCard): LeavingLine[] {
+  const titleOf = (cardId: string) => (nodes.find((node) => node.flowId === flowId && node.card.id === cardId) ?? nodes.find((node) => node.card.id === cardId))?.card.title
+  return edges.flatMap(({ key, flowId: edgeFlowId, from, to, label, diffType }) =>
+    edgeFlowId === flowId && from === card.id && label && diffType !== 'removed' ? [{ key, label, target: titleOf(to) ?? to }] : [],
+  )
+}
+
 function HoveredCardPopover({
   id,
   meta,
   node,
+  layout,
   camera,
   stageSize,
 }: {
   id: string
   meta: Meta
   node: PositionedCard
+  layout: CanvasLayout
   camera: CameraController
   stageSize: Size
 }) {
   const { x, y, zoom } = useCameraValue(camera, (current) => current)
+  const leavingLines = useMemo(() => listLeavingLines(layout, node), [layout, node])
   if (camera.isFlying()) return null
   return (
     <CardConditionsPopover
       id={id}
       meta={meta}
       card={node.card}
+      leavingLines={leavingLines}
       stage={stageSize}
       anchor={{ x: x + node.x * zoom, y: y + node.y * zoom, width: node.width * zoom, height: node.height * zoom }}
     />

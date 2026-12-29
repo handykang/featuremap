@@ -49,15 +49,18 @@ function flowOf(lang, flow, cardCount) {
   }
 }
 
-export async function writeSizedMap(folder, size, lang) {
-  await mkdir(folder, { recursive: true })
-  await cp(path.join(here, 'shots'), path.join(folder, 'shots'), { recursive: true })
-  const map = {
+export function makeSizedMap(size, lang) {
+  return {
     schemaVersion: '1.0',
     meta: { name: 'Library', lang, frame: 'desktop', currentVersion: '1.0.0', columns: [{ key: 'web', label: 'Web', kind: 'web' }] },
     flows: CARDS_IN_FLOWS[size].map((cardCount, flow) => flowOf(lang, flow, cardCount)),
   }
+}
+
+export async function writeSizedMap(folder, size, lang) {
+  await mkdir(folder, { recursive: true })
+  await cp(path.join(here, 'shots'), path.join(folder, 'shots'), { recursive: true })
   const file = path.join(folder, 'featuremap.json')
-  await writeFile(file, JSON.stringify(map, null, 2))
+  await writeFile(file, JSON.stringify(makeSizedMap(size, lang), null, 2))
   return file
 }

@@ -53,8 +53,12 @@
               "packages/react/src/components/badges.tsx",
               "packages/react/src/components/CanvasMinimap.tsx",
               "packages/react/src/model/canvas-layout.ts",
+              "packages/react/src/model/board-plan.ts",
+              "packages/react/src/model/name-room.ts",
               "packages/react/src/model/label-room.ts",
-              "packages/react/src/model/label-steps.ts"
+              "packages/react/src/model/label-size.ts",
+              "packages/react/src/model/label-text.ts",
+              "packages/react/src/model/opening-view.ts"
             ]
           }
         },
@@ -102,8 +106,12 @@
               "packages/react/src/components/CanvasView.tsx",
               "packages/react/src/components/CanvasBoard.tsx",
               "packages/react/src/model/canvas-layout.ts",
+              "packages/react/src/model/board-plan.ts",
+              "packages/react/src/model/name-room.ts",
               "packages/react/src/model/label-room.ts",
-              "packages/react/src/model/label-steps.ts"
+              "packages/react/src/model/label-size.ts",
+              "packages/react/src/model/label-text.ts",
+              "packages/react/src/model/opening-view.ts"
             ]
           }
         },

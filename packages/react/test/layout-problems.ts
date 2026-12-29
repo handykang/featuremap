@@ -1,5 +1,10 @@
 import type { Card, Edge, Flow } from '@featuremap/schema/browser'
 import type { CanvasLayout, PositionedEdge } from '../src/model/canvas-layout'
+import { LABEL_BESIDE_LINE } from '../src/model/label-room'
+import { measureLabel } from '../src/model/label-text'
+
+const ARROW_LENGTH = 11.5
+const ARROW_HALF_BREADTH = 5.7
 
 interface Segment {
   x1: number
@@ -54,11 +59,19 @@ function doOverlap(a: Box, b: Box): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 }
 
-function labelBox({ labelLines = [], labelX, labelY }: PositionedEdge, scale = 1): Box {
-  const lineWidths = labelLines.map((line) => [...line].reduce((sum, char) => sum + (char >= '\u1100' ? 12 : 7.4), 18))
-  const width = Math.max(0, ...lineWidths) * scale
-  const height = (labelLines.length * 16 + 8) * scale
-  return { left: labelX - width / 2, right: labelX + width / 2, top: labelY - height / 2, bottom: labelY + height / 2 }
+function labelBox({ labelLines = [], labelX, labelY, labelSide }: PositionedEdge, scale = 1): Box {
+  const size = measureLabel(labelLines)
+  const [width, height, beside] = [size.width * scale, size.height * scale, LABEL_BESIDE_LINE * scale]
+  const left = labelSide === 'on' ? labelX - width / 2 : labelSide === 'right' ? labelX + beside : labelX - beside - width
+  return { left, right: left + width, top: labelY - height / 2, bottom: labelY + height / 2 }
+}
+
+function arrowBox(edge: PositionedEdge, scale: number): Box {
+  const { x1, y1, x2, y2 } = segmentsOf(edge).at(-1) ?? { x1: 0, y1: 0, x2: 0, y2: 0 }
+  const [length, half] = [ARROW_LENGTH * scale, ARROW_HALF_BREADTH * scale]
+  const back = { x: x2 + Math.sign(x1 - x2) * length, y: y2 + Math.sign(y1 - y2) * length }
+  const [aside, down] = y1 === y2 ? [0, half] : [half, 0]
+  return { left: Math.min(x2, back.x) - aside, right: Math.max(x2, back.x) + aside, top: Math.min(y2, back.y) - down, bottom: Math.max(y2, back.y) + down }
 }
 
 function sharedLength(a: Segment, b: Segment): number {
@@ -126,7 +139,9 @@ export function findCrowdedLabels(layout: CanvasLayout, scale: number): string[]
     const ownTurns = segmentsOf(edge).slice(0, -1)
     const lines = [...layout.edges.filter((other) => other !== edge).flatMap(segmentsOf), ...ownTurns].map(boxOf)
     const others = shown.slice(index + 1).map((other) => labelBox(other, scale))
-    return [...cards, ...lines, ...others].some((other) => doOverlap(box, other)) ? [`${edge.label} at ${scale}`] : []
+    const arrows = layout.edges.map((other) => arrowBox(other, scale))
+    const isInFlow = layout.lanes.some(({ x, width }) => box.left >= x && box.right <= x + width)
+    return !isInFlow || [...cards, ...lines, ...others, ...arrows].some((other) => doOverlap(box, other)) ? [`${edge.label} at ${scale}`] : []
   })
 }
 

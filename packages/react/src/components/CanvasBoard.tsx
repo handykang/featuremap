@@ -1,8 +1,8 @@
 import type { CardChange, Meta } from '@featuremap/schema/browser'
-import { memo, useMemo, type ReactNode } from 'react'
+import { memo, useMemo, type CSSProperties, type ReactNode } from 'react'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
-import { LABEL_LINE_HEIGHT, type CanvasLayout, type PositionedCard, type PositionedEdge } from '../model/canvas-layout'
-import { listFittingSteps } from '../model/label-steps'
+import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
+import { LABEL_LINE_HEIGHT } from '../model/label-text'
 import { findLinkedPath, findStartCards, type LinkedPath } from '../model/linked-path'
 import { isUnmappedLink, stopOf, type StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
@@ -58,6 +58,8 @@ const CURRENT_OUTLINE = 'outline-solid outline-(--fm-current) [outline-width:var
 
 const SPOTLIGHT_FADE = 'transition-opacity duration-200 motion-reduce:transition-none'
 const DIMMED = 'opacity-15'
+
+const ROOM_FOR_ANY_SIZE = 100
 
 type NodeFade = 'none' | 'unlinked' | 'spotlight' | 'replay-stop' | 'replay-other'
 
@@ -120,7 +122,7 @@ export const CanvasBoard = memo(function CanvasBoard({
     replay !== null && [from, to].every((cardId) => replay.stops.has(cardKey(flowId, cardId)))
   return (
     <>
-      <div className={replay ? REPLAY_BACKDROP : cn(SPOTLIGHT_FADE, isSpotlit && DIMMED)}>
+      <div data-lines="" className={cn('fm-lines', replay ? REPLAY_BACKDROP : cn(SPOTLIGHT_FADE, isSpotlit && DIMMED))}>
         {layout.lanes.map((lane) => (
           <div
             key={lane.flowId}
@@ -139,7 +141,9 @@ export const CanvasBoard = memo(function CanvasBoard({
         <CanvasEdgeLabels edges={layout.edges.filter((edge) => !isOnRoute(edge))} path={path} />
       </div>
       {replay?.trail}
-      <CanvasEdgeLabels edges={layout.edges.filter(isOnRoute)} path={null} />
+      <div data-lines="">
+        <CanvasEdgeLabels edges={layout.edges.filter(isOnRoute)} path={null} />
+      </div>
       {layout.nodes.map((node) => {
         const key = cardKey(node.flowId, node.card.id)
         return (
@@ -227,17 +231,22 @@ function CanvasEdgeLabels({ edges, path }: { edges: readonly PositionedEdge[]; p
   })
 }
 
+function nameStyle({ labelX, labelY, labelRoom }: PositionedEdge): CSSProperties {
+  const room = Math.min(Math.max(labelRoom, 1), ROOM_FOR_ANY_SIZE).toFixed(3)
+  return { left: labelX, top: labelY, lineHeight: `${LABEL_LINE_HEIGHT}px`, ['--fm-label-room' as string]: room }
+}
+
 function CanvasEdgeLabel({ edge, isLinked, isFaded }: { edge: PositionedEdge; isLinked: boolean; isFaded: boolean }) {
   const tone = edge.diffType ?? (isLinked ? 'linked' : 'neutral')
   return (
     <div
       data-edge-label=""
-      data-fits={listFittingSteps(edge.labelRoom)}
+      data-side={edge.labelSide}
       className={cn(
-        'pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-lg border px-2 py-[3px] text-center text-[12px] font-semibold whitespace-nowrap shadow-xs',
+        'fm-line-name pointer-events-none absolute z-10 rounded-md border px-1 py-[0.5px] text-center text-[12px] font-semibold whitespace-nowrap shadow-xs',
         isFaded ? FADED_EDGE_LABEL : EDGE_LABEL[tone],
       )}
-      style={{ left: edge.labelX, top: edge.labelY, lineHeight: `${LABEL_LINE_HEIGHT}px` }}
+      style={nameStyle(edge)}
     >
       {(edge.labelLines ?? [edge.label]).map((line, index) => (
         <div key={index}>{line}</div>

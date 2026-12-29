@@ -14,6 +14,7 @@ export interface SlotPlan {
 
 const SLOT_SPACING = 40
 const LINE_BESIDE_LABEL = 6
+const STACK_CLEARANCE = 2
 const LABEL_OVERHANG = 22
 const BELOW_EVERY_ROW = 1e6
 
@@ -44,7 +45,7 @@ function slotOffsets(count: number, trunkIndex: number, reach: number, widest: n
   return Array.from({ length: count }, (_, index) => (index - center) * spacing)
 }
 
-export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reach: number, labelScale = 1): SlotPlan {
+export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reach: number): SlotPlan {
   const claimsByCorridor = new Map<string, SlotClaim[]>()
   const exitSlots = new Map<string, EntrySlot>()
   const entrySlots = new Map<SideRoute, EntrySlot>()
@@ -78,8 +79,9 @@ export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reac
   for (const claims of claimsByCorridor.values()) {
     claims.sort((a, b) => a.origin - b.origin)
     const breadth = Math.max(SLOT_SPACING, ...claims.map((claim) => claim.breadth))
-    const widest = Math.max(SLOT_SPACING, Math.min((breadth / 2) * labelScale + LINE_BESIDE_LABEL, reach))
     const labelReach = Math.min(reach, Math.max(reach / 2, reach + LABEL_OVERHANG - breadth / 2))
+    const canStack = (claims.length - 1) * (breadth + STACK_CLEARANCE) <= labelReach * 2
+    const widest = Math.max(SLOT_SPACING, canStack ? breadth + STACK_CLEARANCE : breadth / 2 + LINE_BESIDE_LABEL)
     const offsets = slotOffsets(claims.length, claims.findIndex(({ isTrunk }) => isTrunk), labelReach, widest)
     const spacing = claims.length > 1 ? (offsets[1] ?? 0) - (offsets[0] ?? 0) : widest
     const laneCount = claims.length > 1 ? Math.ceil(breadth / spacing) : 1

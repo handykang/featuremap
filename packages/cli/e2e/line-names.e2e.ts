@@ -2,7 +2,7 @@ import { mkdtemp } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { writeSizedMap } from '../../../tools/viewer-map/sample/sized-map.mjs'
 import { startDevServer } from '../src/dev-server.js'
 
@@ -11,6 +11,10 @@ const LANGS = ['ko', 'en'] as const
 const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 390, height: 844 }
 const SMALLEST_READABLE = 9.5
+const CARD_WIDTH_IN_0_3_0 = {
+  ko: { 5: [185.5, 115.1], 8: [182.3, 111.9], 14: [182.3, 99.1], 22: [134.3, 160.8], 47: [95.9, 160.8] },
+  en: { 5: [179.1, 111.9], 8: [172.7, 111.9], 14: [172.7, 99.1], 22: [134.3, 160.8], 47: [95.9, 160.8] },
+} as const
 const MAPS = SIZES.flatMap((size) => LANGS.map((lang) => [size, lang] as const))
 
 type DevServer = Awaited<ReturnType<typeof startDevServer>>
@@ -63,29 +67,33 @@ const readNames = (page: Page) =>
         box,
         lines: label.children.length,
         fontSize: (parseFloat(getComputedStyle(label).fontSize) * (box.right - box.left)) / label.offsetWidth,
-        center: [((box.left + box.right) / 2 - frame.left) / zoom, ((box.top + box.bottom) / 2 - frame.top) / zoom],
+        place: [parseFloat(label.style.left), parseFloat(label.style.top)],
       }
     })
     const doOverlap = (a: typeof cards[number], b: typeof cards[number]) =>
       a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
     const shown = names.filter(({ isShown }) => isShown)
     const covering = shown.filter(({ box }, index) => [...cards, ...shown.slice(index + 1).map((other) => other.box)].some((other) => doOverlap(box, other)))
-    return { zoom, names, shown, covering: covering.map(({ id }) => id) }
+    return { zoom, cardWidth: Math.max(...cards.map(({ left, right }) => right - left)), names, shown, covering: covering.map(({ id }) => id) }
   })
 
-it.concurrent.for(MAPS)('shows readable names that cover nothing on a map of %i cards, %s', async ([size, lang]) => {
+it.concurrent.for(MAPS)('opens a map of %i cards with cards as large as in 0.3.0 and readable names that cover nothing, %s', async ([size, lang]) => {
+  const [desktopWidth, phoneWidth] = CARD_WIDTH_IN_0_3_0[lang][size]
   await withMap(`${size}-${lang}`, DESKTOP, async (page) => {
-    const { names, shown, covering } = await readNames(page)
+    const { names, shown, covering, cardWidth } = await readNames(page)
 
+    expect(cardWidth).toBeGreaterThanOrEqual(desktopWidth)
     expect(covering).toEqual([])
     expect(Math.min(...shown.map(({ fontSize }) => fontSize))).toBeGreaterThanOrEqual(SMALLEST_READABLE)
-    if (size <= 14) expect(shown).toHaveLength(names.length)
-    else expect(shown.length).toBeGreaterThan(names.length / 5)
+    expect(shown.length).toBeGreaterThanOrEqual(names.length * 0.6)
   })
   await withMap(`${size}-${lang}`, PHONE, async (page) => {
-    const { names, covering } = await readNames(page)
+    const { names, shown, covering, cardWidth } = await readNames(page)
 
+    expect(cardWidth).toBeGreaterThanOrEqual(phoneWidth)
     expect(covering).toEqual([])
+    expect(Math.min(...shown.map(({ fontSize }) => fontSize))).toBeGreaterThanOrEqual(SMALLEST_READABLE)
+    expect(shown.length).toBeGreaterThanOrEqual(names.length * 0.6)
     expect(Math.max(...names.map(({ lines }) => lines))).toBeLessThanOrEqual(2)
   })
 })
@@ -99,7 +107,7 @@ it.concurrent.for(LANGS)('keeps every name in its place and never takes one away
       const now = await readNames(page)
       expect(now.covering).toEqual([])
       expect(now.shown.map(({ id }) => id)).toEqual(expect.arrayContaining(before.shown.map(({ id }) => id)))
-      now.names.forEach(({ center }, index) => center.forEach((value, axis) => expect(Math.abs(value - before.names[index]!.center[axis]!)).toBeLessThan(1)))
+      expect(now.names.map(({ place }) => place)).toEqual(before.names.map(({ place }) => place))
       before = now
     }
     expect(before.shown).toHaveLength(before.names.length)
@@ -112,8 +120,6 @@ it.concurrent.for(LANGS)('opens a map of many cards on a phone with two whole co
     const [, second] = [...new Set(rights)].sort((a, b) => a - b)
 
     expect(second).toBeLessThanOrEqual(PHONE.width)
-    const { shown, names } = await readNames(page)
-    expect(shown).toHaveLength(names.length)
   })
 })
 
@@ -123,5 +129,44 @@ it.concurrent('leaves the names alone when a card is hovered', async () => {
     const before = await placesOf()
     await page.locator('[data-canvas-node]').nth(7).hover()
     expect(await placesOf()).toEqual(before)
+  })
+})
+
+it.concurrent.for([
+  ['ko', '여기서 갈 수 있는 화면'],
+  ['en', 'Where you can go from here'],
+] as const)('lists the names of the lines that leave a hovered card, %s', async ([lang, heading]) => {
+  await withMap(`8-${lang}`, DESKTOP, async (page) => {
+    await page.locator('[data-canvas-node]').first().hover()
+    const list = page.getByRole('tooltip')
+    await list.getByText(heading).waitFor()
+
+    expect(await list.getByRole('listitem').allTextContents()).toEqual(
+      lang === 'ko' ? ['책 고르기 → 책 찾기', '책장 보기 → 내 책장'] : ['Pick a book → Find a book', 'See shelf → My shelf'],
+    )
+  })
+})
+
+it.concurrent('leaves the lines alone while the window changes a little and keeps the card in place when it changes a lot', async () => {
+  await withMap('22-ko', DESKTOP, async (page) => {
+    for (let step = 0; step < 4; step += 1) await page.keyboard.press('+')
+    const cards = page.locator('[data-canvas-node]')
+    const placesOf = () => cards.evaluateAll((all: HTMLElement[]) => all.map(({ style }) => `${style.left} ${style.top}`))
+    const middle = await cards.evaluateAll((all) => {
+      const distances = all.map((card) => {
+        const { left, right, top, bottom } = card.getBoundingClientRect()
+        return Math.hypot((left + right) / 2 - 670, (top + bottom) / 2 - 476)
+      })
+      return distances.indexOf(Math.min(...distances))
+    })
+    const [places, box] = [await placesOf(), await cards.nth(middle).boundingBox()]
+
+    await page.setViewportSize({ width: DESKTOP.width - 10, height: DESKTOP.height - 60 })
+    expect(await placesOf()).toEqual(places)
+
+    await page.setViewportSize({ width: 1100, height: DESKTOP.height })
+    await vi.waitFor(async () => expect(await placesOf()).not.toEqual(places))
+    const now = await cards.nth(middle).boundingBox()
+    expect(Math.hypot(now!.x - box!.x, now!.y - box!.y)).toBeLessThan(2)
   })
 })

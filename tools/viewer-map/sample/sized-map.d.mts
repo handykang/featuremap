@@ -1,1 +1,6 @@
-export function writeSizedMap(folder: string, size: 5 | 8 | 14 | 22 | 47, lang: 'ko' | 'en'): Promise<string>
+import type { FeatureMap } from '@featuremap/schema/browser'
+
+export type MapSize = 5 | 8 | 14 | 22 | 47
+
+export function makeSizedMap(size: MapSize, lang: 'ko' | 'en'): FeatureMap
+export function writeSizedMap(folder: string, size: MapSize, lang: 'ko' | 'en'): Promise<string>
