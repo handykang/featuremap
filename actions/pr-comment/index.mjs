@@ -19837,6 +19837,7 @@ var FlowSchema = external_exports.object({
   title: TextSchema,
   subtitle: external_exports.string().optional(),
   group: external_exports.string().optional(),
+  starts: external_exports.array(KeySchema).min(1).optional(),
   cards: external_exports.array(CardSchema),
   edges: external_exports.array(EdgeSchema).default([])
 }).strict();
@@ -20008,6 +20009,11 @@ function validateFlows(flows, meta3) {
     const flowPath = `flows[${flowIndex}]`;
     const cardIds = new Set(flow.cards.map((card) => card.id));
     issues.push(...validateEdges(flow.edges, cardIds, surfaces, flowPath));
+    for (const [index, start] of (flow.starts ?? []).entries()) {
+      if (!cardIds.has(start)) {
+        issues.push({ path: `${flowPath}.starts[${index}]`, message: `card "${start}" does not exist in this flow` });
+      }
+    }
     for (const [cardIndex, card] of flow.cards.entries()) {
       const cardPath = `${flowPath}.cards[${cardIndex}]`;
       if (meta3 && card.surface && !surfaces.includes(card.surface)) {
@@ -20288,7 +20294,7 @@ async function loadFeatureMap(targetPath) {
 }
 
 // ../schema/dist/diff.js
-var FLOW_FIELDS = ["title", "subtitle", "group"];
+var FLOW_FIELDS = ["title", "subtitle", "group", "starts"];
 var CARD_FIELDS = ["title", "code", "subtitle", "kind", "cover", "note", "keywords", "surface", "position"];
 function stableStringify(value) {
   if (Array.isArray(value))
