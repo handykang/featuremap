@@ -112,7 +112,7 @@ const READER_READABLE_ZOOM = 0.6
 const SMALL_ZOOM = 0.6
 const TINY_ZOOM = 0.42
 const PHONE_MAX_STAGE_WIDTH = 640
-const TWO_COLUMNS_ROOM = 72
+const TWO_COLUMNS_MIN_ZOOM = 0.39
 const PHONE_START_ZOOM = 0.8
 const BUTTON_ZOOM_STEP = 0.12
 const WHEEL_ZOOM_STEP = 0.08
@@ -298,7 +298,8 @@ export function CanvasView({
 
   const frameTwoColumns = (): CanvasCamera => {
     const bounds = computeContentBounds(layout.lanes, layout)
-    const zoom = (stageSize.width - insets.left - insets.right) / (cardShape.width * 2 + TWO_COLUMNS_ROOM)
+    const [firstRight = 0, secondRight = firstRight] = [...new Set(layout.nodes.map(({ x, width }) => x + width))].sort((a, b) => a - b)
+    const zoom = Math.max((stageSize.width - insets.left - insets.right) / (secondRight - bounds.x), TWO_COLUMNS_MIN_ZOOM)
     return { zoom, x: insets.left - bounds.x * zoom, y: insets.top - bounds.y * zoom }
   }
 

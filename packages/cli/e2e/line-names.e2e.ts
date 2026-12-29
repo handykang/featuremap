@@ -106,6 +106,17 @@ it.concurrent.for(LANGS)('keeps every name in its place and never takes one away
   })
 })
 
+it.concurrent.for(LANGS)('opens a map of many cards on a phone with two whole columns, %s', async (lang) => {
+  await withMap(`22-${lang}`, PHONE, async (page) => {
+    const rights = await page.locator('[data-canvas-node]').evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().right)))
+    const [, second] = [...new Set(rights)].sort((a, b) => a - b)
+
+    expect(second).toBeLessThanOrEqual(PHONE.width)
+    const { shown, names } = await readNames(page)
+    expect(shown).toHaveLength(names.length)
+  })
+})
+
 it.concurrent('leaves the names alone when a card is hovered', async () => {
   await withMap('14-ko', DESKTOP, async (page) => {
     const placesOf = async () => (await readNames(page)).names.map(({ isShown, box }) => ({ isShown, box }))

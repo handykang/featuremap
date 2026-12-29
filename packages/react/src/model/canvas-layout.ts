@@ -35,6 +35,7 @@ const BAND_WIDTH_IN_CARDS = 5.75
 const LABEL_PADDING_X = 18
 const LABEL_PADDING_Y = 8
 const ROOMY_LABEL_SCALE: Record<FlowDirection, number> = { sideways: 2, downward: 2.5 }
+const ROOMY_DROP_LABEL_SCALE = 2
 const LABEL_LINES = 2
 const ONE_LINE_BELOW = 200
 const ONE_LINE_BESIDE = 120
@@ -278,6 +279,7 @@ export function computeCanvasLayout(
   const planWith = (labels: ReadonlyArray<readonly string[]>): EdgePlanInput => ({
     metrics,
     labelScale: ROOMY_LABEL_SCALE[direction],
+    dropLabelScale: ROOMY_DROP_LABEL_SCALE,
     lanes: flows.map((_, lane) => {
       const own = cards.filter((card) => card.lane === lane)
       return {

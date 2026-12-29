@@ -40,6 +40,7 @@ export interface LaneGrid {
 export interface EdgePlanInput {
   metrics: GridMetrics
   labelScale: number
+  dropLabelScale: number
   lanes: readonly LaneGrid[]
   cards: readonly GridCard[]
   edges: readonly EdgeRequest[]
@@ -212,7 +213,7 @@ function nextRowStart(
 }
 
 export function planRows(
-  { metrics, labelScale, lanes, cards }: EdgePlanInput,
+  { metrics, dropLabelScale, lanes, cards }: EdgePlanInput,
   columns: ColumnPlan,
   places: readonly LanePlace[],
 ): RowPlan {
@@ -260,7 +261,7 @@ export function planRows(
         minSize: isLast ? metrics.padBottom : metrics.rowGap,
         trackCount: tracks.count,
         before: emptyRoom(tracks, false),
-        after: labelledDrops.has(key) ? labelRoom((labelledDrops.get(key) ?? 0) * labelScale) : emptyRoom(tracks, isLast),
+        after: labelledDrops.has(key) ? labelRoom((labelledDrops.get(key) ?? 0) * dropLabelScale) : emptyRoom(tracks, isLast),
       })
       rowStarts.push(y)
       channels.push({ gap, tracks })
