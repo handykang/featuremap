@@ -32,8 +32,11 @@ Commands:
            [--from <card> --to <card> --action <text> --expected <text> [--given <text>]]
            (writes down what you just tried, with the current commit; --from and the rest also add a new scenario)
   dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
-  build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options]
-           [reader options]   (--checks shows what was tried on the cards; it does not work with --reader)
+  build    <path> [--out <dir>] [--flow <id>]... [--base <path>] [--title <text>] [--json] [--checks <file>]...
+           [checks options] [reader options]   (--flow builds only these flows;
+           --checks shows what was tried on the cards; it does not work with --reader)
+  build    <path> --single-file [--out <file.html>] [the same options, without --base]
+           (one HTML file with the images inside, to send to someone who opens it without a server or the internet)
   capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]]
            [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
   affected <path> [affected options] [--config <file>] [--json]   (cards whose agent.codeRefs changed on this branch)

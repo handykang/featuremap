@@ -4,16 +4,23 @@ import { fileURLToPath } from 'node:url'
 import { UsageError } from './io.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const CANDIDATES = [path.join(here, 'viewer'), path.join(here, '../dist/viewer')]
 
-export async function resolveViewerDir(): Promise<string> {
-  for (const candidate of CANDIDATES) {
+async function findBundle(folder: string, entry: string): Promise<string> {
+  for (const candidate of [path.join(here, folder), path.join(here, '../dist', folder)]) {
     try {
-      await access(path.join(candidate, 'index.html'))
+      await access(path.join(candidate, entry))
       return candidate
     } catch {
       continue
     }
   }
   throw new UsageError('viewer bundle not found. Run "pnpm build" in the featuremap monorepo first.')
+}
+
+export function resolveViewerDir(): Promise<string> {
+  return findBundle('viewer', 'index.html')
+}
+
+export function resolveSingleFileViewerDir(audience: 'developer' | 'reader'): Promise<string> {
+  return findBundle(`viewer-single-file/${audience}`, 'viewer.js')
 }

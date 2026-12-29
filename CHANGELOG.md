@@ -4,11 +4,20 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
-## Unreleased
+## 0.5.0 (2026-12-29)
+
+The whole map fits in one HTML file that opens with a double click, and `dev` no longer answers to unknown addresses.
 
 ### Before you upgrade
 
-- **`dev` answers only to the addresses it was opened with.** `localhost`, IP addresses after `--host 0.0.0.0`, and the name in `--host <name>` work as before. If you reach it through a tunnel, a proxy or a forwarded port, it may now answer 403: make that tool send `Host: localhost:<port of dev>`.
+Map files, capture configs and commands need no edits. The file format is the same as in 0.4.0.
+
+- **`dev` answers only to the addresses it was opened with.** `localhost`, IP addresses after `--host 0.0.0.0`, and the name in `--host <name>` work as before. If you reach it through a tunnel, a proxy or a forwarded port, it may now answer 403: make that tool send `Host: localhost:<port of dev>`. The same goes for `--host 0.0.0.0` when you open it by the name of the computer, such as `my-computer.local`: use the IP address, or start it with `--host <name>`.
+
+### Added
+
+- `build --single-file` puts the whole map into one HTML file. The person who gets it double-clicks it and needs no server, installation or internet. Add `--reader` before you send it outside the team: without it the file contains code paths and conditions.
+- `build --flow <id>` builds only the flows you name, as a folder or as one file.
 
 ### Fixed
 

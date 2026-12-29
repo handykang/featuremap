@@ -1,12 +1,15 @@
 {
   "name": "@featuremap/viewer",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Static viewer bundle shipped inside @featuremap/cli (featuremap dev / build)",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "pnpm run \"/^build:/\"",
+    "build:folder": "vite build",
+    "build:single-file": "vite build --config vite.single-file.config.ts --mode developer",
+    "build:single-file-reader": "vite build --config vite.single-file.config.ts --mode reader",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

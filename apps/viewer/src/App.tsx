@@ -10,7 +10,17 @@ import {
 import { formatIssue } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppButton } from './AppButton'
-import { DEV_EVENTS_URL, isDevMode, loadBundle, makeImageResolver, readerProps, type BundlePayload } from './bundle'
+import {
+  DEV_EVENTS_URL,
+  hasShareableAddress,
+  isDevMode,
+  loadBundle,
+  makeEmbeddedResolver,
+  makeImageResolver,
+  readerProps,
+  rememberInAddress,
+  type BundlePayload,
+} from './bundle'
 
 const present = window.__FEATUREMAP_PRESENT__
 const presentation = present
@@ -65,7 +75,10 @@ export function App() {
   }, [])
 
   const shown = payload?.ok ? payload : lastGood
-  const resolveImageUrl = useMemo(() => (shown ? makeImageResolver(shown.assetBase) : undefined), [shown])
+  const resolveImageUrl = useMemo(() => {
+    if (!shown) return undefined
+    return shown.files ? makeEmbeddedResolver(shown.files) : makeImageResolver(shown.assetBase)
+  }, [shown])
 
   const shownDocument = shown?.document
   const isPhone = useIsPhone()
@@ -77,8 +90,7 @@ export function App() {
   const syncUrl = useCallback(
     (state: ViewerLinkState) => {
       if (!shownDocument) return
-      const next = applyViewerLink(window.location.href, state, shownDocument, { defaultView })
-      if (next !== window.location.href) window.history.replaceState(null, '', next)
+      rememberInAddress(applyViewerLink(window.location.href, state, shownDocument, { defaultView }))
     },
     [shownDocument, defaultView],
   )
@@ -108,7 +120,7 @@ export function App() {
           {...(shown.reader ? readerProps(shown.reader, shown.document.meta) : {})}
           headerExtra={shown.reader?.button && <AppButton {...shown.reader.button} />}
           onLinkStateChange={syncUrl}
-          buildShareUrl={buildShareUrl}
+          buildShareUrl={hasShareableAddress() ? buildShareUrl : undefined}
         />
       ) : payload === null ? (
         <div className="p-6 text-sm text-muted-foreground">{LOADING_TEXT}</div>

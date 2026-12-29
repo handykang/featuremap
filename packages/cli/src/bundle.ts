@@ -12,6 +12,7 @@ import {
   type ShownChecks,
   type ValidationIssue,
 } from '@featuremap/schema'
+import { selectFlows, type LeftOut } from './flow-selection.js'
 
 export type ReaderTheme = 'light' | 'dark' | 'system'
 
@@ -28,11 +29,13 @@ export interface ReaderPayload {
 }
 
 export type BundlePayload =
-  | { ok: true; document: FeatureMapDocument; assetBase: string; title: string; reader?: ReaderPayload; checks?: ShownChecks }
+  | { ok: true; document: FeatureMapDocument; assetBase: string; files?: Record<string, string>; title: string; reader?: ReaderPayload; checks?: ShownChecks }
   | { ok: false; issues: ValidationIssue[] }
 
 export interface LoadedBundle {
   document: FeatureMapDocument
+  wholeDocument: FeatureMapDocument
+  leftOut: LeftOut
   root: string
   assets: string[]
   missingAssets: string[]
@@ -45,6 +48,7 @@ export interface UnconfirmedImages {
   unverified: number
 }
 
+const ONLINE_URL = /^(?:https?:)?\/\//i
 const EXTERNAL_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
 
 function* flowsOf(document: FeatureMapDocument): Iterable<Flow> {
@@ -58,17 +62,24 @@ export function isLocalImage(reference: string): boolean {
   return !EXTERNAL_URL.test(reference)
 }
 
-export function listLocalImages(flows: Iterable<Flow>): string[] {
+function listImages(flows: Iterable<Flow>): string[] {
   return [...flows].flatMap(({ cards }) =>
-    cards.flatMap(({ views }) =>
-      Object.values(views ?? {}).flatMap((view) => (view?.image && isLocalImage(view.image) ? [view.image] : [])),
-    ),
+    cards.flatMap(({ views }) => Object.values(views ?? {}).flatMap((view) => (view?.image ? [view.image] : []))),
   )
+}
+
+export function listLocalImages(flows: Iterable<Flow>): string[] {
+  return listImages(flows).filter(isLocalImage)
 }
 
 export function collectAssetReferences(document: FeatureMapDocument): string[] {
   const videos = (document.replays ?? []).map(({ video }) => video).filter(isLocalImage)
   return [...new Set([...listLocalImages(flowsOf(document)), ...videos])].sort()
+}
+
+export function listOnlineReferences(document: FeatureMapDocument): string[] {
+  const videos = (document.replays ?? []).map(({ video }) => video)
+  return [...new Set([...listImages(flowsOf(document)), ...videos])].filter((reference) => ONLINE_URL.test(reference)).sort()
 }
 
 export function assetName(reference: string): string {
@@ -96,8 +107,14 @@ export function countUnconfirmedImages({ flows }: FeatureMapDocument, columns: r
   return { rejected, unverified: images.length - rejected - verified }
 }
 
-export async function loadBundle(targetPath: string, isReader = false): Promise<LoadedBundle> {
-  const loaded = await loadFeatureMap(targetPath)
+export interface LoadOptions {
+  isReader?: boolean
+  flows?: readonly string[]
+}
+
+export async function loadBundle(targetPath: string, { isReader = false, flows = [] }: LoadOptions = {}): Promise<LoadedBundle> {
+  const wholeDocument = await loadFeatureMap(targetPath)
+  const { document: loaded, leftOut } = selectFlows(wholeDocument, flows)
   const document = isReader ? toReaderDocument(loaded) : loaded
   const { root } = await resolveTarget(targetPath)
   const assets: string[] = []
@@ -110,6 +127,8 @@ export async function loadBundle(targetPath: string, isReader = false): Promise<
   }
   return {
     document,
+    wholeDocument,
+    leftOut,
     root,
     assets,
     missingAssets,

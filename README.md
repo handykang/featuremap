@@ -146,7 +146,7 @@ The viewer fills its parent. For a full-screen page, give the parent `height: 10
 The Quick Start takes the newest code from `main`. For a project, use a release, so that nothing changes until you upgrade:
 
 ```sh
-git clone --branch v0.4.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.5.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -197,7 +197,8 @@ featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [checks options] [--format json|md]
 featuremap add-run  <path> --checks <file> --scenario <id> --result passed|failed|blocked --actual <text> [--reason <text>] [--environment <name>] [--build <label>] [--id <run id>] [--repo <folder>] [--from <card> --to <card> --action <text> --expected <text> [--given <text>]]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
-featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
+featuremap build    <path> [--out <dir>] [--flow <id>]... [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
+featuremap build    <path> --single-file [--out <file.html>] [--flow <id>]... [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
@@ -217,7 +218,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references. `--story` lists the cards of a saved story in step order, with the step number and column.
 
 - **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json` and `stories/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. By default only this computer can open it, at `127.0.0.1`, `localhost` or `[::1]` with the port it printed. To open it from a phone, pass `--host 0.0.0.0` and use the IP address of this computer; to open it by a name, pass `--host <name>`. Any other `Host` gets a 403, so a website cannot read your map through DNS rebinding. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
-- **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). With `--checks` it also shows [what was tried on each screen](#see-the-records-in-the-viewer). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
+- **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). With `--checks` it also shows [what was tried on each screen](#see-the-records-in-the-viewer). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build. `--flow <id>` builds only the flows you name. `--single-file` makes one HTML file instead; see [Send the map as one file](#send-the-map-as-one-file).
 - **add-run** writes down what you just tried on a screen. See [Add a run](#add-a-run).
 - **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
 - **affected** and **pr-table** find the screens a branch changes and put them in the pull request. See [Before you open a pull request](#before-you-open-a-pull-request).
@@ -241,6 +242,22 @@ The viewer reads `window.__FEATUREMAP_DATA__` if present, otherwise `./featurema
 featuremap diff examples/multi-file --from 1.1.0 --to current
 featuremap query examples/multi-file --who admin --format md
 ```
+
+## Send the map as one file
+
+```sh
+featuremap build featuremap --single-file --out map.html
+featuremap build featuremap --single-file --flow checkout --flow login --out checkout.html
+```
+
+The viewer, the images and the recordings are all inside `map.html`. The person who gets it double-clicks the file: no server, no installation, no internet. The default name is `featuremap.html`. An earlier export with the same name is replaced; any other file is not.
+
+- **Without `--reader` the file contains internal details** such as code paths, conditions and older versions. Add `--reader` before you give it to people outside the team. `--home` and `--button` then need a full address (`https://…`).
+- `--flow <id>` keeps only the flows you name. The other flows are left out of the older versions too, together with their images. A storyline, a replay or a check that also passes through another flow is left out as a whole, and the command tells you which. Version titles and summaries, column names and audiences belong to the whole map and stay.
+- The command prints the size. An image used twice is stored once. Above 100 MB it suggests `--flow`, because the file gets slow to open and mail programs refuse it much earlier.
+- An image the map names by a web address is not copied into the file. The command lists it, and it needs the internet.
+- **Copy link** is not shown when the file is opened from a disk, because the link would only work on that computer. **Copy Markdown** in the storyline preview is off for images inside the file; save or copy the PNG.
+- Mail and chat previews often do not run scripts. Open the file in a browser.
 
 ## Reader mode: show the map to your users
 
@@ -703,7 +720,7 @@ jobs:
           path: featuremap
 ```
 
-Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.4.0 --jq .sha`. `@v0.4.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
+Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.5.0 --jq .sha`. `@v0.5.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
 
 - **One comment.** Later pushes edit it. If the change is undone it says "No screen changes", and a pull request that touches no card gets no comment. Do not add a `paths` filter, or an undone change is never noticed.
 - **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt`, `shot`, `cover` and canvas positions do not. Cards whose text alone changed are listed without pictures.
