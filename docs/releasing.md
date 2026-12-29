@@ -28,7 +28,7 @@ Three numbers look alike and are separate:
    perl -pi -e 's/v0\.2\.0/v0.3.0/g' README.md README.ko.md llms.txt apps/web/public/llms.txt
    ```
 
-2. Add an entry at the top of `CHANGELOG.md` and `CHANGELOG.ko.md`: `## 0.3.0 (YYYY-MM-DD)`. Write what users notice, and start with "Before you upgrade". List only breaking changes you confirmed by running the earlier version or reading its code.
+2. Add an entry at the top of `CHANGELOG.md` and `CHANGELOG.ko.md`: `## 0.3.0 (YYYY-MM-DD)`. If there is an `Unreleased` section (`아직 안 나온 변경` in Korean), rename it to that. Write what users notice, and start with "Before you upgrade". List only breaking changes you confirmed by running the earlier version or reading its code.
 3. Run `pnpm build`, `pnpm typecheck`, `pnpm test` and `pnpm test:e2e`. Open a pull request and merge it.
 4. Wait until CI passes on the merge commit on `main`.
 5. Tag that commit and push the tag:
