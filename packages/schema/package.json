@@ -1,6 +1,6 @@
 {
   "name": "@featuremap/schema",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Zod schema, JSON Schema, loaders, diff and query engine for featuremap documents",
   "license": "MIT",
   "homepage": "https://featuremap.handykang.com/",
