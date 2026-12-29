@@ -1,4 +1,5 @@
 import { FeatureMapValidationError, VersionResolutionError, formatIssue } from '@featuremap/schema'
+import { addRunCommand } from './commands/add-run.js'
 import { affectedCommand } from './commands/affected.js'
 import { buildCommand } from './commands/build.js'
 import { captureCommand } from './commands/capture.js'
@@ -17,14 +18,19 @@ import { TOOL_VERSION } from './tool-version.js'
 export const USAGE = `featuremap <command> <path> [options]
 
 Commands:
-  validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [checks options] [--json]
-           (--repo also checks agent.codeRefs, --coverage counts the captured screens,
+  validate <path> [--repo <folder>] [--coverage [--config <file>]] [--checks <file>]... [checks options] [--json]
+           (--repo also checks agent.codeRefs, --coverage counts the captured screens and lists
+           the files of coverage.screens in the capture config that no card names,
            --checks also checks a file of scenarios and their runs, and lists runs older than the code)
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
   diff     <path> --from <v1> --to <v2|current> [--format md|json]
   query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>]
            [--checks <file>]... [checks options] [--format json|md]
            (--checks adds what was tried from each card, and the result)
+  add-run  <path> --checks <file> --scenario <id> --result passed|failed|blocked --actual <text> [--reason <text>]
+           [--environment <name>] [--build <label>] [--id <run id>] [--repo <folder>]
+           [--from <card> --to <card> --action <text> --expected <text> [--given <text>]]
+           (writes down what you just tried, with the current commit; --from and the rest also add a new scenario)
   dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
   build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options]
            [reader options]   (--checks shows what was tried on the cards; it does not work with --reader)
@@ -65,6 +71,7 @@ const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> =
   build: buildCommand,
   capture: (args, io) => captureCommand(args, io),
   affected: affectedCommand,
+  'add-run': addRunCommand,
   'pr-table': (args, io) => prTableCommand(args, io),
   record: (args, io) => recordCommand(args, io),
   video: videoCommand,

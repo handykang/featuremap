@@ -214,6 +214,31 @@ describe.concurrent('capture in a real browser', () => {
     expect(await byDefault.readShots()).toEqual(await withWaitFor.readShots())
   })
 
+  it('does not wait for lazy images that are cut off, and waits for one that shows in part', async () => {
+    const { writeMap, capture, readShots } = await makeWorkspace()
+    const waitForImage = `{ afterOpen: ({ page }) => page.locator('img').evaluate((image) => image.decode()) }`
+    await writeMap(
+      [
+        { id: 'clipped', path: '/clipped' },
+        { id: 'half', path: '/half-clipped' },
+        { id: 'loaded', path: '/half-clipped' },
+      ],
+      `{ cards: { loaded: ${waitForImage} } }`,
+    )
+
+    expect((await capture('--column', 'web')).statuses).toEqual(['saved', 'saved', 'saved'])
+
+    const shots = await readShots()
+    expect(shots['half-web.png']).toBe(shots['loaded-web.png'])
+  })
+
+  it('opens the page with the userAgent of the config', async () => {
+    const { writeMap, capture } = await makeWorkspace()
+    await writeMap([{ id: 'agent', path: '/agent' }], `{ stepTimeout: 2000, waitFor: 'text=Shop test browser', columns: { web: { userAgent: 'Shop test browser' } } }`)
+
+    expect((await capture()).statuses).toEqual(['saved', 'failed'])
+  })
+
   it('explains each failure and still captures the rest', async () => {
     const { writeMap, capture } = await makeWorkspace()
     await writeMap(
@@ -258,6 +283,31 @@ describe.concurrent('capture in a real browser', () => {
       { status: 'saved', image: 'shots/webp-web.webp' },
       { status: 'saved', image: 'shots/avif-web-2.png', unusedImage: 'shots/colors.avif' },
     ])
+  })
+
+  it('ignores a few pixels by maxDiffPixels in PNG, WebP and AVIF alike', async () => {
+    const { writeMap, writeConfig, capture, readShots, replaceImage } = await makeWorkspace()
+    const cards = [
+      { id: 'png', path: '/login', image: 'shots/png.png' },
+      { id: 'lossless', path: '/login', image: 'shots/lossless.webp' },
+      { id: 'lossy', path: '/slow', image: 'shots/lossy.png' },
+      { id: 'avif', path: '/colors', image: 'shots/avif.png' },
+    ]
+    const withDot = (width: number) =>
+      `{ maxDiffPixels: 12, afterOpen: ({ page }) => page.evaluate(() => {
+        document.body.insertAdjacentHTML('beforeend', '<i style="position:fixed;left:600px;top:500px;height:3px;width:${width}px;background:#123"></i>')
+      }) }`
+    await writeMap(cards, '{ maxDiffPixels: 12 }')
+    await capture('--column', 'web')
+    const lossyBytes = await toLossyWebp(Buffer.from((await readShots())['lossy.png']!, 'base64'))
+    await replaceImage('shots/lossy.png', 'shots/lossy.webp', lossyBytes)
+    await replaceImage('shots/avif.png', 'shots/colors.avif', await readFile(path.join(here, 'fixtures/colors.avif')))
+
+    const few = await capture('--column', 'web', '--config', await writeConfig('few.mjs', withDot(4)))
+    const more = await capture('--column', 'web', '--config', await writeConfig('more.mjs', withDot(5)))
+
+    expect(few.results.map((result) => 'ignored' in result && result.ignored?.pixels)).toEqual([12, 12, 12, 12])
+    expect(more.statuses).toEqual(['saved', 'saved', 'saved', 'saved'])
   })
 
   it('records that something was covered only when a selector found it on the screen', async () => {

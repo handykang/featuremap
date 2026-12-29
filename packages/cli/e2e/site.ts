@@ -57,8 +57,17 @@ const PAGES: Record<string, string> = {
     <form action="/editor"><input id="search" name="q"></form>
     <button onclick="document.title = JSON.stringify([...[...editor.children].map((block) => block.textContent.trim()), mail.lastElementChild.value, code.value, sent.textContent])">Done</button>`,
   ),
+  '/clipped': page(
+    `<style>div{position:relative;width:300px;height:200px} img{position:absolute;left:500px;top:20px;width:80px;height:80px}</style>
+    <div style="overflow:clip"><img loading="lazy" src="/image?clipped"></div><div style="clip-path:inset(0)"><img loading="lazy" src="/image?cut"></div>`,
+  ),
+  '/half-clipped': page(`<div style="width:300px;height:200px;overflow:clip"><img loading="lazy" src="/late-image" style="margin-left:260px;width:80px;height:80px"></div>`),
+  '/agent': page('<p id="agent"></p><script>agent.textContent = navigator.userAgent</script>'),
   '/login': page('<h1>로그인</h1>'),
 }
+
+const IMAGE = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="teal"/></svg>'
+const LATE_IMAGE_MS = 11_000
 
 export interface Site {
   url: string
@@ -77,6 +86,8 @@ export async function startSite(): Promise<Site> {
     if (pathname === '/') send(200, page(`<h1>${title.text}</h1>`))
     else if (pathname === '/detail') send(200, page(detail.html))
     else if (pathname === '/data') setTimeout(() => send(200, '다 불러왔어요'), 700)
+    else if (pathname === '/image') response.writeHead(200, { 'content-type': 'image/svg+xml' }).end(IMAGE)
+    else if (pathname === '/late-image') setTimeout(() => response.writeHead(200, { 'content-type': 'image/svg+xml' }).end(IMAGE), LATE_IMAGE_MS)
     else if (pathname === '/members') response.writeHead(302, { location: '/login' }).end()
     else if (PAGES[pathname]) send(200, PAGES[pathname])
     else send(404, page('없는 화면'))

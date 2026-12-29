@@ -8,15 +8,22 @@ export function seedRandom(): void {
   }
 }
 
-export function areFontsAndImagesReady(): boolean {
-  return (
-    document.fonts.status === 'loaded' &&
-    [...document.images].every((image) => {
-      const { top, bottom, left, right } = image.getBoundingClientRect()
-      const isOnScreen = bottom > 0 && right > 0 && top < window.innerHeight && left < window.innerWidth
-      return image.complete || !isOnScreen
+export async function areFontsAndImagesReady(): Promise<boolean> {
+  if (document.fonts.status !== 'loaded') return false
+  const loading = [...document.images].filter(({ complete }) => !complete)
+  if (loading.length === 0) return true
+  const places = await new Promise<IntersectionObserverEntry[]>((resolve) => {
+    const observer = new IntersectionObserver((entries) => {
+      observer.disconnect()
+      resolve(entries)
     })
-  )
+    for (const image of loading) observer.observe(image)
+  })
+  return places.every(({ isIntersecting, intersectionRect, boundingClientRect }) => {
+    const hasArea = boundingClientRect.width > 0 && boundingClientRect.height > 0
+    const isShown = isIntersecting && (!hasArea || (intersectionRect.width > 0 && intersectionRect.height > 0))
+    return !isShown
+  })
 }
 
 export function loadEveryImage(): boolean {

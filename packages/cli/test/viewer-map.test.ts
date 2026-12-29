@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { loadChecks, loadFeatureMap } from '@featuremap/schema'
+import { leaveOutNewScreens, readEarlierMap } from '../../../tools/viewer-map/earlier-screens.mjs'
 import { loadBundle } from '../src/bundle.js'
 import { loadCaptureConfig } from '../src/capture/config.js'
 import { planCaptures } from '../src/capture/plan.js'
@@ -63,5 +64,26 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
 
     expect(missingAssets).toEqual([])
     expect(assets).toHaveLength(6)
+  })
+})
+
+describe('the screens of the earlier viewer', () => {
+  const mapOf = (views: Record<string, Record<string, object | null>>) => ({
+    flows: [{ cards: Object.entries(views).map(([id, columns]) => ({ id, views: columns })) }],
+  })
+
+  it('leave out cards and columns that the earlier list does not have', () => {
+    const current = mapOf({ list: { desktop: { path: '/' }, phone: { path: '/' } }, checks: { desktop: { path: '/c' } } })
+
+    const { map, newScreens } = leaveOutNewScreens(current, mapOf({ list: { desktop: { path: '/old' } }, gone: { desktop: {} } }))
+
+    expect(map).toEqual(mapOf({ list: { desktop: { path: '/' }, phone: null }, checks: { desktop: null } }))
+    expect(newScreens).toEqual(['list · phone', 'checks · desktop'])
+  })
+
+  it('are all tried when there is no earlier list', async () => {
+    const current = mapOf({ list: { desktop: { path: '/' } } })
+
+    expect(leaveOutNewScreens(current, await readEarlierMap(path.join(viewerMap, 'nope.json')))).toEqual({ map: current, newScreens: [] })
   })
 })

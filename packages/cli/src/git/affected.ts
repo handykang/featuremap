@@ -8,18 +8,20 @@ import {
   type FeatureMapDocument,
   type ResolvedTarget,
 } from '@featuremap/schema'
-import { collectAssetReferences } from '../bundle.js'
+import { assetName, collectAssetReferences } from '../bundle.js'
 import { CAPTURE_CONFIG_FILE, type AffectedSettings, type SharedFiles } from '../capture/config.js'
 import { assertKnown } from '../capture/plan.js'
 import { DEFAULT_SHOTS_DIR } from '../capture/store.js'
 import {
   findBranchPoint,
   listChangedFiles,
+  listFilesAt,
   listPresentFiles,
   listTrackedFiles,
   locateInRepository,
   openOtherRepository,
   openRepository,
+  readFileAt,
   type Repository,
 } from './repository.js'
 
@@ -80,6 +82,8 @@ interface CodeState {
 }
 
 const REPO_HINT = 'if the code is in another repository, pass --repo <folder>'
+const IMAGE_EXTENSIONS = ['.png', '.webp', '.avif', '.jpg', '.jpeg']
+const ASSET_FIELDS = ['image', 'video']
 const LOCATION_IN_FILE = /(?:#.*|:[^/]*)$/
 
 function foldersDownTo(folder: string): string[] {
@@ -140,26 +144,51 @@ export function findAffectedCards(
 function recognizeMapFiles(document: FeatureMapDocument, { kind, entry }: ResolvedTarget, folder: string): (file: string) => boolean {
   const inMap = (name: string) => path.posix.join(folder, name)
   const files = new Set([path.basename(entry), CONFIG_FILE_NAME, CAPTURE_CONFIG_FILE, ...collectAssetReferences(document)].map(inMap))
+  const shotsFolder = `${inMap(DEFAULT_SHOTS_DIR)}/`
+  const isShot = (file: string) => file.startsWith(shotsFolder) && IMAGE_EXTENSIONS.includes(path.posix.extname(file).toLowerCase())
   const extensionsByFolder = new Map<string, readonly string[]>([
     [inMap(VERSIONS_DIR_NAME), ['.json']],
     [inMap(REPLAYS_DIR_NAME), ['.json', '.webm']],
-    [inMap(DEFAULT_SHOTS_DIR), ['.png', '.webp', '.avif', '.jpg', '.jpeg']],
     ...(kind === 'directory' ? [FLOWS_DIR_NAME, STORIES_DIR_NAME].map((name) => [inMap(name), ['.json']] as const) : []),
   ])
   return (file) =>
-    files.has(file) || extensionsByFolder.get(path.posix.dirname(file))?.includes(path.posix.extname(file)) === true
+    files.has(file) || isShot(file) || extensionsByFolder.get(path.posix.dirname(file))?.includes(path.posix.extname(file)) === true
 }
 
-async function openCode(repo: string | undefined, root: string, command: string): Promise<Repository> {
+async function listAssetsAt(repository: Repository, sha: string, { kind, entry }: ResolvedTarget, folder: string): Promise<string[]> {
+  const inMap = (name: string) => path.posix.join(folder, name)
+  const isPartOfMap = (file: string) =>
+    file === inMap(path.basename(entry)) ||
+    (kind === 'directory' && path.posix.dirname(file) === inMap(FLOWS_DIR_NAME) && path.posix.extname(file) === '.json')
+  const parts = (await listFilesAt(repository, sha)).filter(isPartOfMap)
+  const contents = await Promise.all(parts.map((file) => readFileAt(repository, sha, file)))
+  return contents.flatMap((content) => listNamedAssets(content.toString())).map((name) => inMap(assetName(name)))
+}
+
+function listNamedAssets(json: string): string[] {
+  const named: string[] = []
+  try {
+    JSON.parse(json, (key, value: unknown) => {
+      if (ASSET_FIELDS.includes(key) && typeof value === 'string') named.push(value)
+      return value
+    })
+  } catch {
+    return []
+  }
+  return named
+}
+
+export async function openCode(repo: string | undefined, root: string, command: string): Promise<Repository> {
   return repo === undefined ? openRepository(root, command, `\n${REPO_HINT}`) : openOtherRepository(repo, command)
 }
 
-function foldersOfCodeRefs(repository: Repository, mapFolder: string | null): string[] {
+export function foldersOfCodeRefs(repository: Repository, mapFolder: string | null): string[] {
   return mapFolder === null ? [repository.folder] : [repository.folder, mapFolder]
 }
 
 export interface CodeOfMap {
   repository: Repository
+  listCodeChangedSince: (sha: string) => Promise<string[]>
   findCardsChangedSince: (sha: string) => Promise<AffectedCards>
 }
 
@@ -180,9 +209,16 @@ export async function openCodeOfMap(
   const folders = foldersOfCodeRefs(repository, mapFolder)
   const isMapFile = mapFolder === null ? () => false : recognizeMapFiles(document, resolved, mapFolder)
 
+  const listCodeChangedSince = async (sha: string) => {
+    const [changed, earlierAssets] = await Promise.all([
+      listChangedFiles(repository, sha),
+      mapFolder === null ? [] : listAssetsAt(repository, sha, resolved, mapFolder),
+    ])
+    const notCode = new Set([...besideCode, ...earlierAssets])
+    return changed.filter((file) => !isMapFile(file) && !notCode.has(file))
+  }
   const findCardsChangedSince = async (sha: string) => {
-    const [changed, trackedFiles] = await Promise.all([listChangedFiles(repository, sha), listTrackedFiles(repository)])
-    const codeFiles = changed.filter((file) => !isMapFile(file) && !besideCode.has(file))
+    const [codeFiles, trackedFiles] = await Promise.all([listCodeChangedSince(sha), listTrackedFiles(repository)])
     const ignored = new Set([...(settings.ignore ?? []), ...values.ignore].flatMap((pattern) => filesOfCodeRef(pattern, folders, codeFiles)))
     return findAffectedCards(document, {
       folders,
@@ -191,7 +227,7 @@ export async function openCodeOfMap(
       shared,
     })
   }
-  return { repository, findCardsChangedSince }
+  return { repository, listCodeChangedSince, findCardsChangedSince }
 }
 
 async function locateFile(repository: Repository, file: string): Promise<string | null> {
