@@ -22,6 +22,8 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
       'canvas phone',
       'linked desktop',
       'linked phone',
+      'many-cards desktop',
+      'many-cards phone',
       'list desktop',
       'detail desktop',
       'reader desktop',

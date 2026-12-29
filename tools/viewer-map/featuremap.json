@@ -51,7 +51,10 @@
               "packages/react/src/components/SidebarNav.tsx",
               "packages/react/src/components/CardImage.tsx",
               "packages/react/src/components/badges.tsx",
-              "packages/react/src/components/CanvasMinimap.tsx"
+              "packages/react/src/components/CanvasMinimap.tsx",
+              "packages/react/src/model/canvas-layout.ts",
+              "packages/react/src/model/label-room.ts",
+              "packages/react/src/model/label-steps.ts"
             ]
           }
         },
@@ -75,6 +78,32 @@
               "packages/react/src/components/CanvasBoard.tsx",
               "packages/react/src/components/CanvasCardFace.tsx",
               "packages/react/src/model/linked-path.ts"
+            ]
+          }
+        },
+        {
+          "id": "many-cards",
+          "title": "카드가 많은 지도",
+          "subtitle": "14장을 한눈에 볼 때",
+          "position": {
+            "col": 3,
+            "row": 0
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/CanvasView.tsx",
+              "packages/react/src/components/CanvasBoard.tsx",
+              "packages/react/src/model/canvas-layout.ts",
+              "packages/react/src/model/label-room.ts",
+              "packages/react/src/model/label-steps.ts"
             ]
           }
         },
