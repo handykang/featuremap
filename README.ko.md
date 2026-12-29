@@ -191,10 +191,11 @@ node packages/cli/dist/bin.js validate <내 지도>
 `<path>` 는 JSON 파일 또는 `featuremap.config.json` 이 있는 디렉터리입니다.
 
 ```sh
-featuremap validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [checks options] [--json]
+featuremap validate <path> [--repo <folder>] [--coverage [--config <file>]] [--checks <file>]... [checks options] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [checks options] [--format json|md]
+featuremap add-run  <path> --checks <file> --scenario <id> --result passed|failed|blocked --actual <text> [--reason <text>] [--environment <name>] [--build <label>] [--id <run id>] [--repo <folder>] [--from <card> --to <card> --action <text> --expected <text> [--given <text>]]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
@@ -216,9 +217,11 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다. `--story` 는 저장한 스토리의 카드를 단계 순서대로, 단계 번호와 컬럼을 붙여 보여 줍니다.
 - **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json`, `stories/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다.
 - **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. `--checks` 를 붙이면 [화면마다 해 본 동작](#뷰어에서-기록-보기)도 보여 줍니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다.
+- **add-run**: 방금 화면에서 해 본 결과를 확인 기록 파일에 더합니다. [기록 더하기](#기록-더하기)를 보세요.
 - **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
 - **affected**, **pr-table**: 브랜치가 바꾼 화면을 찾아 PR 에 넣을 표를 만듭니다. [PR 을 열기 전에](#pr-을-열기-전에)를 보세요.
 - **record**, **video**: 흐름을 지도 위에서 재생합니다. [흐름 재생하기](#흐름-재생하기)를 보세요.
+- 어느 명령이든 `head` 로 넘기거나 출력을 일찍 닫아도 됩니다. 오류 없이 하던 일을 마치고 종료 코드도 그대로입니다.
 - **migrate**: [`flow-docs`](https://github.com/handykang/handy-skills) 의 `flows.json` 을 엄격한 featuremap 문서로 변환합니다. 기본 출력은 `featuremap.json` 하나이고 `--split` 이면 디렉터리(`featuremap.config.json`, `flows/*.json`, `versions/<v>.json`)를 씁니다. 변환 뒤 다시 검증하며, 손으로 확인할 항목을 리포트로 출력합니다. `--force` 없이는 기존 출력을 덮어쓰지 않습니다.
 
 ```sh
@@ -342,23 +345,46 @@ export default {
 | 설정 | 뜻 |
 | --- | --- |
 | `baseUrl`, `viewport`, `deviceScaleFactor`, `isMobile`, `locale`, `timezone`, `theme` | 화면을 여는 방법. `locale` 과 `timezone` 의 기본값은 `meta.lang` 을 따릅니다. |
+| `userAgent` | 화면과 서버가 보는 브라우저 이름. 적지 않으면 Chromium 의 이름을 씁니다. 화면 크기나 터치는 바뀌지 않으니 `viewport` 와 `isMobile` 로 정하세요. |
 | `now` | 화면이 보는 현재 시각. 기본값 `2026-01-01T03:00:00Z` |
 | `environment`, `build` | `shot` 에 적을 값. [스크린샷의 출처](#스크린샷의-출처)를 보세요. `environment` 는 전체나 열마다, `build` 는 설정 맨 위에만 적습니다. |
 | `beforeOpen`, `afterOpen` | 주소를 열기 전후의 준비 단계. Playwright 의 `page`, `context` 로 API 흉내, 로그인, 파일 고르기를 합니다. |
 | `waitFor` | 먼저 보여야 하는 요소 |
 | `mask`, `hide` | 회색으로 덮거나 숨길 요소. 지도, 광고, 알림, 자동으로 넘어가는 배너에 씁니다. |
+| `maxDiffPixels` | 이만큼의 픽셀까지는 달라도 같은 화면으로 봅니다. 기본값 0. [흔들리는 픽셀 몇 개 넘기기](#흔들리는-픽셀-몇-개-넘기기)를 보세요. |
 | `allowRedirect` | 다른 화면으로 옮겨 가도 허용. `/` → `/ko/` 같은 언어 주소는 항상 허용합니다. |
 | `stepTimeout` | Playwright 단계 하나를 기다리는 시간(밀리초). 기본값 10000, `record` 는 20000 |
 | `reducedMotion` | `'reduce'` 또는 `'no-preference'`. 정하지 않으면 `capture` 는 `reduce`, `record` 는 `no-preference` |
 | `concurrency` | 동시에 여는 카드 수. 기본값 3. 파일이나 DB 하나를 함께 쓰는 앱이면 1로 두세요. 설정 맨 위에만 적으며 `--concurrency` 가 이깁니다. |
 | `launchOptions` | Playwright 에 그대로 전달. 예: `{ channel: 'chrome' }`. 설정 맨 위에만 적습니다. |
 | `affected` | `--affected` 가 뺄 파일(`ignore`)과 공용 파일(`shared`). [PR 을 열기 전에](#pr-을-열기-전에)를 보세요. 설정 맨 위에만 적습니다. |
+| `coverage` | `validate --coverage` 가 볼 화면 파일의 위치. [카드가 없는 화면 찾기](#카드가-없는-화면-찾기)를 보세요. 설정 맨 위에만 적습니다. |
 
 지도 하나에 `capture` 를 여러 개 동시에 돌려도 됩니다. JSON 은 차례대로 씁니다.
 
 전체, `columns.<key>`, `cards.<id>` 에 적을 수 있고 더 자세한 쪽이 이깁니다. 준비 단계와 `mask`, `hide` 는 더해집니다. `cards.<id>` 에는 `path` 와 `skip` 도 쓸 수 있습니다. 다른 사이트 주소는 맵이 아니라 여기에 적었을 때만 엽니다.
 
-CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now` 부터 시작합니다. 초까지 보여 주는 화면은 `mask` 로 가리세요. 글꼴은 운영체제마다 달라서 같은 종류의 컴퓨터에서 찍어야 합니다. 새 이미지는 PNG 이고, 기존 `.webp` 는 무손실 WebP 로 유지합니다. 다만 GitHub 모바일 앱에서는 WebP 가 안 보일 수 있습니다. 설정 파일은 코드로 실행되니 믿을 수 없는 브랜치에서는 이 명령을 돌리지 마세요.
+CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now` 부터 시작합니다. 초까지 보여 주는 화면은 `mask` 로 가리세요. 글꼴은 운영체제마다 달라서 같은 종류의 컴퓨터에서 찍어야 합니다. 새 이미지는 카드의 `image` 에 적은 경로에 `.png` 나 `.webp`(무손실)로 저장하고, 다른 확장자면 오류를 냅니다. 경로를 적지 않으면 `shots/` 에 저장하며, 지도의 그림이 모두 WebP 면 WebP, 아니면 PNG 입니다. GitHub 모바일 앱에서는 WebP 가 안 보일 수 있습니다. 링크된 폴더를 거치더라도 저장소 밖으로 나가는 경로에는 쓰지 않습니다. 잘려서 보이지 않는 지연 로딩 그림은 기다리지 않습니다. 설정 파일은 코드로 실행되니 믿을 수 없는 브랜치에서는 이 명령을 돌리지 마세요.
+
+### 흔들리는 픽셀 몇 개 넘기기
+
+화면은 그대로인데 글자 테두리의 픽셀 몇 개가 달라질 때가 있습니다. `maxDiffPixels` 를 적으면 그런 화면을 바뀌지 않은 것으로 봅니다. 전체, 열, 카드마다 정할 수 있습니다.
+
+```js
+export default {
+  maxDiffPixels: 20,
+  cards: { chart: { maxDiffPixels: 200 } },
+}
+```
+
+```
+= home · web: unchanged, ignored 12 different pixels (0.0012% of the image, by up to 37 of 255)
+0 saved, 1 unchanged (1 with small differences that maxDiffPixels ignored), 0 skipped, 0 failed
+```
+
+- **작게 잡으세요.** 글자 하나가 바뀌어도 몇십 픽셀뿐일 수 있어서, 수를 크게 잡으면 진짜 변화가 가려집니다. 넘긴 차이는 모두 출력하고 `--json` 의 `ignored` 에도 넣습니다. 움직이는 부분을 알면 `mask` 를 먼저 쓰세요.
+- 언제나 저장된 그림과 비교하므로 작은 차이가 쌓이지 않습니다.
+- **AVIF, JPG, 손실 WebP 도 같은 기준입니다.** 압축하면 많은 픽셀이 달라져서 바로 비교할 수 없습니다. 그래서 `maxDiffPixels` 를 쓰는 동안 `capture` 가 압축하기 전 스크린샷을 지도 옆 `.featuremap-cache/` 에 둡니다. 이 폴더는 Git 에 올라가지 않고 내 컴퓨터에만 있으며 지워도 됩니다. 다른 컴퓨터처럼 원본이 없으면, 지문이 같지 않은 압축 이미지는 다시 찍습니다.
 
 ### 스크린샷의 출처
 
@@ -403,6 +429,27 @@ screens not captured: 2
 - 촬영률이 낮아도 오류가 아니므로 종료 코드는 0 입니다.
 
 `--json` 을 함께 쓰면 `coverage` 가 더해집니다: `cards`, `columns`, `images`(`files` 는 경로 기준, `distinct` 는 내용 기준, `reused`, `missingFiles`), `verification`(`shot.verification` 의 값), `missing`. `rate` 는 0~1 이고 화면이 없으면 `null` 입니다.
+
+### 카드가 없는 화면 찾기
+
+`--coverage` 는 카드를 세므로, 앱에는 있는데 카드가 없는 화면은 모릅니다. 화면 파일이 어디 있는지 적어 두면 어느 카드의 `agent.codeRefs` 에도 없는 파일을 알려 줍니다.
+
+```js
+// featuremap.capture.mjs
+export default {
+  coverage: { screens: ['src/pages/**/*.tsx'], ignore: ['**/*.test.tsx'] },
+}
+```
+
+```
+screen files: 11/12 named by the codeRefs of a card
+screen files that no card names: 1
+  src/pages/help.tsx
+```
+
+패턴은 [`codeRefs`](#pr-을-열기-전에) 와 같은 방식으로 적고, 새 파일도 봅니다. 프레임워크를 보고 짐작하지 않으므로 적지 않으면 결과가 전과 같습니다. 맞는 파일이 없는 패턴도 알려 줍니다. `--json` 에서는 `coverage.screenFiles`(`total`, `unlisted`, `unmatchedPatterns`)이고 종료 코드는 0 입니다. 코드가 다른 저장소에 있으면 `--repo <folder>` 를 붙이세요.
+
+`validate --coverage` 는 이 설정을 읽으려고 촬영 설정 파일을 코드로 실행하니 믿을 수 없는 브랜치에서는 쓰지 마세요. 설정을 읽지 못하면 그렇다고 알리고 이미지는 그대로 셉니다.
 
 ## 화면에서 해 본 동작 기록하기
 
@@ -458,6 +505,20 @@ scenarios with a run of their current version: 1/2 (1 passed, 0 failed, 0 blocke
 
 이 파일은 `validate`, `query`, `dev`, `build` 가 `--checks` 를 받았을 때만 읽습니다. 지도 옆에 두어도 되지만 `flows/`, `versions/`, `replays/`, `stories/` 안에는 두지 마세요. 그 안의 JSON 은 모두 지도의 일부로 읽습니다. 사람 이름이나 개인정보는 적지 마세요.
 
+### 기록 더하기
+
+JSON 을 손으로 쓰지 않아도 됩니다. 해 본 바로 뒤에 실행하세요.
+
+```sh
+featuremap add-run examples/multi-file --checks checks.json --scenario pay-with-saved-card --result passed --actual "The receipt opened"
+```
+
+- 시나리오의 현재 버전에 실행 기록을 더합니다. 시각, 새 `id`, 지금 커밋의 전체 SHA 를 자동으로 채웁니다. 예전 기록은 바꾸지 않고, 이미 있는 `--id` 는 거절합니다.
+- **커밋하지 않은 변경이 있으면 파일 이름을 알려 줍니다.** 기록은 더하지만, 적힌 커밋에는 그 변경이 없습니다.
+- `passed`, `failed`, `blocked` 가 아닌 결과, `--reason` 없는 `blocked`, 없는 카드나 시나리오는 거절하고 아무것도 쓰지 않습니다.
+- 새 시나리오면 `--from`, `--to`, `--action`, `--expected` 와 필요하면 `--given` 을 함께 적으세요. `--to` 가 없으면 같은 카드에 머무는 시나리오입니다. 파일이 없으면 만듭니다. 이미 있는 시나리오를 바꾸려면 `version` 을 올린 항목을 직접 더하세요.
+- 코드가 다른 저장소에 있으면 `--repo <folder>` 를 붙이세요. Git 커밋을 찾지 못하면 `commit` 없이 더하고 알려 줍니다. `--checks` 를 여러 번 쓰면 첫 파일에 적습니다.
+
 ### 해 본 뒤에 코드가 바뀌었는지
 
 지난달에 통과했어도 지난주에 코드가 바뀌었다면 믿기 어렵습니다. 실행에 그때의 커밋을 `commit` 으로 적으세요. 짧은 값이 아니라 `git rev-parse HEAD` 의 전체 값입니다. 커밋한 뒤에 해 보세요. 커밋하지 않은 코드로 해 보면 그 내용이 기록에 남지 않습니다.
@@ -498,7 +559,7 @@ featuremap capture featuremap --affected --base-url http://localhost:3000
 featuremap pr-table featuremap --image-url 'https://github.com/me/shop/blob/pr-screenshots/my-branch/{file}?raw=true' --out /tmp/pr-table
 ```
 
-- **`capture --affected`** 는 브랜치가 main 에서 갈라진 뒤 `codeRefs` 파일이 바뀐 카드만 찍습니다. 커밋하지 않은 파일과 새 파일도 봅니다. 브라우저 없이 목록만 보려면 `featuremap affected featuremap` 을 쓰세요. 기준 브랜치 이름이 다르면 `--since <ref>` 를 넣습니다.
+- **`capture --affected`** 는 브랜치가 main 에서 갈라진 뒤 `codeRefs` 파일이 바뀐 카드만 찍습니다. 커밋하지 않은 파일과 새 파일도 봅니다. 지도 파일과 지도의 그림(그 지점에서 쓰던 그림도)은 세지 않습니다. 브라우저 없이 목록만 보려면 `featuremap affected featuremap` 을 쓰세요. 기준 브랜치 이름이 다르면 `--since <ref>` 를 넣습니다.
 - **`pr-table`** 은 같은 지점의 스크린샷과 비교해 전후 이미지(PNG), PR 본문에 붙일 `table.md`, 표 전체를 한 장에 담은 `table.png` 를 만듭니다. 넓은 화면에서는 전후가 나란히, 휴대폰에서는 위아래로 놓입니다. 다시 저장했을 뿐 픽셀이 같은 이미지는 빼고, 바뀐 화면이 없으면 표를 만들지 않습니다.
 - **`pr-table --before <이전 지도>`** 는 Git 대신 지도의 다른 사본(이미지가 함께 있는 파일이나 폴더)과 비교합니다. 저장소 밖에 있는 지도에 쓰세요. `--since` 와 함께 쓸 수 없습니다.
 - **이미지는 직접 올립니다.** GitHub 이 읽을 수 있는 곳이면 어디든 됩니다. `--image-url` 에 올릴 주소를 적고 파일 이름 자리에 `{file}` 을 넣으세요.

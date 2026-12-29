@@ -191,10 +191,11 @@ Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.
 
 ```sh
-featuremap validate <path> [--repo <folder>] [--coverage] [--checks <file>]... [checks options] [--json]
+featuremap validate <path> [--repo <folder>] [--coverage [--config <file>]] [--checks <file>]... [checks options] [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
 featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
 featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [checks options] [--format json|md]
+featuremap add-run  <path> --checks <file> --scenario <id> --result passed|failed|blocked --actual <text> [--reason <text>] [--environment <name>] [--build <label>] [--id <run id>] [--repo <folder>] [--from <card> --to <card> --action <text> --expected <text> [--given <text>]]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> [--out <dir>] [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
@@ -217,9 +218,11 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 
 - **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json` and `stories/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
 - **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). With `--checks` it also shows [what was tried on each screen](#see-the-records-in-the-viewer). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build.
+- **add-run** writes down what you just tried on a screen. See [Add a run](#add-a-run).
 - **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
 - **affected** and **pr-table** find the screens a branch changes and put them in the pull request. See [Before you open a pull request](#before-you-open-a-pull-request).
 - **record** and **video** replay a flow on the map. See [Replay a flow](#replay-a-flow).
+- Any command can be piped into `head`, or have its output closed early. It finishes its work without an error and keeps its exit code.
 - **migrate** converts a [`flow-docs`](https://github.com/handykang/handy-skills) `flows.json` into a strict `featuremap` document. `meta.title` becomes `meta.name`, `cards[].access` becomes `cards[].conditions` (`state`→`when`, `from`→`where`, `task`→`what`, `blocked`→`ifBlocked`, `who` stays), column objects (`figma`, `web`, `app`, …) move into `cards[].views`, and `edges[]` are kept. The default output is one `featuremap.json`; `--split` writes a directory (`featuremap.config.json`, `flows/*.json`, `versions/<v>.json`). `--version` sets `meta.currentVersion` (default `1.0.0`). The result is re-validated before the command succeeds, and it prints a report with the converted counts and what to review by hand (dropped fields such as `meta.figma` or `cards[].same`, renamed duplicate card ids, dropped edges). It refuses to overwrite existing output without `--force`.
 
 ```sh
@@ -350,23 +353,46 @@ export default {
 | Setting | Meaning |
 | --- | --- |
 | `baseUrl`, `viewport`, `deviceScaleFactor`, `isMobile`, `locale`, `timezone`, `theme` | How the page is opened. `locale` and `timezone` default to `meta.lang`. |
+| `userAgent` | The browser name that the page and the server see. Left out, Chromium's own is used. Changing it does not change the size or touch; use `viewport` and `isMobile` for that. |
 | `now` | The time the page sees. Default `2026-01-01T03:00:00Z`. |
 | `environment`, `build` | What to write in `shot`. See [Where a screenshot came from](#where-a-screenshot-came-from). `environment` for everything or per column, `build` only for the whole config. |
 | `beforeOpen`, `afterOpen` | Steps before and after the address opens, with Playwright's `page` and `context`: mock an API, sign in, pick a file. |
 | `waitFor` | A selector that must be visible first. |
 | `mask`, `hide` | Selectors to cover with gray, or to leave out. Use them for maps, ads, toasts and carousels. |
+| `maxDiffPixels` | How many pixels may differ before a screen counts as changed. Default 0. See [Ignore a few unstable pixels](#ignore-a-few-unstable-pixels). |
 | `allowRedirect` | Accept a redirect to another page. A language prefix such as `/` → `/ko/` is always fine. |
 | `stepTimeout` | How long one Playwright step may take, in milliseconds. Default 10000, or 20000 in `record`. |
 | `reducedMotion` | `'reduce'` or `'no-preference'`. `capture` uses `reduce` unless you change it, `record` uses `no-preference`. |
 | `concurrency` | How many cards open at once. Default 3. Use 1 when the app keeps one shared state, such as a single file or database. Only for the whole config; `--concurrency` wins. |
 | `launchOptions` | Passed to Playwright, for example `{ channel: 'chrome' }`. Only for the whole config. |
 | `affected` | `ignore` and `shared` files for `--affected`. See [Before you open a pull request](#before-you-open-a-pull-request). Only for the whole config. |
+| `coverage` | Where your screen files are, for `validate --coverage`. See [Screens without a card](#screens-without-a-card). Only for the whole config. |
 
 You can run several `capture` commands on one map at the same time; they take turns writing the JSON.
 
 Set them for everything, per `columns.<key>` or per `cards.<id>`; the most specific wins, while steps, `mask` and `hide` add up. `cards.<id>` also takes `path` and `skip`. An address on another site opens only when it is written here, not in the map.
 
-CSS animations, `Math.random` and the text cursor are held still, and the clock starts at `now`. If a page prints seconds, `mask` them. Fonts differ between operating systems, so retake on the same kind of machine. New images are PNG; an existing `.webp` stays WebP (lossless), but the GitHub mobile app may not show WebP. The config file runs as code, so do not run this command on a branch you do not trust.
+CSS animations, `Math.random` and the text cursor are held still, and the clock starts at `now`. If a page prints seconds, `mask` them. Fonts differ between operating systems, so retake on the same kind of machine. A new image is saved at the `image` path you wrote on the card, as `.png` or `.webp` (lossless); another extension is an error. Without a path it goes to `shots/`, as WebP when every image of the map is WebP and as PNG otherwise. The GitHub mobile app may not show WebP. A path that leads outside the repository, also through a linked folder, is never written. Images that are loaded lazily and cut off from view are not waited for. The config file runs as code, so do not run this command on a branch you do not trust.
+
+### Ignore a few unstable pixels
+
+Sometimes the edges of letters differ by a few pixels although the screen is the same. `maxDiffPixels` lets such a screen count as unchanged. Set it for everything, per column or per card:
+
+```js
+export default {
+  maxDiffPixels: 20,
+  cards: { chart: { maxDiffPixels: 200 } },
+}
+```
+
+```
+= home · web: unchanged, ignored 12 different pixels (0.0012% of the image, by up to 37 of 255)
+0 saved, 1 unchanged (1 with small differences that maxDiffPixels ignored), 0 skipped, 0 failed
+```
+
+- **Keep it small.** One changed letter can be only a few dozen pixels, so a high number hides real changes. Every ignored difference is printed, and `--json` has it as `ignored`. Try `mask` first when you know which part moves.
+- The new screen is always compared with the saved one, so small differences do not add up over time.
+- **AVIF, JPG and lossy WebP follow the same limit.** Compression changes many pixels, so they are not compared directly: while `maxDiffPixels` is set, `capture` keeps the uncompressed screenshots in `.featuremap-cache/` next to the map. Git ignores that folder, it stays on your computer, and you can delete it. Without the original, for example on another computer, a compressed image is taken again unless its fingerprint is the same.
 
 ### Where a screenshot came from
 
@@ -411,6 +437,27 @@ screens not captured: 2
 - Low coverage is not an error, so the exit code stays 0.
 
 `--json` adds `coverage`: `cards`, `columns`, `images` (`files` by path, `distinct` by content, `reused`, `missingFiles`), `verification` (from `shot.verification`) and `missing`. `rate` goes from 0 to 1, or is `null` when there are no screens.
+
+### Screens without a card
+
+`--coverage` counts cards, so it cannot see a screen of your app that has no card. Write down where your screen files are, and it lists the ones that no `agent.codeRefs` names:
+
+```js
+// featuremap.capture.mjs
+export default {
+  coverage: { screens: ['src/pages/**/*.tsx'], ignore: ['**/*.test.tsx'] },
+}
+```
+
+```
+screen files: 11/12 named by the codeRefs of a card
+screen files that no card names: 1
+  src/pages/help.tsx
+```
+
+The patterns are written like [`codeRefs`](#before-you-open-a-pull-request), and new files count too. Nothing is guessed from your framework: without this setting the result is the same as before. A pattern that matches no file is reported. In `--json` it is `coverage.screenFiles` (`total`, `unlisted`, `unmatchedPatterns`), and the exit code stays 0. If the code is in another repository, add `--repo <folder>`.
+
+`validate --coverage` runs the capture config as code to read this setting, so do not use it on a branch you do not trust. If the config cannot be read, it says so and still counts the images.
 
 ## Record what you tried on a screen
 
@@ -466,6 +513,20 @@ scenarios with a run of their current version: 1/2 (1 passed, 0 failed, 0 blocke
 
 The file is read only when you pass `--checks`, by `validate`, `query`, `dev` and `build`. You can keep it next to the map, but not in `flows/`, `versions/`, `replays/` or `stories/`, where every JSON file is part of the map. Do not write names of people or personal data in it.
 
+### Add a run
+
+You do not have to write the JSON by hand. Right after you try something, run:
+
+```sh
+featuremap add-run examples/multi-file --checks checks.json --scenario pay-with-saved-card --result passed --actual "The receipt opened"
+```
+
+- It adds a run of the current scenario version with the time, a new `id` and the full SHA of the current commit. Earlier runs are never changed, and an `--id` that is taken is refused.
+- **If you have changes that are not committed, it names the files.** The run is still added, but its commit does not contain them.
+- It refuses a result other than `passed`, `failed` or `blocked`, `blocked` without `--reason`, and a card or scenario that does not exist. Then nothing is written.
+- For a new scenario, also pass `--from`, `--to`, `--action`, `--expected` and optionally `--given`. Without `--to` the scenario stays on its card. The file is created when it does not exist. To change a scenario that is already there, add the higher `version` by hand.
+- If the code is in another repository, pass `--repo <folder>`. Without a Git commit the run is added without `commit`, with a warning. When `--checks` is repeated, the run goes into the first file.
+
 ### Has the code changed since the run?
 
 A pass from last month says little if the code changed last week. Write the commit you tried in the run as `commit`: the full output of `git rev-parse HEAD`, not a short one. Commit your work before you try it, or the edits you had not committed are missing from the record.
@@ -506,7 +567,7 @@ featuremap capture featuremap --affected --base-url http://localhost:3000
 featuremap pr-table featuremap --image-url 'https://github.com/me/shop/blob/pr-screenshots/my-branch/{file}?raw=true' --out /tmp/pr-table
 ```
 
-- **`capture --affected`** takes only the cards whose `codeRefs` changed since the branch left the main branch. Unsaved and new files count too. `featuremap affected featuremap` lists the cards without opening a browser. If your main branch has another name, pass `--since <ref>`.
+- **`capture --affected`** takes only the cards whose `codeRefs` changed since the branch left the main branch. Unsaved and new files count too; the map itself and its images, now or at that point, do not. `featuremap affected featuremap` lists the cards without opening a browser. If your main branch has another name, pass `--since <ref>`.
 - **`pr-table`** compares the screenshots with that same point and writes the before and after images as PNG, `table.md` to paste into the pull request, and `table.png` with the whole table as one image. On a wide screen the two sides sit next to each other; on a phone they stack. An image that was saved again with the same pixels is left out, and nothing is written when no screen changed.
 - **`pr-table --before <earlier map>`** compares with another copy of the map instead of Git: a file or a folder, with its images. Use it for a map outside a repository. It cannot be combined with `--since`.
 - **Upload the images yourself**, anywhere GitHub can read them. `--image-url` is the address they will have, with `{file}` in place of the file name.
@@ -803,7 +864,7 @@ pnpm test:e2e    # capture and replay in a real browser: npx playwright install 
 pnpm viewer:table --since origin/main --out /tmp/viewer-table    # before and after of the viewer itself
 ```
 
-`pnpm viewer:table` is for a pull request that changes the viewer. It builds the viewer of the point where your branch began in a temporary worktree and the viewer of your working tree, opens the same sample map in both, and hands the screenshots to `pr-table --before`. It takes about a minute and also accepts `--image-url`. The screens are listed in [`tools/viewer-map`](tools/viewer-map): add a card there when the viewer gets a new screen. If the earlier viewer cannot open today's sample map, it shows its own.
+`pnpm viewer:table` is for a pull request that changes the viewer. It builds the viewer of the point where your branch began in a temporary worktree and the viewer of your working tree, opens the same sample map in both, and hands the screenshots to `pr-table --before`. It takes about a minute and also accepts `--image-url`. The screens are listed in [`tools/viewer-map`](tools/viewer-map): add a card there when the viewer gets a new screen. If the earlier viewer cannot open today's sample map, it shows its own. A screen that is not in the earlier list is not tried in the earlier viewer and reads as new.
 
 To release a new version, follow [docs/releasing.md](docs/releasing.md).
 

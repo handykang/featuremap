@@ -97,6 +97,23 @@ describe('featuremap affected', () => {
     expect((await affected(root)).unlinkedFiles).toEqual([])
   })
 
+  it('does not count the images that the map showed before, or the ones in folders under shots', async () => {
+    const withImage = (image: string) => singleFileMap([...CARDS, { id: 'home', title: 'Home', views: { web: { image } } }])
+    const { root, write, git } = await makeGitWorkspace({
+      'map/featuremap.json': withImage('pictures/home.png'),
+      'map/pictures/home.png': 'old',
+      'map/pictures/logo.png': 'part of the app',
+      'map/shots/web/unused.PNG': 'old',
+    })
+    git('rm', '--quiet', 'map/pictures/home.png')
+    await write('map/featuremap.json', withImage('pictures/home.webp'))
+    await write('map/pictures/home.webp', 'new')
+    await write('map/pictures/logo.png', 'new')
+    await write('map/shots/web/unused.PNG', 'new')
+
+    expect((await affected(path.join(root, 'map'))).unlinkedFiles).toEqual(['map/pictures/logo.png'])
+  })
+
   it('does not count the stories of a multi-file map as code', async () => {
     const { flows, ...config } = JSON.parse(singleFileMap(CARDS)) as { flows: unknown[] }
     const { root, write } = await makeGitWorkspace({

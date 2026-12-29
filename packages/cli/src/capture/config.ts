@@ -25,10 +25,12 @@ export interface CaptureSettings {
   locale?: string
   timezone?: string
   theme?: 'light' | 'dark'
+  userAgent?: string
   now?: string
   waitFor?: string
   mask?: string[]
   hide?: string[]
+  maxDiffPixels?: number
   allowRedirect?: boolean
   stepTimeout?: number
   reducedMotion?: 'reduce' | 'no-preference'
@@ -77,6 +79,11 @@ export interface AffectedSettings {
   shared?: SharedFiles[]
 }
 
+export interface CoverageSettings {
+  screens: string[]
+  ignore?: string[]
+}
+
 export interface CaptureConfig extends CaptureSettings {
   baseUrl?: string
   environment?: string
@@ -87,6 +94,7 @@ export interface CaptureConfig extends CaptureSettings {
   cards?: Record<string, CardCaptureSettings>
   replays?: Record<string, ReplayPlan>
   affected?: AffectedSettings
+  coverage?: CoverageSettings
 }
 
 export interface ResolvedSettings {
@@ -96,10 +104,12 @@ export interface ResolvedSettings {
   locale: string
   timezone: string
   theme: 'light' | 'dark'
+  userAgent: string | undefined
   now: string
   waitFor: string | undefined
   mask: string[]
   hide: string[]
+  maxDiffPixels: number
   allowRedirect: boolean
   stepTimeout: number | undefined
   reducedMotion: 'reduce' | 'no-preference' | undefined
@@ -120,10 +130,12 @@ const SettingsSchema = z
     locale: z.string().min(1),
     timezone: z.string().min(1),
     theme: z.enum(['light', 'dark']),
+    userAgent: z.string().regex(/^[\t\x20-\x7e]+$/, 'must be one line of plain letters, digits and signs'),
     now: z.iso.datetime({ offset: true, error: 'must be an ISO date-time such as 2026-01-01T12:00:00+09:00' }),
     waitFor: z.string().min(1),
     mask: z.array(z.string().min(1)),
     hide: z.array(z.string().min(1)),
+    maxDiffPixels: z.number().int().nonnegative(),
     allowRedirect: z.boolean(),
     stepTimeout: z.number().int().positive().max(LONGEST_TIMER_MS),
     reducedMotion: z.enum(['reduce', 'no-preference']),
@@ -165,6 +177,8 @@ const AffectedSettingsSchema = z
   })
   .strict()
 
+const CoverageSettingsSchema = z.object({ screens: NamesSchema, ignore: z.array(z.string().min(1)).optional() }).strict()
+
 const { environment: EnvironmentSchema, build: BuildSchema } = ShotSchema.shape
 
 const CaptureConfigSchema = SettingsSchema.extend({
@@ -179,6 +193,7 @@ const CaptureConfigSchema = SettingsSchema.extend({
     .optional(),
   replays: z.record(z.string().regex(/^[\p{L}\p{N}_-]+$/u, 'may only use letters, digits, "-" and "_"'), ReplayPlanSchema).optional(),
   affected: AffectedSettingsSchema.optional(),
+  coverage: CoverageSettingsSchema.optional(),
 }).strict()
 
 const DESKTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, isMobile: false }
@@ -239,10 +254,12 @@ export function resolveSettings(
     locale: pick('locale') ?? region.locale,
     timezone: pick('timezone') ?? region.timezone,
     theme: pick('theme') ?? 'light',
+    userAgent: pick('userAgent'),
     now: pick('now') ?? DEFAULT_NOW,
     waitFor: pick('waitFor'),
     mask: layers.flatMap((layer) => layer.mask ?? []),
     hide: layers.flatMap((layer) => layer.hide ?? []),
+    maxDiffPixels: pick('maxDiffPixels') ?? 0,
     allowRedirect: pick('allowRedirect') ?? false,
     stepTimeout: pick('stepTimeout'),
     reducedMotion: pick('reducedMotion'),

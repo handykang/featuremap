@@ -80,6 +80,79 @@ describe('validate --repo', () => {
   })
 })
 
+describe('validate --coverage with coverage.screens', () => {
+  const cards = [
+    { id: 'home', title: 'Home', agent: { codeRefs: ['src/pages/home.tsx:3'] } },
+    { id: 'orders', title: 'Orders', agent: { codeRefs: ['src/pages/orders/'] } },
+  ]
+  const makeShop = (coverage: object | undefined, extra = '') =>
+    makeGitWorkspace({
+      'map/featuremap.json': singleFileMap(cards),
+      'map/featuremap.capture.mjs': `${extra}\nexport default ${JSON.stringify({ coverage })}`,
+      'src/pages/home.tsx': 'home',
+      'src/pages/home.test.tsx': 'test',
+      'src/pages/orders/[id].tsx': 'order',
+      'src/pages/help.tsx': 'help',
+      'src/button.tsx': 'button',
+    })
+  const SCREENS = { screens: ['src/pages/**/*.tsx', 'src/views/*.vue'], ignore: ['**/*.test.tsx'] }
+
+  it('lists the screen files that no card names, new files included', async () => {
+    const { root, write } = await makeShop(SCREENS)
+    await write('src/pages/new.tsx', 'not added to Git yet')
+    const map = path.join(root, 'map/featuremap.json')
+
+    const text = await cli('validate', map, '--coverage')
+    const json = await cli('validate', map, '--coverage', '--json')
+
+    expect(text).toMatchObject({ code: 0, stderr: '' })
+    expect(text.stdout).toContain(
+      [
+        'screen files: 2/4 named by the codeRefs of a card',
+        'screen files that no card names: 2',
+        '  src/pages/help.tsx',
+        '  src/pages/new.tsx',
+        '! these coverage.screens patterns match no file: src/views/*.vue\n',
+      ].join('\n'),
+    )
+    expect(JSON.parse(json.stdout).coverage.screenFiles).toEqual({
+      total: 4,
+      unlisted: ['src/pages/help.tsx', 'src/pages/new.tsx'],
+      unmatchedPatterns: ['src/views/*.vue'],
+    })
+  })
+
+  it('reads the code from --repo and the settings from --config', async () => {
+    const { root } = await makeShop(SCREENS)
+    const own = await makeGitWorkspace({ 'featuremap.json': singleFileMap(cards) })
+
+    const config = path.join(root, 'map/featuremap.capture.mjs')
+    const { stdout } = await cli('validate', path.join(own.root, 'featuremap.json'), '--coverage', '--repo', root, '--config', config)
+
+    expect(stdout).toContain('screen files: 2/3 named')
+  })
+
+  it('says nothing about screen files when the config does not name them', async () => {
+    const { root } = await makeShop(undefined)
+
+    const { stdout, stderr } = await cli('validate', path.join(root, 'map/featuremap.json'), '--coverage')
+
+    expect(stdout + stderr).not.toContain('screen files')
+  })
+
+  it('still measures the images when the config cannot be read, and says so', async () => {
+    const { root } = await makeShop(SCREENS, `import 'a-package-that-is-not-installed'`)
+    const map = path.join(root, 'map/featuremap.json')
+
+    expect(await cli('validate', map, '--coverage')).toMatchObject({
+      code: 0,
+      stdout: expect.stringContaining('screens: 0/2'),
+      stderr: expect.stringMatching(/did not look for screens without a card.*a-package-that-is-not-installed/),
+    })
+    await expect(cli('validate', map, '--coverage', '--config', path.join(root, 'map/featuremap.capture.mjs'))).rejects.toThrow()
+  })
+})
+
 describe('validate', () => {
   it('passes for both bundled examples', async () => {
     expect((await cli('validate', path.join(examplesDir, 'multi-file'))).code).toBe(0)

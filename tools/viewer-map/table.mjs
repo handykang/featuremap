@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process'
-import { cp, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { leaveOutNewScreens, readEarlierMap } from './earlier-screens.mjs'
 import { makeSampleShop } from './sample/shop.mjs'
 import { writeSizedMap } from './sample/sized-map.mjs'
 
@@ -11,6 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const currentSource = path.resolve(here, '../..')
 const captureConfig = path.join(here, 'featuremap.capture.mjs')
 const SAMPLE_FILE = 'tools/viewer-map/sample/featuremap.json'
+const MAP_FILE = 'tools/viewer-map/featuremap.json'
 const VIEWER_ONLY = ['--filter', '@featuremap/cli...', 'run', 'build']
 
 const cliOf = (source) => path.join(source, 'packages/cli/dist/bin.js')
@@ -74,10 +76,18 @@ async function serve(source, sample, options = []) {
   return { url, stop }
 }
 
+async function listScreensToShoot(source, isEarlier) {
+  const current = JSON.parse(await readFile(path.join(currentSource, MAP_FILE), 'utf8'))
+  if (!isEarlier) return current
+  const { map, newScreens } = leaveOutNewScreens(current, await readEarlierMap(path.join(source, MAP_FILE)))
+  if (newScreens.length > 0) say(`these are not in the earlier list of screens, so they have no before image\n${newScreens.map((name) => `  - ${name}`).join('\n')}`)
+  return map
+}
+
 async function shootViewer({ source, sample, manyCards, folder, checksOptions, isEarlier = false }) {
   await mkdir(folder)
   const map = path.join(folder, 'featuremap.json')
-  await cp(path.join(here, 'featuremap.json'), map)
+  await writeFile(map, JSON.stringify(await listScreensToShoot(source, isEarlier), null, 2))
   const servers = []
   try {
     servers.push(await serve(source, sample))
