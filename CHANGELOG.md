@@ -4,6 +4,17 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## Unreleased
+
+### Before you upgrade
+
+- **`dev` answers only to the addresses it was opened with.** `localhost`, IP addresses after `--host 0.0.0.0`, and the name in `--host <name>` work as before. If you reach it through a tunnel, a proxy or a forwarded port, it may now answer 403: make that tool send `Host: localhost:<port of dev>`.
+
+### Fixed
+
+- `dev` refuses a request with an unknown `Host`, so a website cannot read your map and screenshots through DNS rebinding.
+- `dev --host ::1` prints an address that opens, `http://[::1]:4173`.
+
 ## 0.4.0 (2026-12-29)
 
 A zoomed-out map shows the action names on its lines, a flow can name its own Start cards, and `capture` puts up with a few unstable pixels.

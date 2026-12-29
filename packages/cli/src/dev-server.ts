@@ -1,12 +1,13 @@
 import { createReadStream } from 'node:fs'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import http from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { isIPv6, type AddressInfo } from 'node:net'
 import path from 'node:path'
 import { FeatureMapValidationError, formatIssue, resolveTarget, STORIES_DIR_NAME, type ValidationIssue } from '@featuremap/schema'
 import { renderIndexHtml, toReaderPage } from './index-html.js'
 import { collectAssetReferences, loadBundle, resolveAssetPath, toPayload, type BundlePayload } from './bundle.js'
 import { loadShownChecks, type ChecksRequest } from './checks.js'
+import { createHostCheck, describeRefusal } from './host-check.js'
 import { logoName, toReaderPayload, type ReaderOptions } from './reader-options.js'
 import { createSettledReload } from './settled-reload.js'
 import { resolveViewerDir } from './viewer-dir.js'
@@ -166,7 +167,13 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const initialPayload = reload.current()
   if (!initialPayload.ok) options.onReload?.(initialPayload)
 
-  const server = http.createServer((req, res) => {
+  let isAllowedHost: ReturnType<typeof createHostCheck> = () => false
+  let url = ''
+  const server = http.createServer({ requireHostHeader: false }, (req, res) => {
+    if (!isAllowedHost(req.headers.host)) {
+      res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end(describeRefusal(url))
+      return
+    }
     void handle(req, res).catch(() => {
       if (!res.headersSent) res.writeHead(500)
       res.end()
@@ -253,10 +260,12 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     }
   }
 
-  const address = server.address() as AddressInfo
+  const { address, port: openedPort } = server.address() as AddressInfo
+  url = `http://${isIPv6(options.host) ? `[${options.host}]` : options.host}:${openedPort}`
+  isAllowedHost = createHostCheck({ host: options.host, address, port: openedPort })
   return {
-    url: `http://${options.host}:${address.port}`,
-    port: address.port,
+    url,
+    port: openedPort,
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(timer)
