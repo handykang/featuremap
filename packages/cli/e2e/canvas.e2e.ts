@@ -127,6 +127,7 @@ it.concurrent('counts the checks up close, and only marks a problem with a shape
 
 it.concurrent('reads the same words to a screen reader when the map is small', async ({ expect, onTestFinished }) => {
   const page = await open(withChecks.url, DESKTOP, onTestFinished)
+  await cardOf(page, '영수증').getByText('이미지를 불러오지 못함').waitFor()
   const wordsOf = () => page.locator('.fm-world').ariaSnapshot()
   const before = await wordsOf()
   expect(before).toContain('A1')
