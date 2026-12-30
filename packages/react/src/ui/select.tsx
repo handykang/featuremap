@@ -26,6 +26,7 @@ const TRIGGER_RADIUS = 20;
 const PANEL_RADIUS = 16;
 const GAP = 8;
 const LIP = 8;
+const SCREEN_MARGIN = 8;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ITEM_VARIANTS: Variants = {
     hidden: (instant = false) => ({
@@ -341,12 +342,13 @@ export function SelectContent({ className, children }: SelectContentProps) {
         if (!present)
             return;
         const trigger = document.getElementById(ctx.triggerId);
-        if (!trigger)
+        const panel = panelRef.current;
+        if (!trigger || !panel)
             return;
         const sync = () => {
             const rect = trigger.getBoundingClientRect();
             setAnchor({
-                left: rect.left,
+                left: Math.max(SCREEN_MARGIN, Math.min(rect.left, window.innerWidth - SCREEN_MARGIN - panel.offsetWidth)),
                 width: rect.width,
                 top: rect.bottom,
                 bottom: window.innerHeight - rect.top,
@@ -357,6 +359,7 @@ export function SelectContent({ className, children }: SelectContentProps) {
         window.addEventListener("scroll", sync, true);
         const observer = new ResizeObserver(sync);
         observer.observe(trigger);
+        observer.observe(panel);
         return () => {
             window.removeEventListener("resize", sync);
             window.removeEventListener("scroll", sync, true);
@@ -423,10 +426,11 @@ export function SelectContent({ className, children }: SelectContentProps) {
 export interface SelectItemProps {
     value: string;
     disabled?: boolean;
+    lang?: string;
     className?: string;
     children: ReactNode;
 }
-export function SelectItem({ value, disabled = false, className, children, }: SelectItemProps) {
+export function SelectItem({ value, disabled = false, lang, className, children, }: SelectItemProps) {
     const ctx = useSelectContext("SelectItem");
     const { activeId, glide, setActive } = useContext(ActiveOptionContext);
     const selected = ctx.value === value;
@@ -443,7 +447,7 @@ export function SelectItem({ value, disabled = false, className, children, }: Se
         }} onClick={(event) => ctx.select(value, event.detail === 0)} className={cn(MENU_ITEM_CLASS, "justify-between gap-2 text-foreground", "disabled:pointer-events-none disabled:opacity-50", className)}>
         
         {active && !disabled ? (<MenuItemHighlight layoutId={`${ctx.listId}-highlight`} reduce={ctx.reduce} instant={!glide}/>) : null}
-        <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-2" lang={lang}>{children}</span>
         {selected ? <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0"/> : null}
       </button>
     </motion.div>);

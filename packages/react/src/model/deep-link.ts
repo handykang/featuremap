@@ -1,5 +1,6 @@
-import type { FeatureMapDocument } from '@featuremap/schema/browser'
+import type { FeatureMapDocument, Language } from '@featuremap/schema/browser'
 import type { ViewerMode } from '../components/TopControlBar'
+import { resolveViewerLanguage } from './language'
 import {
   getDefaultCompareBaseVersion,
   listComparableBaseVersions,
@@ -22,6 +23,7 @@ export interface ViewerLinkState {
   isStorylineOpen?: boolean
   replayId?: string | null
   columnKey?: string | null
+  language?: Language
 }
 
 export interface ViewerLinkDefaults {
@@ -38,6 +40,7 @@ export interface ViewerLinkDefaults {
   defaultStorylineOpen?: boolean
   defaultReplayId?: string
   defaultColumnKey?: string
+  language?: Language
 }
 
 const OWNED_PARAMS = [
@@ -56,6 +59,7 @@ const OWNED_PARAMS = [
   'replay',
   'column',
 ] as const
+const LANGUAGE_PARAM = 'lang'
 const VIEWS: readonly ViewerMode[] = ['canvas', 'list']
 const TRUTHY_FLAGS = new Set(['1', 'true'])
 
@@ -114,16 +118,23 @@ function resolveStoryline(document: FeatureMapDocument, params: URLSearchParams,
 
 export interface ParseViewerLinkOptions {
   defaultView?: ViewerMode
+  savedLanguage?: string | null
 }
 
 function impliedView(isReplaying: boolean, defaultView: ViewerMode = 'canvas'): ViewerMode {
   return isReplaying ? 'canvas' : defaultView
 }
 
+function resolveLanguage(document: FeatureMapDocument, wanted: ReadonlyArray<string | null>): Pick<ViewerLinkState, 'language'> {
+  const { choices } = resolveViewerLanguage(document, null)
+  if (choices.length === 0) return {}
+  return { language: resolveViewerLanguage(document, wanted.find((language) => choices.some((choice) => choice === language))).language }
+}
+
 export function parseViewerLink(
   search: string,
   document: FeatureMapDocument,
-  { defaultView }: ParseViewerLinkOptions = {},
+  { defaultView, savedLanguage = null }: ParseViewerLinkOptions = {},
 ): ViewerLinkState {
   const params = new URLSearchParams(search)
   const requestedFlow = params.get('flow')
@@ -147,6 +158,7 @@ export function parseViewerLink(
     ...storyline,
     ...(replayId !== undefined ? { replayId } : {}),
     ...(columnKey !== undefined ? { columnKey } : {}),
+    ...resolveLanguage(document, [params.get(LANGUAGE_PARAM), savedLanguage]),
   }
 }
 
@@ -164,6 +176,7 @@ export function toViewerDefaults(state: ViewerLinkState): ViewerLinkDefaults {
     ...(state.isStorylineOpen ? { defaultStorylineOpen: true } : {}),
     ...(state.replayId ? { defaultReplayId: state.replayId } : {}),
     ...(state.columnKey ? { defaultColumnKey: state.columnKey } : {}),
+    ...(state.language ? { language: state.language } : {}),
   }
 }
 
@@ -197,6 +210,7 @@ export function applyViewerLink(
   }
   if (state.replayId) url.searchParams.set('replay', state.replayId)
   if (state.columnKey) url.searchParams.set('column', state.columnKey)
+  if (state.language) url.searchParams.set(LANGUAGE_PARAM, state.language)
   return url.toString()
 }
 
@@ -213,6 +227,7 @@ export function isSameLinkState(a: ViewerLinkState, b: ViewerLinkState): boolean
     (a.storylineStep ?? null) === (b.storylineStep ?? null) &&
     (a.isStorylineOpen ?? false) === (b.isStorylineOpen ?? false) &&
     (a.replayId ?? null) === (b.replayId ?? null) &&
-    (a.columnKey ?? null) === (b.columnKey ?? null)
+    (a.columnKey ?? null) === (b.columnKey ?? null) &&
+    a.language === b.language
   )
 }

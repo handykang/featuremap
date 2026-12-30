@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Switch } from '../ui/switch'
 import { ThemeToggle } from '../ui/theme-toggle'
 import { Tooltip } from '../ui/tooltip'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useTheme } from '../lib/theme'
 import { cn } from '../lib/utils'
@@ -30,6 +31,7 @@ export interface TopControlBarProps {
   onOpenSidebar: () => void
   brandLink?: BrandLink
   coverSelect?: ReactNode
+  languageSelect?: ReactNode
   headerExtra?: ReactNode
   shareAction?: ReactNode
 }
@@ -51,6 +53,7 @@ export function TopControlBar({
   onOpenSidebar,
   brandLink,
   coverSelect,
+  languageSelect,
   headerExtra,
   shareAction,
 }: TopControlBarProps) {
@@ -74,15 +77,15 @@ export function TopControlBar({
         <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border-strong" />
         <nav aria-label={t('breadcrumb')} className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-[13px] font-medium text-muted-foreground whitespace-nowrap" title={meta.name}>
-            {meta.name}
+            <MapText>{meta.name}</MapText>
           </span>
           <span className="hidden text-border-strong 2xl:inline">/</span>
           <span className="hidden truncate text-[13px] font-medium text-muted-foreground 2xl:inline">
-            {activeGroupLabel}
+            <MapText>{activeGroupLabel}</MapText>
           </span>
           <span className="text-border-strong">/</span>
           <span className="truncate text-[13px] font-semibold text-foreground whitespace-nowrap">
-            {activeFlowLabel}
+            <MapText>{activeFlowLabel}</MapText>
           </span>
         </nav>
       </div>
@@ -130,7 +133,7 @@ export function TopControlBar({
             )}
           >
             <GitCompareArrows className="size-3.5 text-muted-foreground" />
-            {t('diff')}
+            <span className={cn(languageSelect && 'max-md:hidden')}>{t('diff')}</span>
           </span>
 
           {isDiffEnabled && canCompare && baseVersion && (
@@ -167,6 +170,7 @@ export function TopControlBar({
       </div>
 
       <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+        {languageSelect}
         {headerExtra}
         {shareAction}
         <button

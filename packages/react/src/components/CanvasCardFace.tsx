@@ -3,6 +3,7 @@ import { AppWindow, BookOpen, Camera, Layers, Minus, Pencil, Plus, type LucideIc
 import { useState, type ReactNode } from 'react'
 import { useCoverChoice } from '../lib/cover'
 import { useFailedImages } from '../lib/hooks/use-failed-images'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
@@ -70,7 +71,7 @@ export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurren
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">{tags}</div>
               {marks}
             </div>
-            <CardTitle title={card.title} className="line-clamp-4 break-keep" />
+            <CardTitle title={card.title} className="line-clamp-4 keep-words" />
             {details}
           </div>
         </div>
@@ -87,7 +88,7 @@ export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurren
           <div className={cn('min-w-0', isCurrent && 'relative group-data-[small]/world:static has-data-card-details:-top-1')}>
             <CardTitle
               title={card.title}
-              className={cn('line-clamp-1 break-all', isCurrent ? 'leading-[1.1]' : 'group-data-[zoom=near]/world:line-clamp-2 group-data-[zoom=near]/world:break-keep')}
+              className={cn('line-clamp-1 break-all', isCurrent ? 'leading-[1.1]' : 'group-data-[zoom=near]/world:line-clamp-2 group-data-[zoom=near]/world:keep-words')}
             />
             {details}
           </div>
@@ -111,7 +112,7 @@ function CardTitle({ title, className }: { title: string; className: string }) {
         className,
       )}
     >
-      {title}
+      <MapText>{title}</MapText>
     </span>
   )
 }
@@ -198,7 +199,7 @@ function Screen({ meta, card, className, resolveImageUrl }: ScreenProps) {
     return <Placeholder reason={cover.status === 'image' ? undefined : cover.status} note={card.subtitle} className={frame} />
   }
   const src = resolveImageUrl(cover.image)
-  if (hasFailed(src)) return <ImageFailed className={cn(frame, 'px-3 break-keep text-(length:--fm-tag) [&>svg]:size-8')} />
+  if (hasFailed(src)) return <ImageFailed className={cn(frame, 'px-3 keep-words text-(length:--fm-tag) [&>svg]:size-8')} />
   return (
     <img
       data-card-screen=""
@@ -233,7 +234,7 @@ function Placeholder({ reason, note, className }: { reason: NoImageReason | unde
     >
       <Icon aria-hidden className="size-8" strokeWidth={1.75} />
       {reason && <span className="text-(length:--fm-tag) leading-tight font-semibold">{t(reason)}</span>}
-      {isGuide && note && <span className="line-clamp-2 text-[13px] leading-snug group-data-[small]/world:sr-only">{note}</span>}
+      {isGuide && note && <span className="line-clamp-2 text-[13px] leading-snug group-data-[small]/world:sr-only"><MapText>{note}</MapText></span>}
     </div>
   )
 }

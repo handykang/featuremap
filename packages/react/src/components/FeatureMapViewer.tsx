@@ -1,4 +1,4 @@
-import type { Card, FeatureMapDocument, Replay, ShownChecks } from '@featuremap/schema/browser'
+import { localizeMap, toReaderDocument, type Card, type FeatureMapDocument, type Replay, type ShownChecks } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { buildSearchEntries, filterFlowsForView, withRemovedCards } from '../model/filter'
 import {
@@ -27,6 +27,7 @@ import {
   type StoryPlace,
 } from '../model/story-flow'
 import type { StoryStep } from '../model/storyline'
+import { resolveViewerLanguage } from '../model/language'
 import type { Language } from '../model/viewer-text'
 import { acceptsCanvasShortcut, isStorylineShortcut } from '../model/canvas-shortcuts'
 import { ChecksProvider } from '../lib/checks'
@@ -34,8 +35,10 @@ import { CoverColumnProvider } from '../lib/cover'
 import { useStoryline, type StoryPicking } from '../lib/hooks/use-storyline'
 import { useReplaySession, type ReplayControls } from '../lib/hooks/use-replay-session'
 import { useThemeSetting, type ThemeSetting } from '../lib/hooks/use-theme-setting'
+import { useLanguage } from '../lib/hooks/use-language'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
-import { LocaleProvider, useLocale } from '../lib/i18n'
+import { LocaleProvider } from '../lib/i18n'
+import { FallbackTextsProvider } from '../lib/map-text'
 import { ThemeProvider, type ThemeMode } from '../lib/theme'
 import { UI_MESSAGES } from '../lib/ui-messages'
 import { cn } from '../lib/utils'
@@ -46,6 +49,7 @@ import { Brand, type BrandLink } from './Brand'
 import { CanvasView, type CardRequest } from './CanvasView'
 import { CoverColumnSelect } from './CoverColumnSelect'
 import { DetailDrawer } from './DetailDrawer'
+import { LanguageSelect } from './LanguageSelect'
 import { ListView } from './ListView'
 import { ReaderShell } from './ReaderShell'
 import { SearchPalette } from './SearchPalette'
@@ -86,10 +90,18 @@ export interface FeatureMapViewerProps {
   onLinkStateChange?: (state: ViewerLinkState) => void
   buildShareUrl?: (state: ViewerLinkState) => string
   onReplayReady?: (controls: ReplayControls) => void
+  onLanguageChange?: (language: Language) => void
   keyboardShortcuts?: boolean
   edgeStyle?: EdgeStyle
 }
 
+export interface LocalizedShellProps {
+  sourceDocument: FeatureMapDocument
+  languageChoices: readonly Language[]
+  onPickLanguage: (language: Language) => void
+}
+
+const ICON_ONLY_ON_PHONE = 'max-md:[&>span:last-child]:hidden'
 const NO_STORY: readonly string[] = []
 const NO_REMOVED_CARDS: ReadonlyMap<string, Card[]> = new Map()
 
@@ -109,6 +121,9 @@ function findCardSelection(
 
 function ViewerShell({
   document,
+  sourceDocument,
+  languageChoices,
+  onPickLanguage,
   checks,
   defaultView = 'canvas',
   defaultDiffEnabled = false,
@@ -135,9 +150,9 @@ function ViewerShell({
   onReplayReady,
   keyboardShortcuts = true,
   edgeStyle = 'orthogonal',
-}: Omit<FeatureMapViewerProps, 'isReader' | 'language' | 'theme' | 'defaultTheme' | 'logoUrl'>) {
+}: Omit<FeatureMapViewerProps, 'isReader' | 'language' | 'onLanguageChange' | 'theme' | 'defaultTheme' | 'logoUrl'> & LocalizedShellProps) {
   const t = useViewerText()
-  const { locale } = useLocale()
+  const language = useLanguage()
   const effectiveNow = useMemo(() => now ?? new Date(), [now])
   const versionOptions = useMemo(() => listVersionOptions(document), [document])
 
@@ -163,20 +178,20 @@ function ViewerShell({
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [columnKey, setColumnKey] = useState<string | null>(defaultColumnKey ?? null)
 
-  useEffect(() => setColumnKey(defaultColumnKey ?? null), [document, defaultColumnKey])
+  useEffect(() => setColumnKey(defaultColumnKey ?? null), [sourceDocument, defaultColumnKey])
 
   useEffect(() => {
-    const nextTarget = defaultTargetVersion ?? document.meta.currentVersion
+    const nextTarget = defaultTargetVersion ?? sourceDocument.meta.currentVersion
     setTargetVersion(nextTarget)
-    setBaseVersion(defaultBaseVersion ?? getDefaultCompareBaseVersion(document, nextTarget))
+    setBaseVersion(defaultBaseVersion ?? getDefaultCompareBaseVersion(sourceDocument, nextTarget))
     setSelectedFlowId(openingFlowId)
-    setSelection(findCardSelection(document, defaultSelectedCardId, defaultStorylineStep))
+    setSelection(findCardSelection(sourceDocument, defaultSelectedCardId, defaultStorylineStep))
     setSelectedAudience(null)
     setOnlyChanged(false)
     setProblemFilterOn(false)
-  }, [document, defaultTargetVersion, defaultBaseVersion, openingFlowId, defaultSelectedCardId, defaultStorylineStep])
+  }, [sourceDocument, defaultTargetVersion, defaultBaseVersion, openingFlowId, defaultSelectedCardId, defaultStorylineStep])
 
-  useEffect(() => setSavedPreviewRequested(defaultStorylineOpen), [document, defaultStorylineOpen])
+  useEffect(() => setSavedPreviewRequested(defaultStorylineOpen), [sourceDocument, defaultStorylineOpen])
 
   const comparableBaseVersions = useMemo(
     () => listComparableBaseVersions(document, targetVersion),
@@ -184,8 +199,8 @@ function ViewerShell({
   )
 
   const viewModel = useMemo(
-    () => buildVersionViewModel(document, targetVersion, baseVersion, isDiffEnabled),
-    [document, targetVersion, baseVersion, isDiffEnabled],
+    () => buildVersionViewModel(document, targetVersion, baseVersion, isDiffEnabled, sourceDocument),
+    [document, targetVersion, baseVersion, isDiffEnabled, sourceDocument],
   )
 
   const savedStories = useMemo(
@@ -220,7 +235,7 @@ function ViewerShell({
   useEffect(() => {
     restore(JSON.parse(defaultStoryKey) as string[], defaultStoryOpen)
     setCardRequest(null)
-  }, [document, defaultStoryKey, defaultStoryOpen, restore])
+  }, [sourceDocument, defaultStoryKey, defaultStoryOpen, restore])
 
   const shownChecks = viewModel.targetVersion === document.meta.currentVersion ? (checks ?? null) : null
   const problemCards = useMemo(() => shownChecks && listProblemCards(shownChecks, viewModel.targetFlows), [shownChecks, viewModel.targetFlows])
@@ -229,6 +244,13 @@ function ViewerShell({
     (cardId: string) => document.flows.flatMap(({ cards }) => cards).find(({ id }) => id === cardId)?.title ?? cardId,
     [document],
   )
+
+  const isTranslated = sourceDocument !== document
+  const titleInMap = useMemo(() => {
+    if (!isTranslated) return undefined
+    const titles = new Map(sourceDocument.flows.flatMap(({ cards }) => cards.map(({ id, title }) => [id, title] as const)))
+    return ({ id, card }: StoryStep) => titles.get(id) ?? card.title
+  }, [isTranslated, sourceDocument])
 
   const flowFilter = useMemo(
     () => ({
@@ -257,7 +279,7 @@ function ViewerShell({
     session: replaySession,
     open: openReplay,
     close: closeReplay,
-  } = useReplaySession(replays.find(({ id }) => id === defaultReplayId) ?? null, !isPresenting)
+  } = useReplaySession(replays, replays.find(({ id }) => id === defaultReplayId) ?? null, !isPresenting)
   const isReplaying = replaySession !== null && viewMode === 'canvas'
   const hasLostReplayCards = replaySession !== null && !hasEveryCard(canvasFlows, replaySession.replay)
   if (hasLostReplayCards) closeReplay()
@@ -301,6 +323,7 @@ function ViewerShell({
       ...(isSavedPreviewOpen ? { isStorylineOpen: true } : {}),
       ...(replaySession ? { replayId: replaySession.replay.id } : {}),
       ...(columnKey ? { columnKey } : {}),
+      ...(languageChoices.length > 0 ? { language } : {}),
     }),
     [
       selectedFlowId,
@@ -316,6 +339,8 @@ function ViewerShell({
       isSavedPreviewOpen,
       replaySession,
       columnKey,
+      languageChoices,
+      language,
     ],
   )
 
@@ -441,7 +466,7 @@ function ViewerShell({
       <div
         ref={shellRef}
         data-featuremap-viewer=""
-        lang={locale}
+        lang={language}
         className={cn(
           'flex h-full w-full flex-col overflow-hidden bg-background text-foreground',
           className,
@@ -466,7 +491,19 @@ function ViewerShell({
             brandLink={brandLink}
             coverSelect={
               viewMode === 'canvas' &&
-              hasColumnChoice && <CoverColumnSelect columns={selectableColumns} columnKey={columnKey} onChange={setColumnKey} />
+              hasColumnChoice && (
+                <CoverColumnSelect
+                  columns={selectableColumns}
+                  columnKey={columnKey}
+                  onChange={setColumnKey}
+                  className={cn(languageChoices.length > 0 && ICON_ONLY_ON_PHONE)}
+                />
+              )
+            }
+            languageSelect={
+              languageChoices.length > 0 && (
+                <LanguageSelect languages={languageChoices} language={language} onChange={onPickLanguage} className={ICON_ONLY_ON_PHONE} />
+              )
             }
             headerExtra={headerExtra}
             shareAction={shareAction}
@@ -534,6 +571,7 @@ function ViewerShell({
                 <StoryTray
                   meta={document.meta}
                   storyline={storyline}
+                  titleInMap={titleInMap}
                   resolveImageUrl={resolveImageUrl}
                   onShowStep={handleShowStep}
                 />
@@ -649,15 +687,38 @@ export function FeatureMapViewer({
   theme,
   defaultTheme,
   logoUrl,
+  document,
+  onLanguageChange,
   ...props
 }: FeatureMapViewerProps) {
   const fixedTheme = useThemeSetting(theme ?? (isReader ? (defaultTheme ?? 'system') : undefined))
-  const locale = language ?? props.document.meta.lang
+  const sourceDocument = useMemo(() => (isReader ? toReaderDocument(document) : document), [document, isReader])
+  const [picked, setPicked] = useState<{ language: Language; insteadOf: Language | undefined } | null>(null)
+  const wanted = picked && picked.insteadOf === language ? picked.language : language
+  const { language: mapLanguage, choices } = useMemo(() => resolveViewerLanguage(sourceDocument, wanted), [sourceDocument, wanted])
+  const localized = useMemo(() => localizeMap(sourceDocument, mapLanguage), [sourceDocument, mapLanguage])
+  const fallbackTexts = useMemo(
+    () => ({ language: sourceDocument.meta.lang, untranslated: localized.untranslated }),
+    [sourceDocument, localized],
+  )
+  const locale = choices.length > 0 ? mapLanguage : (language ?? mapLanguage)
+  const shellProps = {
+    ...props,
+    document: localized.document,
+    sourceDocument,
+    languageChoices: choices,
+    onPickLanguage: (next: Language) => {
+      setPicked({ language: next, insteadOf: language })
+      onLanguageChange?.(next)
+    },
+  }
   return (
     <LocaleProvider locale={locale} messages={UI_MESSAGES[locale]}>
       <ThemeProvider defaultTheme={defaultTheme} theme={fixedTheme}>
         <TooltipProvider>
-          {isReader ? <ReaderShell {...props} logoUrl={logoUrl} /> : <ViewerShell {...props} />}
+          <FallbackTextsProvider value={fallbackTexts}>
+            {isReader ? <ReaderShell {...shellProps} logoUrl={logoUrl} /> : <ViewerShell {...shellProps} />}
+          </FallbackTextsProvider>
         </TooltipProvider>
       </ThemeProvider>
     </LocaleProvider>

@@ -1,0 +1,116 @@
+{
+  "$schema": "../../../../packages/schema/schema/v1-locale.json",
+  "meta": {
+    "name": "ショップフロント",
+    "columns": {
+      "figma": {
+        "label": "フィグマ",
+        "short": "FG"
+      },
+      "web": {
+        "label": "ウェブ",
+        "short": "ウェブ"
+      },
+      "app": {
+        "label": "アプリ",
+        "short": "アプリ"
+      }
+    },
+    "audiences": {
+      "guest": {
+        "label": "ゲスト"
+      },
+      "member": {
+        "label": "会員"
+      },
+      "admin": {
+        "label": "管理者"
+      }
+    }
+  },
+  "versions": {
+    "1.0.0": {
+      "title": "リリース",
+      "summary": "ログイン、商品一覧、購入手続き。"
+    },
+    "1.1.0": {
+      "title": "ソーシャルログイン",
+      "summary": "ソーシャルログインと支払いシートを追加しました。"
+    },
+    "1.2.0": {
+      "title": "注文の確認",
+      "summary": "作業中: 注文完了画面と管理者の注文管理。"
+    }
+  },
+  "groups": {
+    "Account": "アカウント",
+    "Shopping": "ショッピング",
+    "Admin": "管理者"
+  },
+  "source": {
+    "meta.name": {
+      "text": "Shopfront",
+      "fingerprint": "6a56683b8894"
+    },
+    "meta.columns.figma.label": {
+      "text": "Figma",
+      "fingerprint": "56f8d27fb353"
+    },
+    "meta.columns.figma.short": {
+      "text": "FG",
+      "fingerprint": "301fc7ce55f0"
+    },
+    "meta.columns.web.label": {
+      "text": "Web",
+      "fingerprint": "6350f0c2ac05"
+    },
+    "meta.columns.web.short": {
+      "text": "WB",
+      "fingerprint": "70db1658d92d"
+    },
+    "meta.columns.app.label": {
+      "text": "App",
+      "fingerprint": "68ba9eb197fc"
+    },
+    "meta.columns.app.short": {
+      "text": "AP",
+      "fingerprint": "65a639b9e28e"
+    },
+    "meta.audiences.guest.label": {
+      "text": "Guest",
+      "fingerprint": "b3a866eab668"
+    },
+    "meta.audiences.member.label": {
+      "text": "Member",
+      "fingerprint": "d6d9c22c28ce"
+    },
+    "meta.audiences.admin.label": {
+      "text": "Admin",
+      "fingerprint": "1beb01e34ccd"
+    },
+    "versions['1.0.0'].title": {
+      "text": "Launch",
+      "fingerprint": "f692a2a26fbd"
+    },
+    "versions['1.0.0'].summary": {
+      "text": "Login, catalog and checkout.",
+      "fingerprint": "16efe8d9820c"
+    },
+    "versions['1.1.0'].title": {
+      "text": "Social login",
+      "fingerprint": "1458aa7a687b"
+    },
+    "versions['1.1.0'].summary": {
+      "text": "Added social login and payment sheet.",
+      "fingerprint": "9162db81e3a1"
+    },
+    "versions['1.2.0'].title": {
+      "text": "Order confirmation",
+      "fingerprint": "578345c4cc74"
+    },
+    "versions['1.2.0'].summary": {
+      "text": "In progress: order complete page and admin orders.",
+      "fingerprint": "367f70287468"
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { Layers, Sparkles } from 'lucide-react'
 import { groupFlows } from '../model/filter'
 import type { VersionOption } from '../model/versions'
 import { isStoryFlowId } from '../model/story-flow'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
@@ -121,7 +122,7 @@ export function SidebarNav({
               {groups.map((section) => (
                 <div key={section.group}>
                   <div className="px-2 pb-1 text-[11px] font-semibold text-muted-foreground">
-                    {section.group}
+                    <MapText>{section.group}</MapText>
                   </div>
                   <div className="space-y-0.5">
                     {section.flows.map((flow) => {
@@ -141,7 +142,7 @@ export function SidebarNav({
                         >
                           <span className="inline-flex min-w-0 items-center gap-2">
                             <span className={cn('size-1.5 shrink-0 rounded-full', flowDotClass(change))} />
-                            <span className="truncate">{flow.title}</span>
+                            <span className="truncate"><MapText>{flow.title}</MapText></span>
                           </span>
                           <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
                             {flow.cards.length}
@@ -195,7 +196,7 @@ export function SidebarNav({
                       isSelected ? 'bg-background' : audienceDotClass(meta, key),
                     )}
                   />
-                  {audience.label}
+                  <MapText>{audience.label}</MapText>
                 </button>
               )
             })}

@@ -1,9 +1,9 @@
-import { toReaderDocument, type DiffSummary, type FeatureMapDocument, type Replay } from '@featuremap/schema/browser'
+import type { DiffSummary, Replay } from '@featuremap/schema/browser'
 import { Layers } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useReplaySession } from '../lib/hooks/use-replay-session'
+import { useLanguage } from '../lib/hooks/use-language'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
-import { useLocale } from '../lib/i18n'
 import { isPhoneScreen } from '../lib/phone'
 import { ReaderProvider } from '../lib/reader'
 import { cn } from '../lib/utils'
@@ -11,7 +11,8 @@ import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
 import { listNextPlaces, listReaderPlaces, openReader, type ReaderPlace } from '../model/reader'
 import { listStoryFlows, stopOf, withoutUnmappedLinks } from '../model/story-flow'
 import { CanvasView } from './CanvasView'
-import type { FeatureMapViewerProps } from './FeatureMapViewer'
+import type { FeatureMapViewerProps, LocalizedShellProps } from './FeatureMapViewer'
+import { LanguageSelect } from './LanguageSelect'
 import { ReaderBar } from './ReaderBar'
 import { ReaderCard, READER_CARD_WIDTH } from './ReaderCard'
 import { ReaderFlowMenu } from './ReaderFlowMenu'
@@ -43,10 +44,13 @@ export type ReaderShellProps = Pick<
   | 'onLinkStateChange'
   | 'keyboardShortcuts'
   | 'edgeStyle'
->
+> &
+  Pick<LocalizedShellProps, 'languageChoices' | 'onPickLanguage'>
 
 export function ReaderShell({
-  document: fullDocument,
+  document,
+  languageChoices,
+  onPickLanguage,
   defaultView = 'canvas',
   defaultFlowId = ALL_FLOWS,
   defaultSelectedCardId = null,
@@ -63,8 +67,7 @@ export function ReaderShell({
   keyboardShortcuts = true,
   edgeStyle = 'orthogonal',
 }: ReaderShellProps) {
-  const { locale } = useLocale()
-  const document: FeatureMapDocument = useMemo(() => toReaderDocument(fullDocument), [fullDocument])
+  const language = useLanguage()
   const { meta, flows, replays = [], stories } = document
   const mapPlaces = useMemo(() => listReaderPlaces(flows), [flows])
   const savedStories = useMemo(() => listStoryFlows(stories, flows), [stories, flows])
@@ -72,7 +75,7 @@ export function ReaderShell({
   const [viewMode, setViewMode] = useState<ViewerMode>(defaultView)
   const [isSearchOpen, setIsSearchOpen] = useState(defaultCommandPaletteOpen)
   const defaultReplay = replays.find(({ id }) => id === defaultReplayId) ?? null
-  const { session, open: openReplay, close: closeReplay } = useReplaySession(defaultReplay, true)
+  const { session, open: openReplay, close: closeReplay } = useReplaySession(replays, defaultReplay, true)
   const [opening] = useState(() =>
     openReader({
       flows,
@@ -156,8 +159,9 @@ export function ReaderShell({
       ...(storylineId !== undefined ? { storylineId } : {}),
       ...(storylineStep !== undefined ? { storylineStep } : {}),
       ...(session ? { replayId: session.replay.id } : {}),
+      ...(languageChoices.length > 0 ? { language } : {}),
     }),
-    [flowId, cardId, storylineId, storylineStep, viewMode, meta.currentVersion, session],
+    [language, languageChoices, flowId, cardId, storylineId, storylineStep, viewMode, meta.currentVersion, session],
   )
   useEffect(() => {
     onLinkStateChange?.(linkState)
@@ -168,13 +172,23 @@ export function ReaderShell({
       <div
         data-featuremap-viewer=""
         data-reader=""
-        lang={locale}
+        lang={language}
         className={cn('flex h-full w-full flex-col overflow-hidden bg-background text-foreground', className)}
       >
         <ReaderBar
           name={meta.name}
           brandLink={brandLink}
           logoUrl={logoUrl}
+          languageSelect={
+            languageChoices.length > 0 && (
+              <LanguageSelect
+                languages={languageChoices}
+                language={language}
+                onChange={onPickLanguage}
+                className="h-9 pointer-coarse:h-10"
+              />
+            )
+          }
           headerExtra={headerExtra}
           onStart={start}
           onOpenSearch={() => setIsSearchOpen(true)}

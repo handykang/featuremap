@@ -10,6 +10,7 @@ import { prTableCommand } from './commands/pr-table.js'
 import { queryCommand } from './commands/query.js'
 import { recordCommand } from './commands/record.js'
 import { snapshotCommand } from './commands/snapshot.js'
+import { translateCommand } from './commands/translate.js'
 import { validateCommand } from './commands/validate.js'
 import { videoCommand } from './commands/video.js'
 import { UsageError, type CliIo } from './io.js'
@@ -22,10 +23,14 @@ Commands:
            (--repo also checks agent.codeRefs, --coverage counts the captured screens and lists
            the files of coverage.screens in the capture config that no card names,
            --checks also checks a file of scenarios and their runs, and lists runs older than the code)
+  translate <path> [--lang ko|en|ja]... [--reviewed <item>]... [--json]
+           (writes what is left to translate into locales/<lang>/ next to the original, and never changes a translation;
+           without --lang it updates the languages you started;
+           --reviewed says that a translation, or all, fits the changed original)
   snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
-  diff     <path> --from <v1> --to <v2|current> [--format md|json]
+  diff     <path> --from <v1> --to <v2|current> [--lang <language>] [--format md|json]
   query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>]
-           [--checks <file>]... [checks options] [--format json|md]
+           [--lang <language>] [--checks <file>]... [checks options] [--format json|md]
            (--checks adds what was tried from each card, and the result)
   add-run  <path> --checks <file> --scenario <id> --result passed|failed|blocked --actual <text> [--reason <text>]
            [--environment <name>] [--build <label>] [--id <run id>] [--repo <folder>]
@@ -42,7 +47,8 @@ Commands:
   affected <path> [affected options] [--config <file>] [--json]   (cards whose agent.codeRefs changed on this branch)
   pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
   record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
-  video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
+  video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark]
+           [--lang <language>] [--ffmpeg <path>]
   migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]   (flow-docs → featuremap)
 
 Affected options:
@@ -67,6 +73,7 @@ featuremap --version prints the version of this tool. After snapshot or migrate,
 
 const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> = {
   validate: validateCommand,
+  translate: translateCommand,
   snapshot: snapshotCommand,
   diff: diffCommand,
   query: queryCommand,

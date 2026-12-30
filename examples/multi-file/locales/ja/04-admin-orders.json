@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../../packages/schema/schema/v1-locale.json",
+  "flows": {
+    "admin-orders": {
+      "title": "注文管理",
+      "subtitle": "管理画面"
+    }
+  },
+  "cards": {
+    "admin-order-list": {
+      "title": "注文一覧",
+      "conditions": {
+        "when": "管理者としてログインしているとき。",
+        "what": "注文を検索し、状態を変更します。",
+        "ifBlocked": "管理者以外には 404 ページを表示します。"
+      }
+    }
+  },
+  "source": {
+    "flows.admin-orders.title": {
+      "text": "Order management",
+      "fingerprint": "40c11bac1516"
+    },
+    "flows.admin-orders.subtitle": {
+      "text": "Back office",
+      "fingerprint": "c4c362aa6eb7"
+    },
+    "cards.admin-order-list.title": {
+      "text": "Order list",
+      "fingerprint": "94470560bcdd"
+    },
+    "cards.admin-order-list.conditions.when": {
+      "text": "Signed in as an admin.",
+      "fingerprint": "095943e0a91c"
+    },
+    "cards.admin-order-list.conditions.what": {
+      "text": "Search orders and change their status.",
+      "fingerprint": "424a75955d5a"
+    },
+    "cards.admin-order-list.conditions.ifBlocked": {
+      "text": "Non-admins see a 404 page.",
+      "fingerprint": "e41cf3ed23e7"
+    }
+  }
+}

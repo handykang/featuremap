@@ -4,6 +4,7 @@ import {
   FeatureMapConfigSchema,
   FeatureMapDocumentSchema,
   FlowFileSchema,
+  LocaleFileSchema,
   ReplayFileSchema,
   SnapshotFileSchema,
   StoryFileSchema,
@@ -15,6 +16,7 @@ export const JSON_SCHEMA_FILES = {
   'v1-flow.json': { schema: FlowFileSchema, title: 'featuremap flows/*.json (one flow)' },
   'v1-replay.json': { schema: ReplayFileSchema, title: 'featuremap replays/*.json (one recorded flow)' },
   'v1-story.json': { schema: StoryFileSchema, title: 'featuremap stories/*.json (one story)' },
+  'v1-locale.json': { schema: LocaleFileSchema, title: 'featuremap locales/<language>/*.json (translations)' },
   'v1-snapshot.json': { schema: SnapshotFileSchema, title: 'featuremap versions/*.json (snapshot)' },
   'v1-checks.json': { schema: ChecksFileSchema, title: 'featuremap checks file (scenarios and their runs)' },
 } as const

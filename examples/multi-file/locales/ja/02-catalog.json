@@ -1,0 +1,107 @@
+{
+  "$schema": "../../../../packages/schema/schema/v1-locale.json",
+  "flows": {
+    "catalog": {
+      "title": "商品カタログ",
+      "subtitle": "商品を探して開く",
+      "edges": {
+        "product-list": {
+          "product-detail": {
+            "Tap a product": "商品をタップ"
+          }
+        }
+      }
+    }
+  },
+  "cards": {
+    "product-list": {
+      "title": "商品一覧",
+      "keywords": [
+        "一覧",
+        "検索"
+      ],
+      "conditions": {
+        "when": "いつでも。",
+        "where": "「ショップ」メニュー、またはホームの大きなバナー。",
+        "what": "商品を見て、1つを開きます。",
+        "why": "すべての購入の入口です。",
+        "how": "商品カードをタップします。"
+      }
+    },
+    "product-detail": {
+      "title": "商品詳細",
+      "subtitle": "写真、価格、カートに入れる",
+      "conditions": {
+        "when": "商品が販売中のとき。",
+        "where": "商品一覧のカード、検索結果、または共有リンク。",
+        "what": "オプションを選び「カートに入れる」を押します。",
+        "ifBlocked": "売り切れの商品は「売り切れ」と表示し、ボタンを無効にします。"
+      }
+    }
+  },
+  "source": {
+    "flows.catalog.title": {
+      "text": "Catalog",
+      "fingerprint": "4a8dfce3f278"
+    },
+    "flows.catalog.subtitle": {
+      "text": "Browse and open products",
+      "fingerprint": "d092a0ecce09"
+    },
+    "cards.product-list.title": {
+      "text": "Product list",
+      "fingerprint": "1e349093f994"
+    },
+    "cards.product-list.keywords": {
+      "text": [
+        "browse",
+        "search"
+      ],
+      "fingerprint": "7d73b6378174"
+    },
+    "cards.product-list.conditions.when": {
+      "text": "Always available.",
+      "fingerprint": "82d8d0b24b70"
+    },
+    "cards.product-list.conditions.where": {
+      "text": "The 「Shop」 menu item or the home hero banner.",
+      "fingerprint": "c021f3e000c4"
+    },
+    "cards.product-list.conditions.what": {
+      "text": "Scan products and open one.",
+      "fingerprint": "f069db43201b"
+    },
+    "cards.product-list.conditions.why": {
+      "text": "Main entry to every purchase.",
+      "fingerprint": "b42c376f7a31"
+    },
+    "cards.product-list.conditions.how": {
+      "text": "Tap a product card.",
+      "fingerprint": "93ab85204946"
+    },
+    "cards.product-detail.title": {
+      "text": "Product detail",
+      "fingerprint": "5e0dff38f8ca"
+    },
+    "cards.product-detail.subtitle": {
+      "text": "Photos, price, add to cart",
+      "fingerprint": "01003c53cedf"
+    },
+    "cards.product-detail.conditions.when": {
+      "text": "The product exists and is on sale.",
+      "fingerprint": "e1f3e466f925"
+    },
+    "cards.product-detail.conditions.where": {
+      "text": "A card on the product list, a search result, or a shared link.",
+      "fingerprint": "27750c89ae31"
+    },
+    "cards.product-detail.conditions.what": {
+      "text": "Choose options and press 「Add to cart」.",
+      "fingerprint": "5eab3b554cb2"
+    },
+    "cards.product-detail.conditions.ifBlocked": {
+      "text": "Sold-out products show 「Sold out」 and disable the button.",
+      "fingerprint": "c418b41638fd"
+    }
+  }
+}

@@ -146,7 +146,7 @@ export function Flows() {
 빠른 시작은 `main` 의 최신 코드를 받습니다. 프로젝트에서는 릴리스를 쓰세요. 직접 올리기 전에는 아무것도 바뀌지 않습니다.
 
 ```sh
-git clone --branch v0.5.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.6.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -192,9 +192,10 @@ node packages/cli/dist/bin.js validate <내 지도>
 
 ```sh
 featuremap validate <path> [--repo <folder>] [--coverage [--config <file>]] [--checks <file>]... [checks options] [--json]
+featuremap translate <path> [--lang ko|en|ja]... [--reviewed <item>|all]... [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
-featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
-featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [checks options] [--format json|md]
+featuremap diff     <path> --from <v1> --to <v2|current> [--lang <language>] [--format md|json]
+featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--lang <language>] [--checks <file>]... [checks options] [--format json|md]
 featuremap add-run  <path> --checks <file> --scenario <id> --result passed|failed|blocked --actual <text> [--reason <text>] [--environment <name>] [--build <label>] [--id <run id>] [--repo <folder>] [--from <card> --to <card> --action <text> --expected <text> [--given <text>]]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> [--out <dir>] [--flow <id>]... [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
@@ -203,7 +204,7 @@ featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... 
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
-featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
+featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--lang <language>] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 featuremap --version
 
@@ -213,10 +214,11 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 ```
 
 - **validate**: 불러와서 검증합니다. 문제가 있으면 종료 코드 1. `--repo` 를 붙이면 맞는 파일이 없는 `codeRefs` 도 알려 줍니다. `--coverage` 를 붙이면 촬영한 화면도 셉니다. [촬영률](#촬영률)을 보세요. `--checks` 를 붙이면 해 본 동작을 적은 파일도 검사합니다. [화면에서 해 본 동작 기록하기](#화면에서-해-본-동작-기록하기)를 보세요.
+- **translate**: 다른 언어의 번역 파일을 만들고 원문에 맞춰 갱신합니다. [지도 하나를 여러 언어로 보기](#지도-하나를-여러-언어로-보기)를 보세요. 번역이 있는 지도는 `validate` 가 번역 개수도 셉니다.
 - **snapshot**: 현재 flows 를 `versions/<v>.json` 에 쓰고 `meta.currentVersion` 을 갱신하며 `versions[]` 항목을 추가·보완합니다. `--force` 없이는 기존 스냅샷을 덮어쓰지 않습니다.
 - **diff**: 두 버전(또는 버전과 `current`)을 비교해 추가·삭제·변경된 flow, 카드, 엣지를 보고합니다. 변경 카드는 `conditions` 5W1H 필드별, `views` 컬럼별, `lifecycle`, `agent` 변경을 나열합니다.
 - **query**: 필터는 AND 로 결합됩니다. `--route` 는 쿼리스트링을 무시하고 `:id`, `[id]`, `*` 세그먼트를 와일드카드로 취급합니다. `--keyword` 는 제목, 노트, 키워드, 5W1H 텍스트, 라우트, 코드 참조를 검색합니다. `--story` 는 저장한 스토리의 카드를 단계 순서대로, 단계 번호와 컬럼을 붙여 보여 줍니다.
-- **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json`, `stories/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다. 기본으로는 이 컴퓨터에서만, 출력된 포트의 `127.0.0.1`, `localhost`, `[::1]` 로 열 수 있습니다. 휴대폰에서 열려면 `--host 0.0.0.0` 을 붙이고 이 컴퓨터의 IP 주소로 들어오세요. 이름으로 열려면 `--host <이름>` 을 붙이세요. 그 밖의 `Host` 는 403 으로 거절해, 외부 사이트가 DNS 리바인딩으로 지도를 읽지 못합니다.
+- **dev**: `<path>` 의 뷰어를 `http://127.0.0.1:4173` 에 띄웁니다(`--port` 가 없으면 비어 있는 다음 포트, 명시한 포트가 사용 중이면 에러). `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json`, `stories/*.json`, `locales/<언어>/*.json` 을 폴링해 SSE 로 브라우저에 밀어 줍니다. 문법·스키마 에러가 나도 서버는 유지되고 브라우저는 마지막 유효 맵과 이슈 목록을 보여 주며, 고쳐 저장하면 복구됩니다. 기본으로는 이 컴퓨터에서만, 출력된 포트의 `127.0.0.1`, `localhost`, `[::1]` 로 열 수 있습니다. 휴대폰에서 열려면 `--host 0.0.0.0` 을 붙이고 이 컴퓨터의 IP 주소로 들어오세요. 이름으로 열려면 `--host <이름>` 을 붙이세요. 그 밖의 `Host` 는 403 으로 거절해, 외부 사이트가 DNS 리바인딩으로 지도를 읽지 못합니다.
 - **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. `--checks` 를 붙이면 [화면마다 해 본 동작](#뷰어에서-기록-보기)도 보여 줍니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다. `--flow <id>` 를 붙이면 고른 흐름만 만듭니다. `--single-file` 은 폴더 대신 HTML 파일 하나를 만듭니다. [지도를 파일 하나로 보내기](#지도를-파일-하나로-보내기)를 보세요.
 - **add-run**: 방금 화면에서 해 본 결과를 확인 기록 파일에 더합니다. [기록 더하기](#기록-더하기)를 보세요.
 - **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
@@ -278,7 +280,7 @@ featuremap build featuremap --reader --home / --theme dark --base /featuremap/ -
 
 **개발자 정보는 공개 파일에 들어가지 않습니다.** 허용한 필드만 골라 JSON 을 쓰기 때문에 `agent`, `code`, `note`, `keywords`, `lifecycle`, 나머지 `conditions`(`who`, `why`, `how`, `ifBlocked`), 화면 경로, Figma 노드, 스크린샷의 출처(`shot`), `kind`, 버전 기록, 예전 스크린샷이 남지 않습니다. 카드·흐름·컬럼·재생·스토리의 id 는 링크에 쓰여서 남습니다. 지도에서 읽을 수 있는 글(제목, 연결선 이름, 재생에서 입력한 글자)과 이미지·재생 파일 이름도 공개됩니다. 저장한 스토리의 제목, 부제, 단계도 공개됩니다.
 
-버튼 같은 화면 문구는 `meta.lang`(`ko`, `en`)을 따릅니다. 개발자용 뷰어도 같습니다.
+버튼 같은 화면 문구는 `meta.lang`(`ko`, `en`, `ja`)을 따릅니다. 개발자용 뷰어도 같습니다. 번역이 있는 지도에서는 [고른 언어](#지도-하나를-여러-언어로-보기)를 따릅니다.
 
 React 에서는 `isReader`, `brandLink`, `logoUrl`, `theme`, `language` prop 을 씁니다. `isReader` 는 그리는 방식만 바꾸므로, 서버나 빌드 단계에서 `toReaderDocument` 를 거친 문서를 넘기세요.
 
@@ -288,6 +290,45 @@ import { toReaderDocument } from '@featuremap/schema/browser'
 const publicDocument = toReaderDocument(document)
 <FeatureMapViewer document={publicDocument} isReader theme="system" brandLink={{ href: '/', label: '홈으로' }} />
 ```
+
+## 지도 하나를 여러 언어로 보기
+
+지도는 하나만 관리합니다. 카드, 연결선, 위치, 코드 경로는 한 곳에 두고 글만 언어별로 나눕니다. 한국어(`ko`), 영어(`en`), 일본어(`ja`)를 쓸 수 있습니다. 지도에 원래 적힌 글은 `meta.lang`, 즉 기본 언어의 글입니다.
+
+**번역을 시작하는 법**
+
+```sh
+featuremap translate featuremap --lang ja    # 글마다 빈칸을 만들어 locales/ja/ 에 저장
+featuremap validate featuremap               # 번역한 개수와 빠진 항목 보기
+```
+
+빈칸을 채우면 됩니다. 원문이 같은 파일의 `source` 에 있어서 지도를 열지 않고도 번역할 수 있습니다. 빈칸은 번역으로 세지 않습니다. 번역 서비스를 부르지 않습니다.
+
+```json
+{
+  "flows": { "checkout": { "title": "お支払い", "edges": { "cart": { "payment": { "주문하기": "注文する" } } } } },
+  "cards": { "payment": { "title": "お支払い", "views": { "web": { "image": "shots/ja/payment.webp" } } } }
+}
+```
+
+- 연결선에는 id 가 없어서 양쪽 카드와 원문으로 번역을 찾습니다. 그룹과 재생 단계도 원문으로 찾습니다.
+- `views.<컬럼>.image` 에는 그 언어로 찍은 화면을 적을 수 있습니다. 없으면 기본 이미지가 나옵니다.
+- id, 위치, `agent`, `lifecycle`, 날짜는 번역하지 않습니다. 번역 파일에 적으면 오류입니다. 지도에 없는 카드나 흐름을 적어도 오류입니다.
+- 파일 하나로 된 지도는 같은 내용을 `locales.<언어>` 아래에 둡니다.
+
+**원문을 고쳤을 때 할 일**
+
+1. `featuremap validate` 가 원문이 바뀐 번역을 파일과 항목으로 알려 줍니다. 경고일 뿐이고, 화면에는 이전 번역이 계속 나옵니다.
+2. `featuremap translate <path>` 를 실행하면 `source` 에 새 원문이, `previous` 에 번역할 때의 원문이 남고, 새로 생긴 글의 빈칸이 더해집니다. 이미 쓴 번역은 고치거나 지우지 않습니다.
+3. 번역을 고친 뒤 확인했다고 표시합니다: `featuremap translate <path> --lang ja --reviewed cards.payment.title`. 이전 번역이 그대로 맞을 때도 똑같이 표시합니다. `--reviewed cards.payment` 는 카드 전체, `--reviewed all` 은 모든 항목입니다.
+
+연결선이나 그룹의 글을 바꾸면 `translate` 가 빈칸을 새로 만듭니다. 번역을 그 자리로 옮기고 예전 것을 지우세요.
+
+**뷰어**에는 번역이 있는 지도일 때 언어 메뉴가 나옵니다. 카드 내용과 버튼이 함께 바뀌고, 보던 흐름, 카드, 버전, 확대 정도는 그대로입니다. 고른 언어는 주소(`lang=ja`)에 담기고 다음에 열 때도 기억합니다. 둘 다 없으면 `meta.lang` 으로 엽니다. 번역이 빠진 글은 기본 언어로 나옵니다. 읽기 모드도 같고, 공개 파일에는 읽는 사람에게 보이는 항목의 번역만 들어갑니다.
+
+`query`, `diff`, `video` 에는 `--lang` 을 붙일 수 있습니다. diff 는 원문끼리 비교하므로 번역만 고친 것은 화면 변경으로 세지 않습니다. 예전 버전은 원문이 지금과 같은 글만 번역해 보여 줍니다.
+
+React 에서는 메뉴가 저절로 나옵니다. `language` 로 언어를 정하고, `onLanguageChange` 로 고른 언어를 받습니다.
 
 ## 라이브러리
 
@@ -309,11 +350,12 @@ featuremap.config.json          복수 파일: meta + versions[]
 flows/*.json                    파일당 flow 하나, 파일명 순으로 병합
 versions/<version>.json         배포된 버전의 스냅샷
 stories/*.json                  파일당 저장한 스토리 하나 (선택)
+locales/<언어>/*.json           번역. 파일은 원하는 대로 나눔 (선택)
 ```
 
 `loadFeatureMap(path)` 는 파일과 디렉터리를 모두 받습니다. `versions[]` 항목은 인라인 `snapshot: { flows }` 를 가지거나, `snapshot: "versions/1.1.0.json"` 으로 파일을 가리키거나, 필드를 생략하고 설정 파일 옆의 `versions/<version>.json` 을 쓸 수 있습니다.
 
-JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인합니다: `packages/schema/schema/v1.json`(단일 파일), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-snapshot.json`, `v1-checks.json`(확인 기록 파일. 지도에는 들어가지 않습니다). 재생성은 `pnpm schema:generate`.
+JSON Schema 는 Zod 스키마에서 생성하고 테스트로 일치를 확인합니다: `packages/schema/schema/v1.json`(단일 파일), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-locale.json`, `v1-snapshot.json`, `v1-checks.json`(확인 기록 파일. 지도에는 들어가지 않습니다). 재생성은 `pnpm schema:generate`.
 
 필드 형태 외에도 중복 id, 없는 카드를 가리키는 엣지와 `starts`, `meta.audiences` 에 없는 `conditions.who`, `meta.columns` 에 없는 `views` 키와 `cover`, 없는 카드나 컬럼을 가리키는 스토리 단계, `versions[]` 항목과 맞지 않거나 디렉터리를 벗어나는 스냅샷 파일을 교차 검증합니다.
 
@@ -712,7 +754,7 @@ jobs:
           path: featuremap
 ```
 
-액션은 릴리스의 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/v0.5.0 --jq .sha`. `@v0.5.0` 도 되지만, 태그는 옮겨질 수 있고 커밋은 그렇지 않습니다. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
+액션은 릴리스의 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/v0.6.0 --jq .sha`. `@v0.6.0` 도 되지만, 태그는 옮겨질 수 있고 커밋은 그렇지 않습니다. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
 
 - **댓글은 하나입니다.** 다시 푸시하면 같은 댓글을 고칩니다. 변경을 되돌리면 "바뀐 화면 없음"으로 바뀌고, 카드를 건드리지 않은 PR 에는 달지 않습니다. `paths` 조건은 넣지 마세요. 되돌린 것을 알아채지 못합니다.
 - **비교 기준:** 브랜치가 갈라진 지점과 비교합니다. 파일 이름이 같아도 그림이 바뀌면 변경입니다. `checkedAt`, `shot`, `cover`, 캔버스 위치는 보지 않습니다. 설명만 바뀐 카드는 그림 없이 이름만 적습니다.
@@ -734,7 +776,7 @@ jobs:
 
 데모는 상태를 URL 에 담습니다. 상단 바의 **링크 복사** 버튼을 쓰거나 직접 만드세요.
 
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1&storyline=<storyId>&step=<n>&storylineview=1&replay=<replayId>`
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1&storyline=<storyId>&step=<n>&storylineview=1&replay=<replayId>&lang=ko|en|ja`
 
 `story` 는 고른 카드마다 순서대로 반복하고, `storyview=1` 은 미리보기를 엽니다. 다른 앱에 넣은 뷰어에서는 `defaultStory` 와 `defaultStoryOpen` 으로 같은 값을 줍니다.
 
@@ -851,7 +893,7 @@ jobs:
 | --- | --- |
 | [`examples/photosorter`](examples/photosorter) | 공개 앱 PhotoSorter 의 실제 스크린샷, 세 버전(1.0.0 → 1.2.0)과 재생 하나 |
 | [`examples/chulgang`](examples/chulgang) | 한국어 샘플(출강이오): 분기 캔버스, 2.0.0 → 2.1.0 diff |
-| [`examples/multi-file`](examples/multi-file) | `featuremap.config.json` + `flows/*.json` + `versions/*.json` |
+| [`examples/multi-file`](examples/multi-file) | `featuremap.config.json` + `flows/*.json` + `versions/*.json`, 한국어와 일본어 번역 |
 | [`examples/single-file`](examples/single-file) | `featuremap.json` 하나 |
 
 ## 설계 원칙

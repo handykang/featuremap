@@ -80,6 +80,24 @@ describe('parseUploadedDataset', () => {
     }
   })
 
+  describe('translations', () => {
+    const { flows, ...config } = MAP
+    const upload = (name: string) =>
+      parseUploadedDataset([
+        { name: 'map/featuremap.config.json', content: JSON.stringify(config) },
+        { name: 'map/flows/flow.json', content: JSON.stringify(flows[0]) },
+        { name, content: JSON.stringify({ meta: { name: '店' } }) },
+      ])
+
+    it('keeps the translations of an uploaded folder', () => {
+      expect(upload('map/locales/ja/map.json')).toMatchObject({ ok: true, document: { locales: { ja: { meta: { name: '店' } } } } })
+    })
+
+    it('says that it cannot tell the language from the file name alone', () => {
+      expect(upload('map.json')).toMatchObject({ ok: false, issues: [{ file: 'map.json', message: expect.stringContaining('language') }] })
+    })
+  })
+
   it('keeps the replays of an uploaded map', () => {
     const { flows, ...config } = MAP
 

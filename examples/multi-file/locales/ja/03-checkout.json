@@ -1,0 +1,145 @@
+{
+  "$schema": "../../../../packages/schema/schema/v1-locale.json",
+  "flows": {
+    "checkout": {
+      "title": "購入手続き",
+      "subtitle": "カートの商品を購入",
+      "edges": {
+        "cart": {
+          "payment": {
+            "Checkout": "購入手続き"
+          }
+        },
+        "payment": {
+          "order-complete": {
+            "Payment succeeded": "支払い成功"
+          }
+        }
+      }
+    }
+  },
+  "cards": {
+    "cart": {
+      "title": "カート",
+      "conditions": {
+        "when": "カートに商品が1点以上あるとき。",
+        "where": "ヘッダーのカートアイコン。",
+        "what": "商品を確認して「購入手続きへ」を押します。",
+        "ifBlocked": "空のときは「カートは空です」とショップへのリンクを表示します。"
+      }
+    },
+    "payment": {
+      "title": "お支払い",
+      "conditions": {
+        "when": "ログイン済みで、カートが空でないとき。",
+        "where": "カートの「購入手続きへ」ボタン。",
+        "what": "カード情報を入力して「支払う」を押します。",
+        "why": "購入を完了し、注文を作成します。",
+        "how": "支払いシートのある全画面ページ。",
+        "ifBlocked": "ゲストは /login に移動し、ログイン後にここへ戻ります。"
+      }
+    },
+    "order-complete": {
+      "title": "注文完了",
+      "subtitle": "領収書と配送状況のリンク",
+      "conditions": {
+        "when": "支払いが成功した直後。",
+        "where": "支払い画面からの自動転送。",
+        "what": "領収書を確認し、配送状況を開きます。",
+        "why": "購入を確認でき、問い合わせが減ります。",
+        "how": "自動転送。",
+        "ifBlocked": "支払い済みの注文がない状態で URL を開くと /orders に移動します。"
+      }
+    }
+  },
+  "source": {
+    "flows.checkout.title": {
+      "text": "Checkout",
+      "fingerprint": "8c3659bc3af8"
+    },
+    "flows.checkout.subtitle": {
+      "text": "Pay for the cart",
+      "fingerprint": "d34f4e5029a6"
+    },
+    "cards.cart.title": {
+      "text": "Cart",
+      "fingerprint": "6f97f1ca7e0e"
+    },
+    "cards.cart.conditions.when": {
+      "text": "The cart has at least one item.",
+      "fingerprint": "858a298a7bb7"
+    },
+    "cards.cart.conditions.where": {
+      "text": "The cart icon in the header.",
+      "fingerprint": "3e1ee8b45143"
+    },
+    "cards.cart.conditions.what": {
+      "text": "Review items and press 「Checkout」.",
+      "fingerprint": "944f1f7eb4c6"
+    },
+    "cards.cart.conditions.ifBlocked": {
+      "text": "An empty cart shows 「Your cart is empty」 with a link to the shop.",
+      "fingerprint": "5597d450e4e6"
+    },
+    "cards.payment.title": {
+      "text": "Payment",
+      "fingerprint": "be139038e566"
+    },
+    "cards.payment.conditions.when": {
+      "text": "Signed in and the cart is not empty.",
+      "fingerprint": "a9d5c1c58d39"
+    },
+    "cards.payment.conditions.where": {
+      "text": "The 「Checkout」 button on the cart.",
+      "fingerprint": "b3905e34b3e9"
+    },
+    "cards.payment.conditions.what": {
+      "text": "Enter card details and press 「Pay」.",
+      "fingerprint": "97f97c6b8bcf"
+    },
+    "cards.payment.conditions.why": {
+      "text": "Completes the purchase and creates the order.",
+      "fingerprint": "197d946ac170"
+    },
+    "cards.payment.conditions.how": {
+      "text": "Full page with a payment sheet.",
+      "fingerprint": "323b5bd1f958"
+    },
+    "cards.payment.conditions.ifBlocked": {
+      "text": "Guests are sent to /login and return here after sign-in.",
+      "fingerprint": "3b66baf02550"
+    },
+    "cards.order-complete.title": {
+      "text": "Order complete",
+      "fingerprint": "064c6300cec9"
+    },
+    "cards.order-complete.subtitle": {
+      "text": "Receipt and tracking link",
+      "fingerprint": "80e15789c754"
+    },
+    "cards.order-complete.conditions.when": {
+      "text": "Right after a successful payment.",
+      "fingerprint": "589160fbc784"
+    },
+    "cards.order-complete.conditions.where": {
+      "text": "Automatic redirect from the payment page.",
+      "fingerprint": "8fb337670992"
+    },
+    "cards.order-complete.conditions.what": {
+      "text": "Read the receipt and open order tracking.",
+      "fingerprint": "57b723db91cd"
+    },
+    "cards.order-complete.conditions.why": {
+      "text": "Confirms the purchase and reduces support questions.",
+      "fingerprint": "c564e8d6dca1"
+    },
+    "cards.order-complete.conditions.how": {
+      "text": "Automatic redirect.",
+      "fingerprint": "caa7c9f1802e"
+    },
+    "cards.order-complete.conditions.ifBlocked": {
+      "text": "Opening the URL without a paid order redirects to /orders.",
+      "fingerprint": "b195118980b4"
+    }
+  }
+}

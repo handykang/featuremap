@@ -17,7 +17,7 @@ describe('storyline', () => {
 
   beforeAll(async () => {
     installBrowserShims()
-    doc = await loadFeatureMap(path.resolve(process.cwd(), 'examples/multi-file'))
+    doc = { ...(await loadFeatureMap(path.resolve(process.cwd(), 'examples/multi-file'))), locales: undefined }
   })
 
   beforeEach(() => {

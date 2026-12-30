@@ -17,7 +17,7 @@ import { LABEL_LINES, measureLabel, textWidth, TIGHT_LABEL_LINES } from './label
 import type { Rect, Size } from './minimap'
 import { giveNamesRoom } from './name-room'
 import type { Point } from './rounded-path'
-import { edgeDiffKey } from './versions'
+import { edgeKeyIn } from './versions'
 
 export type EdgeStyle = 'orthogonal' | 'curved'
 
@@ -179,7 +179,7 @@ function drawBoard(grid: Grid, board: Board, wantedScale?: number): CanvasLayout
       const { x, y, side, room } = placed[index] ?? { x: labelX, y: labelY, side: 'on', room: Infinity }
       return [
         {
-          key: edgeDiffKey(flowId, edge.from, edge.to, edge.label),
+          key: edgeKeyIn(flowId, edge),
           flowId,
           from: edge.from,
           to: edge.to,

@@ -4,6 +4,27 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## 0.6.0 (2026-12-30)
+
+One map can be kept and shown in Korean, English and Japanese.
+
+### Before you upgrade
+
+Maps without translations need no edits and look the same.
+
+- **Upgrade every copy of featuremap before you add translations** or write `"lang": "ja"`. 0.5.0 and earlier ignore a `locales/` folder without a warning, and reject a map file with `locales` in it or `ja` in `meta.lang`. This includes the pull request comment action.
+
+### Added
+
+- One map in several languages: Korean, English and Japanese. Translations live in `locales/<language>/` or under `locales` in a single file, and the viewer gets a language menu. See [Show one map in several languages](README.md#show-one-map-in-several-languages).
+- `translate` prepares the translation files and never changes what you wrote. `validate` counts the translations and lists the missing ones and those whose original changed.
+- `query`, `diff` and `video` take `--lang`.
+- The buttons and messages of the viewer are also in Japanese.
+
+### Fixed
+
+- On a narrow phone, the menu that picks the image column no longer runs past the edge of the screen.
+
 ## 0.5.0 (2026-12-29)
 
 The whole map fits in one HTML file that opens with a double click, and `dev` no longer answers to unknown addresses.

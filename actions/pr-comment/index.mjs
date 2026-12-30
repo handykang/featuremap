@@ -19729,6 +19729,7 @@ var SCHEMA_VERSION = "1.0";
 var versionPattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 var datePattern = /^\d{4}-\d{2}-\d{2}$/;
 var notAnAddressPattern = /^(?![\s\S]*:\/\/)/;
+var shortFingerprintPattern = /^[0-9a-f]{12}$/;
 var fingerprintPattern = /^sha256:[0-9a-f]{64}$/;
 var VersionLabelSchema = external_exports.string().regex(versionPattern, 'must start with a letter or digit and contain only letters, digits, ".", "_" or "-"');
 var KeySchema = external_exports.string().min(1);
@@ -19737,7 +19738,7 @@ var SchemaRefSchema = external_exports.string().optional();
 var DateSchema = external_exports.string().regex(datePattern, "must be YYYY-MM-DD");
 var ColumnKindSchema = external_exports.enum(["figma", "web", "app", "image"]);
 var FrameSchema = external_exports.enum(["desktop", "tablet", "mobile", "phone"]);
-var LangSchema = external_exports.enum(["ko", "en"]);
+var LangSchema = external_exports.enum(["ko", "en", "ja"]);
 var LifecycleStatusSchema = external_exports.enum(["active", "draft", "deprecated"]);
 var CardKindSchema = external_exports.enum(["screen", "guide"]);
 var ShotSourceSchema = external_exports.enum(["capture", "manual", "design"]);
@@ -19884,6 +19885,39 @@ var StorySchema = external_exports.object({
   subtitle: external_exports.string().optional(),
   steps: external_exports.array(StoryStepSchema).min(1)
 }).strict();
+var TranslationSchema = external_exports.string();
+var TEXT_CONDITION_FIELDS = ["when", "where", "what", "why", "how", "ifBlocked"];
+var OriginalSchema = external_exports.object({
+  text: external_exports.union([external_exports.string(), external_exports.array(external_exports.string())]),
+  fingerprint: external_exports.string().regex(shortFingerprintPattern, "must be 12 hexadecimal digits"),
+  previous: external_exports.union([external_exports.string(), external_exports.array(external_exports.string())]).optional()
+}).strict();
+var LocaleSchema = external_exports.object({
+  meta: external_exports.object({
+    name: TranslationSchema.optional(),
+    columns: external_exports.record(KeySchema, external_exports.object({ label: TranslationSchema.optional(), short: TranslationSchema.optional() }).strict()).optional(),
+    audiences: external_exports.record(KeySchema, external_exports.object({ label: TranslationSchema.optional() }).strict()).optional()
+  }).strict().optional(),
+  groups: external_exports.record(KeySchema, TranslationSchema).optional(),
+  flows: external_exports.record(KeySchema, external_exports.object({
+    title: TranslationSchema.optional(),
+    subtitle: TranslationSchema.optional(),
+    edges: external_exports.record(KeySchema, external_exports.record(KeySchema, external_exports.record(KeySchema, TranslationSchema))).optional()
+  }).strict()).optional(),
+  cards: external_exports.record(KeySchema, external_exports.object({
+    title: TranslationSchema.optional(),
+    subtitle: TranslationSchema.optional(),
+    note: TranslationSchema.optional(),
+    keywords: external_exports.array(external_exports.string()).optional(),
+    conditions: external_exports.partialRecord(external_exports.enum(TEXT_CONDITION_FIELDS), TranslationSchema).optional(),
+    views: external_exports.record(KeySchema, external_exports.object({ image: external_exports.string().optional(), note: TranslationSchema.optional(), text: TranslationSchema.optional() }).strict()).optional()
+  }).strict()).optional(),
+  stories: external_exports.record(KeySchema, external_exports.object({ title: TranslationSchema.optional(), subtitle: TranslationSchema.optional() }).strict()).optional(),
+  replays: external_exports.record(KeySchema, external_exports.object({ title: TranslationSchema.optional(), steps: external_exports.record(KeySchema, external_exports.record(KeySchema, TranslationSchema)).optional() }).strict()).optional(),
+  versions: external_exports.record(VersionLabelSchema, external_exports.object({ title: TranslationSchema.optional(), summary: TranslationSchema.optional() }).strict()).optional(),
+  source: external_exports.record(external_exports.string(), OriginalSchema).optional()
+}).strict();
+var LocalesSchema = external_exports.partialRecord(LangSchema, LocaleSchema);
 var FeatureMapDocumentSchema = external_exports.object({
   $schema: SchemaRefSchema,
   schemaVersion: external_exports.literal(SCHEMA_VERSION),
@@ -19891,7 +19925,8 @@ var FeatureMapDocumentSchema = external_exports.object({
   versions: external_exports.array(VersionEntrySchema).default([]),
   flows: external_exports.array(FlowSchema),
   replays: external_exports.array(ReplaySchema).optional(),
-  stories: external_exports.array(StorySchema).optional()
+  stories: external_exports.array(StorySchema).optional(),
+  locales: LocalesSchema.optional()
 }).strict();
 var FeatureMapConfigSchema = external_exports.object({
   $schema: SchemaRefSchema,
@@ -19902,6 +19937,7 @@ var FeatureMapConfigSchema = external_exports.object({
 var FlowFileSchema = FlowSchema.extend({ $schema: SchemaRefSchema }).strict();
 var ReplayFileSchema = ReplaySchema.extend({ $schema: SchemaRefSchema }).strict();
 var StoryFileSchema = StorySchema.extend({ $schema: SchemaRefSchema }).strict();
+var LocaleFileSchema = LocaleSchema.extend({ $schema: SchemaRefSchema }).strict();
 var SnapshotFileSchema = external_exports.object({
   $schema: SchemaRefSchema,
   schemaVersion: external_exports.literal(SCHEMA_VERSION),
@@ -19932,6 +19968,231 @@ function formatPath(segments) {
     const key = String(segment);
     return path4 === "" ? key : `${path4}.${key}`;
   }, "");
+}
+
+// ../schema/dist/locales.js
+var LANGUAGES = LangSchema.options;
+function isTree(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isBlank(text) {
+  if (text === void 0)
+    return true;
+  return typeof text === "string" ? text.trim() === "" : text.every((part) => part.trim() === "");
+}
+function readText(locale, path4) {
+  let current = locale;
+  for (const key of path4) {
+    if (!isTree(current) || !Object.hasOwn(current, key))
+      return void 0;
+    current = current[key];
+  }
+  return typeof current === "string" || Array.isArray(current) ? current : void 0;
+}
+function writeText(locale, path4, text) {
+  let current = locale;
+  for (const key of path4.slice(0, -1)) {
+    if (!Object.hasOwn(current, key))
+      current[key] = {};
+    current = current[key];
+  }
+  current[path4.at(-1)] = typeof text === "string" ? text : [...text];
+}
+function describeTextPath(path4) {
+  return path4.reduce((name, key) => {
+    const isPlain = /^[\p{L}\p{N}_-]+$/u.test(key);
+    if (!isPlain)
+      return `${name}['${key.replace(/[\\']/g, "\\$&")}']`;
+    return name === "" ? key : `${name}.${key}`;
+  }, "");
+}
+function mapFields(value, fields, path4, { text }) {
+  const changed = fields.flatMap((field) => {
+    const original = value[field];
+    return original === void 0 || isBlank(original) ? [] : [[field, text([...path4, field], original)]];
+  });
+  return { ...value, ...Object.fromEntries(changed) };
+}
+function mapView(view, path4, visitor) {
+  const { image } = view;
+  const mapped = mapFields(view, ["note", "text"], path4, visitor);
+  if (!image)
+    return mapped;
+  const shown = visitor.image([...path4, "image"], image);
+  if (shown === image)
+    return mapped;
+  const { shot: _shotOfDefaultImage, ...rest } = mapped;
+  return { ...rest, image: shown };
+}
+function mapCard(card, visitor) {
+  const path4 = ["cards", card.id];
+  return {
+    ...mapFields(card, ["title", "subtitle", "note", "keywords"], path4, visitor),
+    ...card.conditions ? { conditions: mapFields(card.conditions, TEXT_CONDITION_FIELDS, [...path4, "conditions"], visitor) } : {},
+    ...card.views ? {
+      views: Object.fromEntries(Object.entries(card.views).map(([column, view]) => [column, view && mapView(view, [...path4, "views", column], visitor)]))
+    } : {}
+  };
+}
+function mapEdge(edge, flowId, { text }) {
+  const { from, to, label } = edge;
+  if (label === void 0 || isBlank(label))
+    return edge;
+  const shown = text(["flows", flowId, "edges", from, to, label], label);
+  return shown === label ? edge : { ...edge, label: shown, sourceLabel: label };
+}
+function mapFlow(flow, visitor) {
+  const { group } = flow;
+  return {
+    ...mapFields(flow, ["title", "subtitle"], ["flows", flow.id], visitor),
+    ...group === void 0 || isBlank(group) ? {} : { group: visitor.text(["groups", group], group) },
+    cards: flow.cards.map((card) => mapCard(card, visitor)),
+    edges: flow.edges.map((edge) => mapEdge(edge, flow.id, visitor))
+  };
+}
+function mapDocument(document, visitor) {
+  const { meta: meta3, versions, flows, replays, stories } = document;
+  return {
+    ...document,
+    meta: {
+      ...mapFields(meta3, ["name"], ["meta"], visitor),
+      columns: meta3.columns.map((column) => mapFields(column, ["label", "short"], ["meta", "columns", column.key], visitor)),
+      audiences: Object.fromEntries(Object.entries(meta3.audiences).map(([key, audience]) => [key, mapFields(audience, ["label"], ["meta", "audiences", key], visitor)]))
+    },
+    versions: versions.map((entry) => mapFields(entry, ["title", "summary"], ["versions", entry.version], visitor)),
+    flows: flows.map((flow) => mapFlow(flow, visitor)),
+    ...replays ? {
+      replays: replays.map((replay) => ({
+        ...mapFields(replay, ["title"], ["replays", replay.id], visitor),
+        steps: replay.steps.map((step) => ({ ...step, title: visitor.text(["replays", replay.id, "steps", step.card, step.title], step.title) }))
+      }))
+    } : {},
+    ...stories ? { stories: stories.map((story) => mapFields(story, ["title", "subtitle"], ["stories", story.id], visitor)) } : {}
+  };
+}
+var keyOf = (path4) => JSON.stringify(path4);
+function listOriginals(document) {
+  const originals = /* @__PURE__ */ new Map();
+  const collect = (kind) => (path4, text) => {
+    originals.set(keyOf(path4), { path: path4, name: describeTextPath(path4), text, kind });
+    return text;
+  };
+  mapDocument(document, { text: collect("text"), image: collect("image") });
+  return originals;
+}
+function listEntries({ source: _source, ...content }) {
+  const walk = (tree, path4) => Object.entries(tree).flatMap(([key, value]) => isTree(value) ? walk(value, [...path4, key]) : [{ path: [...path4, key], text: value }]);
+  return walk(content, []);
+}
+function listTranslations(locale) {
+  return listEntries(locale).filter(({ text }) => !isBlank(text));
+}
+function withTranslations(document, locales) {
+  const { locales: _replaced, ...untranslated } = document;
+  if (!locales)
+    return untranslated;
+  const originals = [...listOriginals(untranslated).values()];
+  const kept = LANGUAGES.flatMap((language) => {
+    const locale = locales[language];
+    if (!locale || language === document.meta.lang)
+      return [];
+    const found = originals.flatMap(({ path: path4 }) => {
+      const text = readText(locale, path4);
+      return text === void 0 || isBlank(text) ? [] : [{ path: path4, text }];
+    });
+    if (found.length === 0)
+      return [];
+    const shown = {};
+    for (const { path: path4, text } of found)
+      writeText(shown, path4, text);
+    return [[language, shown]];
+  });
+  return kept.length > 0 ? { ...untranslated, locales: Object.fromEntries(kept) } : untranslated;
+}
+function findUnknownTarget(path4, { meta: meta3, flows, stories = [], replays = [], versions }) {
+  const [kind, id = "", part = "", key = "", target = ""] = path4;
+  const unknown2 = (length, message) => ({ path: path4.slice(0, length), message });
+  const hasColumn = (column) => meta3.columns.some((candidate) => candidate.key === column);
+  switch (kind) {
+    case "meta":
+      if (id === "columns" && !hasColumn(part))
+        return unknown2(3, `column "${part}" is not a key of meta.columns`);
+      if (id === "audiences" && !Object.hasOwn(meta3.audiences, part))
+        return unknown2(3, `audience "${part}" is not a key of meta.audiences`);
+      return null;
+    case "flows": {
+      const flow = flows.find((candidate) => candidate.id === id);
+      if (!flow)
+        return unknown2(2, `flow "${id}" does not exist`);
+      const isKnownEdge = part !== "edges" || flow.edges.some(({ from, to }) => from === key && to === target);
+      return isKnownEdge ? null : unknown2(5, `no edge goes from "${key}" to "${target}" in this flow`);
+    }
+    case "cards": {
+      const card = flows.flatMap(({ cards }) => cards).find((candidate) => candidate.id === id);
+      if (!card)
+        return unknown2(2, `card "${id}" does not exist in any flow`);
+      if (part !== "views")
+        return null;
+      if (!hasColumn(key))
+        return unknown2(4, `column "${key}" is not a key of meta.columns`);
+      const needsDefaultImage = target === "image" && !card.views?.[key]?.image;
+      return needsDefaultImage ? unknown2(5, "the card has no default image in this column") : null;
+    }
+    case "stories":
+      return stories.some((story) => story.id === id) ? null : unknown2(2, `story "${id}" does not exist`);
+    case "replays": {
+      const replay = replays.find((candidate) => candidate.id === id);
+      if (!replay)
+        return unknown2(2, `replay "${id}" does not exist`);
+      const isKnownStep = part !== "steps" || replay.steps.some(({ card }) => card === key);
+      return isKnownStep ? null : unknown2(4, `no step of this replay shows card "${key}"`);
+    }
+    case "versions":
+      return versions.some(({ version: version2 }) => version2 === id) ? null : unknown2(2, `version "${id}" is not listed in versions[]`);
+    default:
+      return null;
+  }
+}
+function validateLocale(locale, document) {
+  const issues = listTranslations(locale).flatMap(({ path: path4 }) => findUnknownTarget(path4, document) ?? []);
+  return [...new Map(issues.map(({ path: path4, message }) => [keyOf(path4), { path: describeTextPath(path4), message }])).values()];
+}
+function describeDefaultLanguage(language) {
+  return `"${language}" is the default language of the map (meta.lang), so its text stays in the map itself`;
+}
+function validateLocales(document) {
+  return LANGUAGES.flatMap((language) => {
+    const locale = document.locales?.[language];
+    if (!locale)
+      return [];
+    if (language === document.meta.lang)
+      return [{ path: `locales.${language}`, message: describeDefaultLanguage(language) }];
+    return validateLocale(locale, document).map(({ path: path4, message }) => ({ path: `locales.${language}.${path4}`, message }));
+  });
+}
+function mergeLocaleFiles(files) {
+  const locales = {};
+  const issues = [];
+  const owners = /* @__PURE__ */ new Map();
+  for (const { language, file: file2, content } of files) {
+    const merged = locales[language] ??= {};
+    for (const { path: path4, text } of listEntries(content)) {
+      const earlier = readText(merged, path4);
+      if (isBlank(text) && earlier !== void 0)
+        continue;
+      const name = describeTextPath(path4);
+      const key = `${language} ${name}`;
+      if (earlier !== void 0 && !isBlank(earlier)) {
+        issues.push({ path: name, message: `already translated in ${owners.get(key)}`, file: file2 });
+        continue;
+      }
+      owners.set(key, file2);
+      writeText(merged, path4, text);
+    }
+    if (content.source)
+      merged.source = { ...merged.source, ...content.source };
+  }
+  return { locales, issues };
 }
 
 // ../schema/dist/validate.js
@@ -20092,7 +20353,8 @@ function validateDocument(doc) {
     ...validateMeta(doc.meta),
     ...validateFlows(doc.flows, doc.meta),
     ...validateReplays(doc.replays ?? [], doc.flows),
-    ...validateStories(doc.stories ?? [], doc.flows, doc.meta)
+    ...validateStories(doc.stories ?? [], doc.flows, doc.meta),
+    ...validateLocales(doc)
   ];
   for (const version2 of duplicates(doc.versions.map((entry) => entry.version))) {
     issues.push({ path: "versions", message: `duplicate version "${version2}"` });
@@ -20123,6 +20385,29 @@ function parseFeatureMap(raw) {
 // ../schema/dist/loader.js
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
+
+// ../schema/dist/locale-files.js
+var LOCALES_DIR_NAME = "locales";
+function toLanguage(name) {
+  return LANGUAGES.find((language) => language === name);
+}
+function describeUnusableLanguage(name, document) {
+  const language = toLanguage(name);
+  if (!language)
+    return `"${name}" is not a supported language (${LANGUAGES.join(", ")})`;
+  return language === document.meta.lang ? describeDefaultLanguage(language) : null;
+}
+function checkLanguageFolders(names, document) {
+  return names.flatMap((name) => {
+    const message = describeUnusableLanguage(name, document);
+    return message ? [{ path: "", message, file: `${LOCALES_DIR_NAME}/${name}` }] : [];
+  });
+}
+function findUnknownTargets(files, document) {
+  return files.flatMap(({ content, file: file2, place }) => validateLocale(content, document).map(({ path: path4, message }) => ({ path: [...place, path4].join("."), message, file: file2 })));
+}
+
+// ../schema/dist/loader.js
 var CONFIG_FILE_NAME = "featuremap.config.json";
 var FLOWS_DIR_NAME = "flows";
 var VERSIONS_DIR_NAME = "versions";
@@ -20232,7 +20517,7 @@ async function discoverSnapshotReference(root, version2) {
     return null;
   }
 }
-async function loadFolder(root, folder, schema, issues) {
+async function readFolder(root, folder, schema, issues) {
   const loaded = [];
   for (const name of await listJsonFiles(path.join(root, folder))) {
     const displayName = `${folder}/${name}`;
@@ -20247,9 +20532,27 @@ async function loadFolder(root, folder, schema, issues) {
       continue;
     }
     const { $schema: _ignored, ...content } = parsed.value;
-    loaded.push(content);
+    loaded.push({ file: displayName, content });
   }
   return loaded;
+}
+async function loadFolder(root, folder, schema, issues) {
+  return (await readFolder(root, folder, schema, issues)).map(({ content }) => content);
+}
+async function loadLocaleFolders(root, document) {
+  const entries = await readdir(path.join(root, LOCALES_DIR_NAME), { withFileTypes: true }).catch(() => []);
+  const issues = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".json")).map(({ name }) => ({ path: "", message: `translations belong in a folder of their language, such as ${LOCALES_DIR_NAME}/en/`, file: `${LOCALES_DIR_NAME}/${name}` }));
+  const folders = entries.filter((entry) => entry.isDirectory()).map(({ name }) => name).sort();
+  issues.push(...checkLanguageFolders(folders, document));
+  const files = [];
+  for (const language of folders.flatMap((name) => toLanguage(name) ?? [])) {
+    for (const { file: file2, content } of await readFolder(root, `${LOCALES_DIR_NAME}/${language}`, LocaleFileSchema, issues)) {
+      files.push({ language, file: file2, absolute: path.join(root, file2), place: [], content });
+    }
+  }
+  if (issues.length > 0)
+    throw new FeatureMapValidationError(issues);
+  return files;
 }
 async function loadDirectory(target) {
   const issues = [];
@@ -20266,13 +20569,14 @@ async function loadDirectory(target) {
   if (issues.length > 0)
     throw new FeatureMapValidationError(issues);
   const { versions: _rawVersions, ...rest } = config2.value;
-  return parseFeatureMap({
+  const document = parseFeatureMap({
     ...rest,
     versions,
     flows,
     ...replays.length > 0 ? { replays } : {},
     ...stories.length > 0 ? { stories } : {}
   });
+  return { document, localeFiles: await loadLocaleFolders(target.root, document) };
 }
 async function loadFile(target) {
   const displayName = path.basename(target.entry);
@@ -20286,11 +20590,33 @@ async function loadFile(target) {
   const versions = await resolveSnapshots(target.root, shape.value.versions, issues);
   if (issues.length > 0)
     throw new FeatureMapValidationError(issues);
-  return parseFeatureMap({ ...shape.value, versions });
+  const { locales = {}, ...content } = shape.value;
+  const document = parseFeatureMap({ ...content, versions });
+  const localeFiles = LANGUAGES.flatMap((language) => {
+    const locale = locales[language];
+    return locale ? [{ language, file: displayName, absolute: target.entry, place: [LOCALES_DIR_NAME, language], content: locale }] : [];
+  });
+  const unusable = localeFiles.flatMap(({ language }) => checkLanguageFolders([language], document));
+  if (unusable.length > 0) {
+    throw new FeatureMapValidationError(unusable.map(({ message }) => ({ path: `${LOCALES_DIR_NAME}.${document.meta.lang}`, message, file: displayName })));
+  }
+  return { document, localeFiles };
 }
-async function loadFeatureMap(targetPath) {
+async function loadMapSource(targetPath) {
   const target = await resolveTarget(targetPath);
   return target.kind === "directory" ? loadDirectory(target) : loadFile(target);
+}
+function toFeatureMap({ document, localeFiles }) {
+  if (localeFiles.length === 0)
+    return document;
+  const { locales, issues } = mergeLocaleFiles(localeFiles);
+  const found = [...findUnknownTargets(localeFiles, document), ...issues];
+  if (found.length > 0)
+    throw new FeatureMapValidationError(found);
+  return withTranslations(document, locales);
+}
+async function loadFeatureMap(targetPath) {
+  return toFeatureMap(await loadMapSource(targetPath));
 }
 
 // ../schema/dist/diff.js
@@ -20506,6 +20832,19 @@ var TEXT = {
     parts: { description: "title and text", conditions: "conditions", lifecycle: "status", views: "screen details", agent: "code links" },
     omitted: (count) => `${count} more left out because the comment is too long.`,
     compared: (base, head) => `Compared ${base} with ${head}`
+  },
+  ja: {
+    heading: (count) => `\u5909\u66F4\u3055\u308C\u305F\u753B\u9762 ${count}\u4EF6`,
+    onlyTexts: "\u753B\u9762\u306F\u305D\u306E\u307E\u307E\u3001\u8AAC\u660E\u306E\u307F\u5909\u66F4",
+    unchanged: "\u5909\u66F4\u3055\u308C\u305F\u753B\u9762\u306F\u3042\u308A\u307E\u305B\u3093",
+    columns: ["\u753B\u9762", "\u5909\u66F4\u524D", "\u5909\u66F4\u5F8C"],
+    type: { added: "\u8FFD\u52A0", changed: "\u5909\u66F4", removed: "\u524A\u9664" },
+    empty: { external: "\u5916\u90E8\u30B5\u30A4\u30C8\u306E\u753B\u50CF\u306E\u305F\u3081\u8868\u793A\u3057\u307E\u305B\u3093", missing: "\u753B\u50CF\u30D5\u30A1\u30A4\u30EB\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093", none: "\u753B\u50CF\u306A\u3057" },
+    absent: { before: "\u65B0\u3057\u3044\u753B\u9762", after: "\u524A\u9664\u3055\u308C\u305F\u753B\u9762" },
+    textsHeading: "\u8AAC\u660E\u306E\u307F\u5909\u66F4\u3055\u308C\u305F\u30AB\u30FC\u30C9",
+    parts: { description: "\u30BF\u30A4\u30C8\u30EB\u30FB\u8AAC\u660E", conditions: "\u6761\u4EF6", lifecycle: "\u72B6\u614B", views: "\u753B\u9762\u60C5\u5831", agent: "\u30B3\u30FC\u30C9\u3068\u306E\u95A2\u9023" },
+    omitted: (count) => `\u9577\u3059\u304E\u308B\u305F\u3081\u3001${count}\u4EF6\u3092\u7701\u7565\u3057\u307E\u3057\u305F\u3002`,
+    compared: (base, head) => `${base} \u3068 ${head} \u3092\u6BD4\u8F03`
   }
 };
 function commentMarker(mapPath) {

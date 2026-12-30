@@ -4,6 +4,7 @@ import { ChevronDown, Layers } from 'lucide-react'
 import { useIsReader } from '../lib/reader'
 import { formatCardCount, type FlowSummary } from '../model/card-navigator'
 import { ALL_FLOWS } from '../model/deep-link'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import {
   DropdownMenu,
@@ -64,21 +65,24 @@ export function CanvasLocation({
         >
           {!isReader && (
             <>
-              <span className="hidden max-w-[160px] truncate text-muted-foreground @min-[640px]:inline">{meta.name}</span>
+              <span className="hidden max-w-[160px] truncate text-muted-foreground @min-[640px]:inline"><MapText>{meta.name}</MapText></span>
               <span aria-hidden className="hidden text-border-strong @min-[640px]:inline">
                 /
               </span>
             </>
           )}
           <span className={cardTitle ? 'min-w-0 truncate text-muted-foreground' : 'min-w-0 truncate font-semibold'}>
-            {flowTitle}
+            <MapText>{flowTitle}</MapText>
           </span>
           {cardTitle && (
             <>
               <span aria-hidden className="text-border-strong">
                 /
               </span>
-              <span className="min-w-0 truncate font-semibold">{cardTitle}</span>
+              <span className="min-w-0 truncate font-semibold">
+                {currentCard?.code && `${currentCard.code} `}
+                <MapText>{currentCard?.title}</MapText>
+              </span>
             </>
           )}
           <ChevronDown
@@ -112,7 +116,7 @@ export function CanvasLocation({
 function FlowText({ title, detail }: { title: string; detail: string }) {
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate text-[13px] font-semibold tracking-tight">{title}</span>
+      <span className="truncate text-[13px] font-semibold tracking-tight"><MapText>{title}</MapText></span>
       <span className="truncate text-[11.5px] text-muted-foreground tabular-nums">{detail}</span>
     </span>
   )

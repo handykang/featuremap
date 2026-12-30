@@ -7,6 +7,7 @@ import { findLinkedPath, findStartCards, type LinkedPath } from '../model/linked
 import { isUnmappedLink, stopOf, type StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
+import { JoinedMapTexts, useLangOf } from '../lib/map-text'
 import { cn } from '../lib/utils'
 import { CanvasCardFace } from './CanvasCardFace'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
@@ -133,7 +134,7 @@ export const CanvasBoard = memo(function CanvasBoard({
               data-flow-name=""
               className="inline-block max-w-full truncate rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-(length:--fm-lane) leading-tight font-bold text-secondary-foreground dark:bg-[#141720]"
             >
-              {lane.group ? `${lane.group} · ${lane.title}` : lane.title}
+              <JoinedMapTexts texts={[lane.group, lane.title].filter((text) => text !== undefined)} separator=" · " />
             </div>
           </div>
         ))}
@@ -238,9 +239,11 @@ function nameStyle({ labelX, labelY, labelRoom }: PositionedEdge): CSSProperties
 
 function CanvasEdgeLabel({ edge, isLinked, isFaded }: { edge: PositionedEdge; isLinked: boolean; isFaded: boolean }) {
   const tone = edge.diffType ?? (isLinked ? 'linked' : 'neutral')
+  const langOf = useLangOf()
   return (
     <div
       data-edge-label=""
+      lang={langOf(edge.label)}
       data-side={edge.labelSide}
       className={cn(
         'fm-line-name pointer-events-none absolute z-10 rounded-md border px-1 py-[0.5px] text-center text-[12px] font-semibold whitespace-nowrap shadow-xs',

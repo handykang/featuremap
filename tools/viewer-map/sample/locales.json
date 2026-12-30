@@ -1,0 +1,280 @@
+{
+  "en": {
+    "meta": {
+      "name": "Mori Shop",
+      "columns": {
+        "web": {
+          "label": "Web",
+          "short": "WB"
+        },
+        "phone": {
+          "label": "Phone",
+          "short": "PH"
+        }
+      },
+      "audiences": {
+        "guest": {
+          "label": "Guest"
+        },
+        "member": {
+          "label": "Member"
+        }
+      }
+    },
+    "groups": {
+      "쇼핑": "Shopping"
+    },
+    "flows": {
+      "browse": {
+        "title": "Browse",
+        "subtitle": "Up to choosing a product",
+        "edges": {
+          "product-list": {
+            "product-detail": {
+              "상품 누르기": "Tap a product"
+            }
+          }
+        }
+      },
+      "order": {
+        "title": "Order",
+        "subtitle": "From the cart to a finished order",
+        "edges": {
+          "cart": {
+            "payment": {
+              "주문하기": "Check out"
+            }
+          },
+          "payment": {
+            "order-done": {
+              "결제 성공": "Payment accepted"
+            }
+          }
+        }
+      }
+    },
+    "cards": {
+      "product-list": {
+        "title": "Product list",
+        "subtitle": "Pick by type and price",
+        "conditions": {
+          "when": "Always available.",
+          "where": "「Products」 in the top menu",
+          "what": "Look through the products and press one.",
+          "ifBlocked": "With no products, an empty page explains why."
+        }
+      },
+      "product-detail": {
+        "title": "Product detail",
+        "subtitle": "Photos, price, add to cart",
+        "conditions": {
+          "when": "The product is on sale",
+          "where": "A card in the product list",
+          "what": "Choose options and press 「Add」.",
+          "ifBlocked": "The button is off when sold out."
+        }
+      },
+      "wishlist": {
+        "title": "Wishlist",
+        "subtitle": "Shows the phone image"
+      },
+      "cart": {
+        "title": "Cart",
+        "subtitle": "Check what you added",
+        "note": "A new quantity is saved at once.",
+        "conditions": {
+          "when": "At least one product was added",
+          "where": "The cart in the top bar",
+          "what": "Change quantities and press 「Check out」.",
+          "ifBlocked": "An empty cart leads back to the product list."
+        }
+      },
+      "payment": {
+        "title": "Payment",
+        "subtitle": "Address and payment method",
+        "conditions": {
+          "when": "Signed in with something in the cart",
+          "where": "「Check out」 in the cart",
+          "what": "Choose an address and pay.",
+          "ifBlocked": "Visitors who are not signed in go to the sign-in page."
+        }
+      },
+      "order-done": {
+        "title": "Order complete",
+        "subtitle": "Shows the order number",
+        "conditions": {
+          "when": "After the payment",
+          "where": "The payment page",
+          "what": "Check the order number.",
+          "ifBlocked": "A failed payment stays on the payment page."
+        }
+      },
+      "receipt": {
+        "title": "Receipt",
+        "subtitle": "The web image file is broken"
+      },
+      "refund-guide": {
+        "title": "About refunds",
+        "subtitle": "Text without a screen"
+      },
+      "staff-notice": {
+        "title": "Staff notice",
+        "subtitle": "Not on any screen"
+      }
+    },
+    "stories": {
+      "first-order": {
+        "title": "First order",
+        "subtitle": "Back to the list for one more"
+      },
+      "order-again": {
+        "title": "Order again",
+        "subtitle": "Starts from the wishlist"
+      }
+    },
+    "versions": {
+      "1.0.0": {
+        "title": "First version"
+      }
+    }
+  },
+  "ja": {
+    "meta": {
+      "name": "もり商店",
+      "columns": {
+        "web": {
+          "label": "ウェブ",
+          "short": "WB"
+        },
+        "phone": {
+          "label": "スマホ",
+          "short": "SP"
+        }
+      },
+      "audiences": {
+        "guest": {
+          "label": "ゲスト"
+        },
+        "member": {
+          "label": "会員"
+        }
+      }
+    },
+    "groups": {
+      "쇼핑": "ショッピング"
+    },
+    "flows": {
+      "browse": {
+        "title": "商品を探す",
+        "subtitle": "商品を選ぶまで",
+        "edges": {
+          "product-list": {
+            "product-detail": {
+              "상품 누르기": "商品を押す"
+            }
+          }
+        }
+      },
+      "order": {
+        "title": "注文する",
+        "subtitle": "カートから注文完了まで",
+        "edges": {
+          "cart": {
+            "payment": {
+              "주문하기": "注文手続きへ"
+            }
+          },
+          "payment": {
+            "order-done": {
+              "결제 성공": "支払い成功"
+            }
+          }
+        }
+      }
+    },
+    "cards": {
+      "product-list": {
+        "title": "商品一覧",
+        "subtitle": "分類と価格で選ぶ",
+        "conditions": {
+          "when": "いつでも見られます。",
+          "where": "上部メニューの「商品」",
+          "what": "商品を見て、1つを押します。",
+          "ifBlocked": "商品がないときは、空の画面で案内します。"
+        }
+      },
+      "product-detail": {
+        "title": "商品詳細",
+        "subtitle": "写真、価格、カートに入れる",
+        "conditions": {
+          "when": "販売中の商品のとき",
+          "where": "商品一覧のカード",
+          "what": "オプションを選んで「カートに入れる」を押します。",
+          "ifBlocked": "売り切れのときはボタンが無効になります。"
+        }
+      },
+      "wishlist": {
+        "title": "お気に入り",
+        "subtitle": "代表画像はスマホ版"
+      },
+      "cart": {
+        "title": "カート",
+        "subtitle": "入れた商品を確認",
+        "note": "数量は変更するとすぐに保存されます。",
+        "conditions": {
+          "when": "商品を1点以上入れたとき",
+          "where": "上部バーのカート",
+          "what": "数量を直して「注文手続きへ」を押します。",
+          "ifBlocked": "空のときは商品一覧へ案内します。"
+        }
+      },
+      "payment": {
+        "title": "お支払い",
+        "subtitle": "住所と支払い方法",
+        "conditions": {
+          "when": "ログイン済みで、カートに商品があるとき",
+          "where": "カートの「注文手続きへ」",
+          "what": "住所を選んで支払います。",
+          "ifBlocked": "ログインしていないときはログイン画面へ移動します。"
+        }
+      },
+      "order-done": {
+        "title": "注文完了",
+        "subtitle": "注文番号の案内",
+        "conditions": {
+          "when": "支払いが終わったあと",
+          "where": "支払い画面",
+          "what": "注文番号を確認します。",
+          "ifBlocked": "支払いに失敗したときは支払い画面のままです。"
+        }
+      },
+      "receipt": {
+        "title": "領収書",
+        "subtitle": "ウェブ画像のファイルが破損"
+      },
+      "refund-guide": {
+        "title": "返金の案内",
+        "subtitle": "画面はなく説明のみ"
+      },
+      "staff-notice": {
+        "title": "スタッフ通知",
+        "subtitle": "どの画面にもありません"
+      }
+    },
+    "stories": {
+      "first-order": {
+        "title": "初めての注文",
+        "subtitle": "一覧に戻ってもう1点追加"
+      },
+      "order-again": {
+        "title": "もう一度注文",
+        "subtitle": "お気に入りから開始"
+      }
+    },
+    "versions": {
+      "1.0.0": {
+        "title": "最初のバージョン"
+      }
+    }
+  }
+}

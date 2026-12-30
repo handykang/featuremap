@@ -46,6 +46,7 @@ The same JSON feeds the viewer for humans and the CLI for agents. Nothing is cop
 | ⏱️ | **First-Class Versioning & Visual Diff** | `featuremap snapshot` / `featuremap diff`, plus a Before/After slider and per-field 5W1H diff in the viewer. |
 | 🎞️ | **Storylines** | Pick screens in order, see them side by side, and paste them into a pull request as one PNG or a Markdown table. |
 | ▶️ | **Flow replay** | Record a real run of your app, watch it move from card to card on the map with every click and typed value, and export it as an mp4. |
+| 🌐 | **One Map, Several Languages** | Translate the texts into Korean, English or Japanese next to the map and switch in the viewer. The CLI tells you what is missing and what changed. |
 | 🎯 | **5W1H Entry Conditions** | `who`, `when`, `where`, `what`, `why`, `how` and `ifBlocked`. Every field is optional: empty means "not verified". |
 | ⚛️ | **React 19 + Tailwind CSS v4 + Motion + beUI** | An embeddable `<FeatureMapViewer />` built with [beUI](https://beui.dev), also served by `featuremap dev` and exported by `featuremap build`. |
 
@@ -146,7 +147,7 @@ The viewer fills its parent. For a full-screen page, give the parent `height: 10
 The Quick Start takes the newest code from `main`. For a project, use a release, so that nothing changes until you upgrade:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.6.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -192,9 +193,10 @@ Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 
 ```sh
 featuremap validate <path> [--repo <folder>] [--coverage [--config <file>]] [--checks <file>]... [checks options] [--json]
+featuremap translate <path> [--lang ko|en|ja]... [--reviewed <item>|all]... [--json]
 featuremap snapshot <path> --version <v> [--title <t>] [--summary <s>] [--released-at <YYYY-MM-DD>] [--force]
-featuremap diff     <path> --from <v1> --to <v2|current> [--format md|json]
-featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--checks <file>]... [checks options] [--format json|md]
+featuremap diff     <path> --from <v1> --to <v2|current> [--lang <language>] [--format md|json]
+featuremap query    <path> [--who <audience>] [--route <path>] [--flow <id>] [--card <id>] [--story <id>] [--keyword <q>] [--lang <language>] [--checks <file>]... [checks options] [--format json|md]
 featuremap add-run  <path> --checks <file> --scenario <id> --result passed|failed|blocked --actual <text> [--reason <text>] [--environment <name>] [--build <label>] [--id <run id>] [--repo <folder>] [--from <card> --to <card> --action <text> --expected <text> [--given <text>]]
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> [--out <dir>] [--flow <id>]... [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
@@ -203,7 +205,7 @@ featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... 
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
-featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--ffmpeg <path>]
+featuremap video    <path> [--replay <id>] [--out <file.mp4>] [--size <WxH>] [--fps <n>] [--theme light|dark] [--lang <language>] [--ffmpeg <path>]
 featuremap migrate  <flows.json> --out <path> [--split] [--version <v>] [--force]
 featuremap --version
 
@@ -213,11 +215,12 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 ```
 
 - **validate** loads and validates. It exits with 1 when anything is wrong. With `--repo` it also warns about `codeRefs` that match no file. With `--coverage` it also counts the captured screens; see [Screenshot coverage](#screenshot-coverage). With `--checks` it also checks a file of tried actions; see [Record what you tried on a screen](#record-what-you-tried-on-a-screen).
+- **translate** prepares the files for another language and keeps them up to date. See [Show one map in several languages](#show-one-map-in-several-languages). For a map with translations, `validate` also counts them.
 - **snapshot** writes the current flows to `versions/<v>.json`, sets `meta.currentVersion` and adds or completes the `versions[]` entry. It refuses to overwrite an existing snapshot without `--force`.
 - **diff** compares two versions, or a version with `current`, and reports added, removed and changed flows, cards and edges. Changed cards list `conditions` per 5W1H field, `views` per column, `lifecycle` and `agent`.
 - **query** combines its filters with AND. `--route` ignores query strings and treats `:id`, `[id]` and `*` segments as wildcards. `--keyword` searches titles, notes, keywords, 5W1H text, routes and code references. `--story` lists the cards of a saved story in step order, with the step number and column.
 
-- **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json` and `stories/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. By default only this computer can open it, at `127.0.0.1`, `localhost` or `[::1]` with the port it printed. To open it from a phone, pass `--host 0.0.0.0` and use the IP address of this computer; to open it by a name, pass `--host <name>`. Any other `Host` gets a 403, so a website cannot read your map through DNS rebinding. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
+- **dev** serves the viewer for `<path>` on `http://127.0.0.1:4173` (the next free port when `--port` is not given; an explicit busy `--port` is an error). It polls `featuremap.json`, `featuremap.config.json`, `flows/*.json`, `versions/*.json`, `replays/*.json`, `stories/*.json` and `locales/<language>/*.json` and pushes changes to the browser over SSE. On a syntax or schema error the server keeps running, the browser keeps the last valid map and shows the issues, and the terminal prints them. Saving a fix recovers it. By default only this computer can open it, at `127.0.0.1`, `localhost` or `[::1]` with the port it printed. To open it from a phone, pass `--host 0.0.0.0` and use the IP address of this computer; to open it by a name, pass `--host <name>`. Any other `Host` gets a 403, so a website cannot read your map through DNS rebinding. Endpoints: `/__featuremap/data.json`, `/__featuremap/events` (SSE), `/__featuremap/assets/*` (local images).
 - **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). With `--checks` it also shows [what was tried on each screen](#see-the-records-in-the-viewer). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build. `--flow <id>` builds only the flows you name. `--single-file` makes one HTML file instead; see [Send the map as one file](#send-the-map-as-one-file).
 - **add-run** writes down what you just tried on a screen. See [Add a run](#add-a-run).
 - **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
@@ -286,7 +289,7 @@ The code highlighter is left out of a reader build, and images and videos get a 
 
 **Developer information is not in the published files.** The JSON is written from a list of allowed fields, so `agent`, `code`, `note`, `keywords`, `lifecycle`, the other `conditions` (`who`, `why`, `how`, `ifBlocked`), view paths, Figma nodes, where a screenshot came from (`shot`), `kind`, version history and old screenshots are not there. Card, flow, column, replay and story ids stay, because links use them. Everything you can read on the map (titles, edge labels, the text typed in a replay) is public, and so are the image and replay file names and the titles, subtitles and steps of saved stories.
 
-The texts on the buttons follow `meta.lang` (`ko` or `en`), in the developer viewer as well.
+The texts on the buttons follow `meta.lang` (`ko`, `en` or `ja`), in the developer viewer as well. When the map has translations, they follow the [chosen language](#show-one-map-in-several-languages).
 
 In React, use the props `isReader`, `brandLink`, `logoUrl`, `theme` and `language`. `isReader` only changes what is drawn, so pass a document that went through `toReaderDocument` on the server or at build time:
 
@@ -296,6 +299,45 @@ import { toReaderDocument } from '@featuremap/schema/browser'
 const publicDocument = toReaderDocument(document)
 <FeatureMapViewer document={publicDocument} isReader theme="system" brandLink={{ href: '/', label: 'Home' }} />
 ```
+
+## Show one map in several languages
+
+You keep one map. Cards, lines, positions and code paths stay in one place, and only the texts get a translation. The languages are Korean (`ko`), English (`en`) and Japanese (`ja`). The texts in the map itself are in `meta.lang`, the default language.
+
+**Start a translation**
+
+```sh
+featuremap translate featuremap --lang ja    # writes locales/ja/ with an empty place for every text
+featuremap validate featuremap               # counts what is translated and lists what is missing
+```
+
+Fill in the empty strings. Each file keeps the original texts under `source`, so you can translate without opening the map. An empty text does not count as a translation. The command calls no translation service.
+
+```json
+{
+  "flows": { "checkout": { "title": "お支払い", "edges": { "cart": { "payment": { "Place order": "注文する" } } } } },
+  "cards": { "payment": { "title": "お支払い", "views": { "web": { "image": "shots/ja/payment.webp" } } } }
+}
+```
+
+- Lines have no id, so a translation of a line is found by its two cards and its original text. Groups and the steps of a replay are found by their original text too.
+- `views.<column>.image` is optional: a screenshot in that language. Without it the default image is shown.
+- Ids, positions, `agent`, `lifecycle` and dates are not translated. Writing them in a translation file is an error, and so is a card or flow that is not in the map.
+- A map in one file keeps the same content under `locales.<language>`.
+
+**When you change an original text**
+
+1. `featuremap validate` lists the translations whose original changed, with the file and the item. It is a warning, and the old translation stays on the screen.
+2. `featuremap translate <path>` puts the new original in `source`, keeps the one it was translated from in `previous`, and adds places for new texts. It never changes or deletes a translation.
+3. Correct the translation, then confirm it: `featuremap translate <path> --lang ja --reviewed cards.payment.title`. Confirm it the same way when the old translation is still right. `--reviewed cards.payment` takes the whole card, `--reviewed all` everything.
+
+When you change the text of a line or a group, `translate` makes a new empty place for it. Move the translation there and delete the old one.
+
+**In the viewer** a language menu appears when the map has a translation. The cards and the buttons change together, and the flow, the card, the version and the zoom stay. The choice is in the address (`lang=ja`) and is remembered for the next visit. Without either, the map opens in `meta.lang`. A text without a translation is shown in the default language. Reader mode works the same way, and the published file has translations only of the fields readers see.
+
+`query`, `diff` and `video` take `--lang`. A diff compares the originals, so a changed translation is not a change of the screen. An older version shows a translation only where its original is the same as now.
+
+In React the menu appears by itself. `language` sets the language and `onLanguageChange` tells you what was picked.
 
 ## Library
 
@@ -317,11 +359,12 @@ featuremap.config.json          multiple files: meta + versions[]
 flows/*.json                    one flow per file, merged in filename order
 versions/<version>.json         snapshots of released versions
 stories/*.json                  one saved story per file (optional)
+locales/<language>/*.json       translations, split into files as you like (optional)
 ```
 
 `loadFeatureMap(path)` accepts either a file or a directory. A `versions[]` entry may carry an inline `snapshot: { flows }`, reference a file with `snapshot: "versions/1.1.0.json"`, or omit the field when `versions/<version>.json` exists next to the config.
 
-JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-snapshot.json` and `v1-checks.json` (the checks file, not part of the map). Regenerate with `pnpm schema:generate`.
+JSON Schema files are generated from the Zod schemas and checked by a test, so they cannot drift: `packages/schema/schema/v1.json` (single file), `v1-config.json`, `v1-flow.json`, `v1-replay.json`, `v1-story.json`, `v1-locale.json`, `v1-snapshot.json` and `v1-checks.json` (the checks file, not part of the map). Regenerate with `pnpm schema:generate`.
 
 Beyond field shapes, the loader cross-validates duplicate ids, edges and `starts` that point to missing cards, `conditions.who` entries missing from `meta.audiences`, `views` keys and `cover` missing from `meta.columns`, story steps that point to a missing card or column, and snapshot files that do not match their `versions[]` entry or escape the directory.
 
@@ -720,7 +763,7 @@ jobs:
           path: featuremap
 ```
 
-Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.5.0 --jq .sha`. `@v0.5.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
+Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.6.0 --jq .sha`. `@v0.6.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
 
 - **One comment.** Later pushes edit it. If the change is undone it says "No screen changes", and a pull request that touches no card gets no comment. Do not add a `paths` filter, or an undone change is never noticed.
 - **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt`, `shot`, `cover` and canvas positions do not. Cards whose text alone changed are listed without pictures.
@@ -742,7 +785,7 @@ Point an agent at [`llms.txt`](llms.txt) (also served at <https://featuremap.han
 
 The demo keeps its state in the URL. Use the **Copy link** button in the top bar, or build the link yourself:
 
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1&storyline=<storyId>&step=<n>&storylineview=1&replay=<replayId>`
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&story=<cardId>&story=<cardId>&storyview=1&storyline=<storyId>&step=<n>&storylineview=1&replay=<replayId>&lang=ko|en|ja`
 
 `story` repeats once per picked card, in order; `storyview=1` opens the preview. An embedded viewer takes the same as `defaultStory` and `defaultStoryOpen`.
 
@@ -859,7 +902,7 @@ So the four sample buttons and the upload button are demo furniture. In your own
 | --- | --- |
 | [`examples/photosorter`](examples/photosorter) | Real screenshots of the public PhotoSorter app, three versions (1.0.0 → 1.2.0) and a replay |
 | [`examples/chulgang`](examples/chulgang) | Korean sample (출강이오) with a branching canvas and 2.0.0 → 2.1.0 diff |
-| [`examples/multi-file`](examples/multi-file) | `featuremap.config.json` + `flows/*.json` + `versions/*.json` |
+| [`examples/multi-file`](examples/multi-file) | `featuremap.config.json` + `flows/*.json` + `versions/*.json`, translated into Korean and Japanese |
 | [`examples/single-file`](examples/single-file) | One `featuremap.json` |
 
 ## Design principles

@@ -1,5 +1,6 @@
 import { Play, Search } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import type { BrandLink } from './Brand'
@@ -8,17 +9,18 @@ export interface ReaderBarProps {
   name: string
   brandLink?: BrandLink
   logoUrl?: string
+  languageSelect?: ReactNode
   headerExtra?: ReactNode
   onStart: () => void
   onOpenSearch: () => void
 }
 
-export function ReaderBar({ name, brandLink, logoUrl, headerExtra, onStart, onOpenSearch }: ReaderBarProps) {
+export function ReaderBar({ name, brandLink, logoUrl, languageSelect, headerExtra, onStart, onOpenSearch }: ReaderBarProps) {
   const t = useViewerText()
   const brand = (
     <>
       {logoUrl && <img src={logoUrl} alt="" className="h-7 w-auto max-w-24 shrink-0 object-contain" />}
-      <span className={cn('truncate text-[15px] font-bold tracking-tight', logoUrl && headerExtra && 'max-sm:sr-only')}>{name}</span>
+      <span className={cn('truncate text-[15px] font-bold tracking-tight', logoUrl && headerExtra && 'max-sm:sr-only')}><MapText>{name}</MapText></span>
     </>
   )
   return (
@@ -39,6 +41,7 @@ export function ReaderBar({ name, brandLink, logoUrl, headerExtra, onStart, onOp
         </div>
       )}
       <div className="flex shrink-0 items-center gap-2">
+        {languageSelect}
         {headerExtra}
         <button
           type="button"

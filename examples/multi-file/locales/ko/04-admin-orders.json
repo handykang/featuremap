@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../../packages/schema/schema/v1-locale.json",
+  "flows": {
+    "admin-orders": {
+      "title": "주문 관리",
+      "subtitle": "관리자 화면"
+    }
+  },
+  "cards": {
+    "admin-order-list": {
+      "title": "주문 목록",
+      "conditions": {
+        "when": "관리자로 로그인했을 때.",
+        "what": "주문을 찾고 상태를 바꿉니다.",
+        "ifBlocked": "관리자가 아니면 404 화면이 나옵니다."
+      }
+    }
+  },
+  "source": {
+    "flows.admin-orders.title": {
+      "text": "Order management",
+      "fingerprint": "40c11bac1516"
+    },
+    "flows.admin-orders.subtitle": {
+      "text": "Back office",
+      "fingerprint": "c4c362aa6eb7"
+    },
+    "cards.admin-order-list.title": {
+      "text": "Order list",
+      "fingerprint": "94470560bcdd"
+    },
+    "cards.admin-order-list.conditions.when": {
+      "text": "Signed in as an admin.",
+      "fingerprint": "095943e0a91c"
+    },
+    "cards.admin-order-list.conditions.what": {
+      "text": "Search orders and change their status.",
+      "fingerprint": "424a75955d5a"
+    },
+    "cards.admin-order-list.conditions.ifBlocked": {
+      "text": "Non-admins see a 404 page.",
+      "fingerprint": "e41cf3ed23e7"
+    }
+  }
+}

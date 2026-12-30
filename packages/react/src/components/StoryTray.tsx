@@ -2,6 +2,7 @@ import type { Meta } from '@featuremap/schema/browser'
 import { Braces, Check, Route, Trash2, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Storyline } from '../lib/hooks/use-storyline'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { DELIVERY_TEXT, copyTextOrSave, type Delivery } from '../lib/deliver'
@@ -13,12 +14,13 @@ import { TinyCover } from './TinyCover'
 export interface StoryTrayProps {
   meta: Meta
   storyline: Storyline
+  titleInMap?: (step: StoryStep) => string
   className?: string
   resolveImageUrl?: (path: string) => string
   onShowStep: (step: StoryStep) => void
 }
 
-export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowStep }: StoryTrayProps) {
+export function StoryTray({ meta, storyline, titleInMap, className, resolveImageUrl, onShowStep }: StoryTrayProps) {
   const t = useViewerText()
   const { steps, nextPick, announcement } = storyline
   const isPathArmed = nextPick === 'path'
@@ -32,7 +34,7 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
     previousCount.current = steps.length
   }, [steps.length])
 
-  const storyJson = formatStoryJson(steps)
+  const storyJson = formatStoryJson(steps, titleInMap)
   const [delivered, setDelivered] = useState<{ json: string; delivery: Delivery } | null>(null)
   const delivery = delivered?.json === storyJson ? delivered.delivery : null
   const copyJson = async () => setDelivered({ json: storyJson, delivery: await copyTextOrSave(storyJson, 'storyline.json', 'application/json') })
@@ -85,7 +87,7 @@ export function StoryTray({ meta, storyline, className, resolveImageUrl, onShowS
                     </span>
                   </SortableListHandle>
                   <span className="w-full truncate text-center text-[10.5px] font-medium text-secondary-foreground">
-                    {step.card.title}
+                    <MapText>{step.card.title}</MapText>
                   </span>
                   <button
                     type="button"

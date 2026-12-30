@@ -3,7 +3,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import http from 'node:http'
 import { isIPv6, type AddressInfo } from 'node:net'
 import path from 'node:path'
-import { FeatureMapValidationError, formatIssue, resolveTarget, STORIES_DIR_NAME, type ValidationIssue } from '@featuremap/schema'
+import { FeatureMapValidationError, formatIssue, LANGUAGES, LOCALES_DIR_NAME, resolveTarget, STORIES_DIR_NAME, type ValidationIssue } from '@featuremap/schema'
 import { renderIndexHtml, toReaderPage } from './index-html.js'
 import { collectAssetReferences, loadBundle, resolveAssetPath, toPayload, type BundlePayload } from './bundle.js'
 import { loadShownChecks, type ChecksRequest } from './checks.js'
@@ -73,7 +73,9 @@ async function loadPayload({ target, reader, checks }: DevServerOptions, warn: (
 async function watchedFiles(target: string): Promise<string[]> {
   const { kind, root, entry } = await resolveTarget(target).catch(() => ({ kind: 'file' as const, root: target, entry: target }))
   const files = [entry]
-  const dirs = kind === 'directory' ? [root, path.join(root, 'flows'), path.join(root, 'versions'), path.join(root, 'replays'), path.join(root, STORIES_DIR_NAME)] : [path.join(root, 'versions')]
+  const localeDirs = [LOCALES_DIR_NAME, ...LANGUAGES.map((language) => path.join(LOCALES_DIR_NAME, language))]
+  const folders = kind === 'directory' ? ['', 'flows', 'versions', 'replays', STORIES_DIR_NAME, ...localeDirs] : ['versions']
+  const dirs = folders.map((folder) => path.join(root, folder))
   for (const dir of dirs) {
     const names = await readdir(dir).catch(() => [] as string[])
     for (const name of names) if (name.endsWith('.json')) files.push(path.join(dir, name))

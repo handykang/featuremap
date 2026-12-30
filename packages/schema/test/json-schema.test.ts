@@ -21,7 +21,7 @@ describe('generated JSON Schema', () => {
     expect(schema.$schema).toBe('http://json-schema.org/draft-07/schema#')
     expect(schema.type).toBe('object')
     expect(schema.additionalProperties).toBe(false)
-    expect(Object.keys(schema.properties as object)).toEqual(['$schema', 'schemaVersion', 'meta', 'versions', 'flows', 'replays', 'stories'])
+    expect(Object.keys(schema.properties as object)).toEqual(['$schema', 'schemaVersion', 'meta', 'versions', 'flows', 'replays', 'stories', 'locales'])
   })
 
   it('describes the 5W1H conditions block', () => {
@@ -72,6 +72,7 @@ describe('generated JSON Schema', () => {
     ['examples/single-file/featuremap.json', 'v1.json'],
     ['examples/multi-file/featuremap.config.json', 'v1-config.json'],
     ['examples/multi-file/flows/03-checkout.json', 'v1-flow.json'],
+    ['examples/multi-file/locales/ko/01-login.json', 'v1-locale.json'],
     ['examples/multi-file/versions/1.1.0.json', 'v1-snapshot.json'],
   ] as const)('%s validates against schema/%s', async (file, name) => {
     const ajv = new Ajv({ strict: false })

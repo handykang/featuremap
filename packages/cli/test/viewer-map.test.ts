@@ -1,15 +1,25 @@
-import { stat } from 'node:fs/promises'
+import { mkdtemp, stat } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { loadChecks, loadFeatureMap } from '@featuremap/schema'
 import { leaveOutNewScreens, readEarlierMap } from '../../../tools/viewer-map/earlier-screens.mjs'
+import { writeTranslatedMap } from '../../../tools/viewer-map/sample/translated-map.mjs'
 import { loadBundle } from '../src/bundle.js'
 import { loadCaptureConfig } from '../src/capture/config.js'
 import { planCaptures } from '../src/capture/plan.js'
+import { run } from '../src/cli.js'
+import { makeIo } from './git-workspace.js'
 
 const repository = fileURLToPath(new URL('../../..', import.meta.url))
 const viewerMap = path.join(repository, 'tools/viewer-map')
+async function validate(map: string) {
+  const { output, io } = makeIo(path.dirname(map))
+  const code = await run(['validate', map], io)
+  return { code, ...output }
+}
+
 const everything = { cards: [], flows: [], columns: [] }
 
 describe('the map of the viewer that pnpm viewer:table photographs', () => {
@@ -45,6 +55,15 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
       'checks-problems desktop',
       'checks-problems phone',
       'checks-list desktop',
+      'language desktop',
+      'language phone',
+      'language-english desktop',
+      'language-english phone',
+      'language-japanese desktop',
+      'language-japanese phone',
+      'language-detail desktop',
+      'reader-language desktop',
+      'reader-language phone',
     ])
   })
 
@@ -53,6 +72,15 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
     const files = flows.flatMap(({ cards }) => cards.flatMap(({ agent }) => agent?.codeRefs ?? []))
 
     await expect(Promise.all(files.map((file) => stat(path.join(repository, file))))).resolves.toHaveLength(files.length)
+  })
+
+  it('translates the whole sample map for the language screens', async () => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'featuremap-translated-'))
+    const map = await writeTranslatedMap(path.join(folder, 'map'))
+
+    const { stderr, code } = await validate(map)
+
+    expect({ stderr, code }).toEqual({ stderr: '', code: 0 })
   })
 
   it('has checks that fit the sample map', async () => {

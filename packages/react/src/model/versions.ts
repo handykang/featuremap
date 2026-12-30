@@ -1,6 +1,7 @@
 import {
   CURRENT_VERSION_KEYWORD,
   diffFeatureMaps,
+  localizeDiff,
   resolveVersionFlows,
   type Card,
   type CardChange,
@@ -10,6 +11,7 @@ import {
   type FeatureMapDocument,
   type Flow,
   type FlowChange,
+  type LocalizedEdge,
   type VersionEntry,
 } from '@featuremap/schema/browser'
 
@@ -51,6 +53,10 @@ export function cardKey(flowId: string, cardId: string): string {
 
 export function edgeDiffKey(flowId: string, from: string, to: string, label?: string): string {
   return `${flowId}\u0000${from}\u0000${to}\u0000${label ?? ''}`
+}
+
+export function edgeKeyIn(flowId: string, { from, to, label, sourceLabel = label }: LocalizedEdge): string {
+  return edgeDiffKey(flowId, from, to, sourceLabel)
 }
 
 function hasObjectSnapshot(entry: VersionEntry | undefined): boolean {
@@ -135,6 +141,7 @@ export function buildVersionViewModel(
   requestedTargetVersion: string,
   requestedBaseVersion: string | null,
   isDiffEnabled: boolean,
+  source: FeatureMapDocument = doc,
 ): VersionViewModel {
   const targetOption = listVersionOptions(doc).find(
     (option) => option.version === requestedTargetVersion && option.hasSnapshot,
@@ -149,7 +156,13 @@ export function buildVersionViewModel(
   const baseResolved = isDiffEnabled ? safeResolveFlows(doc, candidateBase) : null
 
   const baseFlows = baseResolved?.flows ?? []
-  const diff = baseResolved ? diffFeatureMaps({ flows: baseFlows }, { flows: targetResolved.flows }) : null
+  const sourceVersions = {
+    before: (baseResolved && safeResolveFlows(source, candidateBase)?.flows) ?? [],
+    after: resolveVersionDocumentFlows(source, targetVersion).flows,
+  }
+  const sourceDiff = baseResolved ? diffFeatureMaps({ flows: sourceVersions.before }, { flows: sourceVersions.after }) : null
+  const diff =
+    sourceDiff && source !== doc ? localizeDiff(sourceDiff, sourceVersions, { before: baseFlows, after: targetResolved.flows }) : sourceDiff
 
   const flowChangesById = new Map<string, FlowChange>()
   const cardChangesByKey = new Map<string, CardChange>()
@@ -175,7 +188,7 @@ export function buildVersionViewModel(
         }
       }
       for (const edge of flowChange.edges) {
-        edgeChangesByKey.set(edgeDiffKey(flowChange.id, edge.from, edge.to, edge.label), edge)
+        edgeChangesByKey.set(edgeKeyIn(flowChange.id, edge.after ?? edge.before ?? edge), edge)
       }
     }
   }

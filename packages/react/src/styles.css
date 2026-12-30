@@ -1,5 +1,14 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
+@utility keep-words {
+  word-break: keep-all;
+
+  &:lang(ja) {
+    word-break: normal;
+    word-break: auto-phrase;
+  }
+}
+
 @theme inline {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;

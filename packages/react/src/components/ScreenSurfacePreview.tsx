@@ -7,6 +7,7 @@ import {
   type LightboxImage,
 } from '../ui/morphing-lightbox'
 import { useFailedImages } from '../lib/hooks/use-failed-images'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { columnTagClass, WithoutImage } from './badges'
@@ -105,7 +106,7 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
                   >
                     {column.short ?? column.label.slice(0, 2).toUpperCase()}
                   </span>
-                  <span className="truncate">{column.label}</span>
+                  <span className="truncate"><MapText>{column.label}</MapText></span>
                 </span>
                 <span className="truncate font-mono text-[10px] text-muted-foreground">
                   {resolveViewMeta(column, view, t)}

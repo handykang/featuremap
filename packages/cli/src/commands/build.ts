@@ -1,7 +1,7 @@
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import type { HiddenField, ShownChecks } from '@featuremap/schema'
+import { listMapLanguages, type HiddenField, type ShownChecks } from '@featuremap/schema'
 import { listOnlineReferences, loadBundle, resolveAssetPath, toPayload, type LoadedBundle } from '../bundle.js'
 import { CHECKS_OPTIONS, loadShownChecks, parseViewerChecksOptions } from '../checks.js'
 import { nameAssetsByContent } from '../content-names.js'
@@ -177,12 +177,14 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
   if (isSingleFile) await assertSingleFileTarget(out)
   const bytes = isSingleFile ? await buildSingleFile(out, site) : await buildFolder(out, site)
 
+  const languages = listMapLanguages(bundle.document)
   const summary = {
     out,
     ...(isSingleFile ? { bytes } : { base: base ?? './' }),
     flows: bundle.document.flows.length,
     versions: bundle.document.versions.length,
     assets: bundle.assets.length,
+    ...(languages.length > 1 ? { languages } : {}),
     missingAssets: bundle.missingAssets,
     ...(isSingleFile ? { onlineAssets: listOnlineReferences(bundle.document) } : {}),
     ...(isSelected ? { leftOut: bundle.leftOut } : {}),
@@ -199,6 +201,7 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
   )
   if (bundle.hiddenFields.length > 0) io.stdout(`  not on the reader page: ${bundle.hiddenFields.map(describeHiddenField).join(', ')}\n`)
   const notes = [
+    ...(languages.length > 1 ? [`languages: ${languages.join(', ')}`] : []),
     ...describeUnconfirmedImages(bundle),
     ...describeAccent(reader),
     ...describeLeftOut(bundle),

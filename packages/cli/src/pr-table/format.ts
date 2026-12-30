@@ -14,6 +14,7 @@ const IMAGE_WIDTH_BY_FRAME = { desktop: 360, tablet: 300, mobile: 220, phone: 22
 const TEXT = {
   ko: { screen: '화면', before: '전', after: '후', added: '새 화면', removed: '지운 화면', changed: '변경' },
   en: { screen: 'Screen', before: 'Before', after: 'After', added: 'New screen', removed: 'Removed', changed: 'Changed' },
+  ja: { screen: '画面', before: '変更前', after: '変更後', added: '新しい画面', removed: '削除した画面', changed: '変更' },
 } as const satisfies Record<Meta['lang'], unknown>
 
 function describeScreen({ title, column, before, after }: TableScreen, { lang, columns }: Meta) {

@@ -202,6 +202,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
 const DEVICE_BY_FRAME = { desktop: DESKTOP, tablet: TABLET, mobile: PHONE, phone: PHONE } as const
 const REGION_BY_LANG = {
   ko: { locale: 'ko-KR', timezone: 'Asia/Seoul' },
+  ja: { locale: 'ja-JP', timezone: 'Asia/Tokyo' },
   en: { locale: 'en-US', timezone: 'UTC' },
 } as const
 const DEFAULT_NOW = '2026-01-01T03:00:00Z'

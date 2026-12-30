@@ -1,5 +1,6 @@
 import type { ZodType } from 'zod'
 import { FeatureMapValidationError, formatPath, type ValidationIssue } from './errors.js'
+import { validateLocales } from './locales.js'
 import {
   FeatureMapDocumentSchema,
   type Edge,
@@ -196,6 +197,7 @@ export function validateDocument(doc: FeatureMapDocument): ValidationIssue[] {
     ...validateFlows(doc.flows, doc.meta),
     ...validateReplays(doc.replays ?? [], doc.flows),
     ...validateStories(doc.stories ?? [], doc.flows, doc.meta),
+    ...validateLocales(doc),
   ]
 
   for (const version of duplicates(doc.versions.map((entry) => entry.version))) {

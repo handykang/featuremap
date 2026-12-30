@@ -6,6 +6,7 @@ import { useStoryCanvas, type StoryCanvasInput } from '../lib/hooks/use-story-ca
 import { canvasToPng } from '../lib/story-image'
 import { useCoverChoice } from '../lib/cover'
 import { useTheme } from '../lib/theme'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { pickCover } from '../model/cover'
@@ -196,13 +197,13 @@ function StoryPreviewContent({
   return (
     <>
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
-        <h2 className="text-[16px] font-bold tracking-tight">{title ?? t('storyline')}</h2>
+        <h2 className="text-[16px] font-bold tracking-tight"><MapText>{title ?? t('storyline')}</MapText></h2>
         {columns.length > 1 && (
           <Tabs value={tabOf(columnKey)} onValueChange={setChosenTab} variant="segment">
             <TabsList aria-label={t('screen')} className="h-8 rounded-lg bg-muted p-0.5">
               {[{ key: null, label: t('autoColumn') }, ...columns].map(({ key, label }) => (
                 <TabsTrigger key={tabOf(key)} value={tabOf(key)} className="h-7 rounded-md px-2.5 text-xs font-medium">
-                  {label}
+                  <MapText>{label}</MapText>
                 </TabsTrigger>
               ))}
             </TabsList>

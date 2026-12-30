@@ -452,6 +452,136 @@
               "packages/react/src/components/ListView.tsx"
             ]
           }
+        },
+        {
+          "id": "language",
+          "title": "언어 고르기",
+          "subtitle": "번역이 있는 지도에서",
+          "position": {
+            "col": 0,
+            "row": 5
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/LanguageSelect.tsx",
+              "packages/react/src/model/language.ts",
+              "packages/react/src/lib/map-text.tsx",
+              "packages/react/src/model/viewer-text.ts",
+              "packages/schema/src/locales.ts"
+            ]
+          }
+        },
+        {
+          "id": "language-english",
+          "title": "영어로 보기",
+          "subtitle": "같은 지도, 다른 언어",
+          "position": {
+            "col": 1,
+            "row": 5
+          },
+          "views": {
+            "desktop": {
+              "path": "/?lang=en"
+            },
+            "phone": {
+              "path": "/?lang=en"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/LanguageSelect.tsx",
+              "packages/react/src/model/language.ts",
+              "packages/react/src/lib/map-text.tsx",
+              "packages/react/src/model/viewer-text.ts",
+              "packages/schema/src/locales.ts"
+            ]
+          }
+        },
+        {
+          "id": "language-japanese",
+          "title": "일본어로 보기",
+          "subtitle": "같은 지도, 다른 언어",
+          "position": {
+            "col": 2,
+            "row": 5
+          },
+          "views": {
+            "desktop": {
+              "path": "/?lang=ja"
+            },
+            "phone": {
+              "path": "/?lang=ja"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/LanguageSelect.tsx",
+              "packages/react/src/model/language.ts",
+              "packages/react/src/lib/map-text.tsx",
+              "packages/react/src/model/viewer-text.ts",
+              "packages/schema/src/locales.ts"
+            ]
+          }
+        },
+        {
+          "id": "language-detail",
+          "title": "일본어 상세 패널",
+          "subtitle": "조건과 버튼이 함께 바뀜",
+          "position": {
+            "col": 3,
+            "row": 5
+          },
+          "views": {
+            "desktop": {
+              "path": "/?lang=ja&card=product-list"
+            },
+            "phone": null
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/LanguageSelect.tsx",
+              "packages/react/src/model/language.ts",
+              "packages/react/src/lib/map-text.tsx",
+              "packages/react/src/model/viewer-text.ts",
+              "packages/schema/src/locales.ts",
+              "packages/react/src/components/DetailDrawer.tsx"
+            ]
+          }
+        },
+        {
+          "id": "reader-language",
+          "title": "읽기 모드, 언어 고르기",
+          "subtitle": "일본어 지도에서",
+          "position": {
+            "col": 4,
+            "row": 5
+          },
+          "views": {
+            "desktop": {
+              "path": "/?lang=ja"
+            },
+            "phone": {
+              "path": "/?lang=ja"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/LanguageSelect.tsx",
+              "packages/react/src/model/language.ts",
+              "packages/react/src/lib/map-text.tsx",
+              "packages/react/src/model/viewer-text.ts",
+              "packages/schema/src/locales.ts",
+              "packages/react/src/components/ReaderBar.tsx"
+            ]
+          }
         }
       ],
       "edges": [
@@ -514,6 +644,26 @@
         {
           "from": "canvas",
           "to": "linked"
+        },
+        {
+          "from": "canvas",
+          "to": "language"
+        },
+        {
+          "from": "language",
+          "to": "language-english"
+        },
+        {
+          "from": "language",
+          "to": "language-japanese"
+        },
+        {
+          "from": "language-japanese",
+          "to": "language-detail"
+        },
+        {
+          "from": "reader",
+          "to": "reader-language"
         }
       ]
     }

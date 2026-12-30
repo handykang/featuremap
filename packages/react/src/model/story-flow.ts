@@ -1,6 +1,6 @@
-import type { Card, CardChange, EdgeChange, Flow, FlowChange, Story } from '@featuremap/schema/browser'
+import type { Card, CardChange, EdgeChange, Flow, FlowChange, LocalizedEdge, Story } from '@featuremap/schema/browser'
 import { linkBetween, resolveStory, type StoryStep } from './storyline'
-import { cardKey, edgeDiffKey, type VersionViewModel } from './versions'
+import { cardKey, edgeKeyIn, type VersionViewModel } from './versions'
 
 const MARK = '\u001f'
 const STORY_FLOW_PREFIX = `story${MARK}`
@@ -61,11 +61,13 @@ export function storyToFlow(story: Story, flows: readonly Flow[]): StoryFlow | n
 
   const id = storyFlowId(story.id)
   const stops = placed.map(({ stop }) => stop)
-  const mapEdges = flows.flatMap((flow) => flow.edges.map((edge) => ({ ...edge, flowId: flow.id })))
+  const mapEdges = flows.flatMap((flow) => flow.edges.map((edge: LocalizedEdge) => ({ ...edge, flowId: flow.id })))
   const links = stops.slice(1).map((to, index) => {
     const from = stops[index]!
     const edge = linkBetween(from.cardId, to.cardId, mapEdges)
-    return { edge: { from: from.id, to: to.id, ...(edge?.label !== undefined ? { label: edge.label } : {}) }, source: edge }
+    const { label, sourceLabel }: Partial<LocalizedEdge> = edge ?? {}
+    const name = { ...(label !== undefined ? { label } : {}), ...(sourceLabel !== undefined ? { sourceLabel } : {}) }
+    return { edge: { from: from.id, to: to.id, ...name }, source: edge }
   })
   return {
     story,
@@ -80,7 +82,7 @@ export function storyToFlow(story: Story, flows: readonly Flow[]): StoryFlow | n
     sourceEdgeKeys: new Map(
       links.flatMap(({ edge, source }) =>
         source
-          ? [[edgeDiffKey(id, edge.from, edge.to, edge.label), edgeDiffKey(source.flowId, source.from, source.to, source.label)]]
+          ? [[edgeKeyIn(id, edge), edgeKeyIn(source.flowId, source)]]
           : [],
       ),
     ),
@@ -105,7 +107,7 @@ export function isUnmappedLink(storyFlow: StoryFlow | null, edgeKey: string): bo
 }
 
 export function withoutUnmappedLinks({ flow, sourceEdgeKeys }: StoryFlow): Flow {
-  return { ...flow, edges: flow.edges.filter(({ from, to, label }) => sourceEdgeKeys.has(edgeDiffKey(flow.id, from, to, label))) }
+  return { ...flow, edges: flow.edges.filter((edge) => sourceEdgeKeys.has(edgeKeyIn(flow.id, edge))) }
 }
 
 export function numbersInStory({ flow, stops }: StoryFlow, numberByKey: ReadonlyMap<string, number>): Map<string, number> {

@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, X, type LucideIcon } from 'luci
 import { useEffect, useRef, useState } from 'react'
 import { REPLAY_SPEEDS, usePlayerValue, type ReplayPlayer } from '../lib/hooks/use-replay-player'
 import type { ReplaySession } from '../lib/hooks/use-replay-session'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { acceptsCanvasShortcut } from '../model/canvas-shortcuts'
@@ -74,7 +75,7 @@ export function ReplayBar({ session, areShortcutsEnabled, isPresenting, onClose 
             <span data-testid="replay-step" className="mr-2 font-mono text-[11.5px] tabular-nums text-muted-foreground">
               {step + 1}/{replay.steps.length}
             </span>
-            {replay.steps[step]?.title}
+            <MapText>{replay.steps[step]?.title}</MapText>
           </p>
           <ReplayClock player={player} />
           {!isPresenting && <BarButton hasTooltip={hasPointerMoved} icon={X} label={t('closeReplay')} hint="Esc" onClick={onClose} className="@min-[900px]:order-6" />}
