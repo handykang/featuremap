@@ -173,7 +173,7 @@ function HomeSections({ language, theme }: { language: Language; theme: Theme })
           </div>
         </section>
 
-        <UseCaseSection text={text.useCase} sampleHref={demo.chulgang} />
+        <UseCaseSection text={text.useCase} theme={theme} sampleHref={demo.chulgang} />
 
         <FeatureSection id="start" label={text.start.label} title={text.start.title} description={text.start.description}>
           <div className="terminal relative p-5 pr-14 text-sm sm:p-7 sm:pr-24" role="group" aria-label={text.start.commandsLabel}>

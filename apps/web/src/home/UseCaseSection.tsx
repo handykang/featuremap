@@ -1,31 +1,38 @@
 import type { HomeContent } from './content'
+import type { Theme } from './entry'
 import { FeatureSection, MoreLink } from './FeatureSection'
 import { mediaUrl } from './media'
+import { ThemedPicture } from './ThemedPicture'
 
 interface UseCaseSectionProps {
   text: HomeContent['useCase']
+  theme: Theme
   sampleHref: string
 }
 
 const PICTURES = [
-  { name: 'map', width: 2256, height: 1296 },
-  { name: 'compare', width: 2256, height: 1124 },
-  { name: 'storyline', width: 2256, height: 1341 },
+  { name: 'map', width: 2256, height: 1480, isThemed: true },
+  { name: 'compare', width: 2256, height: 1124, isThemed: false },
+  { name: 'storyline', width: 2256, height: 1341, isThemed: false },
 ] as const
 
-export function UseCaseSection({ text, sampleHref }: UseCaseSectionProps) {
+export function UseCaseSection({ text, theme, sampleHref }: UseCaseSectionProps) {
   return (
     <FeatureSection id="use-case" label={text.label} title={text.title} description={text.description}>
       <p className="mb-4 text-sm text-muted-foreground lg:hidden">{text.swipeHint}</p>
       <div className="space-y-14 sm:space-y-20">
-        {PICTURES.map(({ name, width, height }) => {
+        {PICTURES.map(({ name, width, height, isThemed }) => {
           const { title, description, alt, enlarge } = text[name]
-          const picture = mediaUrl(`usecase-${name}.webp`)
+          const picture = mediaUrl(isThemed ? `usecase-${name}-${theme}.webp` : `usecase-${name}.webp`)
           return (
             <div key={name}>
-              <div className="screen-frame bg-white">
+              <div className={isThemed ? 'screen-frame' : 'screen-frame bg-white'}>
                 <div className="overflow-x-auto">
-                  <img src={picture} alt={alt} width={width} height={height} loading="lazy" decoding="async" className="h-auto w-full min-w-[980px] rounded-3xl" />
+                  {isThemed ? (
+                    <ThemedPicture name={`usecase-${name}`} alt={alt} size={{ width, height }} className="min-w-[980px] rounded-3xl" />
+                  ) : (
+                    <img src={picture} alt={alt} width={width} height={height} loading="lazy" decoding="async" className="h-auto w-full min-w-[980px] rounded-3xl" />
+                  )}
                 </div>
               </div>
               <div className="split-text">
