@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { Card, FeatureMapDocument, View } from '@featuremap/schema'
+import type { Card, FeatureMapDocument, Locale, View } from '@featuremap/schema'
 import { assetName, resolveAssetPath, type LoadedBundle } from './bundle.js'
 
 const HASH_LENGTH = 8
@@ -20,10 +20,22 @@ function renameAssets(document: FeatureMapDocument, rename: (reference: string) 
     ...card,
     views: Object.fromEntries(Object.entries(card.views ?? {}).map(([column, view]) => [column, renameView(view)])),
   })
+  const renameTranslated = (locale: Locale): Locale => {
+    if (!locale.cards) return locale
+    const cards = Object.entries(locale.cards).map(([id, card]) => {
+      if (!card.views) return [id, card]
+      const views = Object.entries(card.views).map(([column, view]) => [column, view.image ? { ...view, image: rename(view.image) } : view])
+      return [id, { ...card, views: Object.fromEntries(views) }]
+    })
+    return { ...locale, cards: Object.fromEntries(cards) }
+  }
   return {
     ...document,
     flows: document.flows.map((flow) => ({ ...flow, cards: flow.cards.map(renameCard) })),
     ...(document.replays ? { replays: document.replays.map((replay) => ({ ...replay, video: rename(replay.video) })) } : {}),
+    ...(document.locales
+      ? { locales: Object.fromEntries(Object.entries(document.locales).map(([language, locale]) => [language, renameTranslated(locale)])) }
+      : {}),
   }
 }
 

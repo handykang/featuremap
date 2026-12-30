@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCoverChoice } from '../lib/cover'
 import { useFailedImages } from '../lib/hooks/use-failed-images'
+import { JoinedMapTexts, MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { listCardImages, pickCover } from '../model/cover'
@@ -87,9 +88,9 @@ function ReaderCardContent({
     <>
       <header className="flex shrink-0 items-start justify-between gap-3 px-6 pt-5 pb-4 max-sm:px-4 max-sm:pt-4 max-sm:pb-3">
         <div className="min-w-0" aria-live="polite">
-          <p className="truncate text-[12.5px] font-medium text-muted-foreground">{flow.title}</p>
-          <h2 ref={titleRef} tabIndex={-1} className="mt-0.5 outline-none text-[21px] leading-tight font-bold tracking-tight text-balance break-keep">{card.title}</h2>
-          {card.subtitle && <p className="mt-1 text-[14px] text-muted-foreground break-keep">{card.subtitle}</p>}
+          <p className="truncate text-[12.5px] font-medium text-muted-foreground"><MapText>{flow.title}</MapText></p>
+          <h2 ref={titleRef} tabIndex={-1} className="mt-0.5 outline-none text-[21px] leading-tight font-bold tracking-tight text-balance keep-words"><MapText>{card.title}</MapText></h2>
+          {card.subtitle && <p className="mt-1 text-[14px] text-muted-foreground keep-words"><MapText>{card.subtitle}</MapText></p>}
         </div>
         <button
           type="button"
@@ -109,9 +110,9 @@ function ReaderCardContent({
           isZoomed={isZoomed}
           onZoomChange={setIsZoomed}
         />
-        {what && <Section title={t('readerWhat')}>{what}</Section>}
-        {when && <Section title={t('readerWhen')}>{when}</Section>}
-        {where && <Section title={t('readerWhere')}>{where}</Section>}
+        {what && <Section title={t('readerWhat')}><MapText>{what}</MapText></Section>}
+        {when && <Section title={t('readerWhen')}><MapText>{when}</MapText></Section>}
+        {where && <Section title={t('readerWhere')}><MapText>{where}</MapText></Section>}
         {nextPlaces.length > 0 && (
           <Section title={t('readerNext')}>
             <ul className="-mx-2 mt-0.5">
@@ -174,7 +175,7 @@ function ReaderCardImages({
           <TabsList aria-label={t('screen')} className="h-9 rounded-xl bg-muted p-0.5">
             {images.map(({ column }) => (
               <TabsTrigger key={column.key} value={column.key} className="h-8 rounded-[10px] px-3 text-[13px] font-medium">
-                {column.label}
+                <MapText>{column.label}</MapText>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -209,7 +210,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-5">
       <h3 className="text-[13px] font-semibold text-muted-foreground">{title}</h3>
-      <div className="mt-1 text-[15px] leading-relaxed whitespace-pre-line break-keep">{children}</div>
+      <div className="mt-1 text-[15px] leading-relaxed whitespace-pre-line keep-words">{children}</div>
     </section>
   )
 }
@@ -233,8 +234,8 @@ function NextButton({
     >
       <CardThumbnail isTiny meta={meta} card={card} resolveImageUrl={resolveImageUrl} className="h-11 w-[68px] shrink-0" />
       <span className="min-w-0 flex-1 leading-snug">
-        <span className="block text-[14.5px] font-semibold tracking-tight">{card.title}</span>
-        {labels.length > 0 && <span className="block text-[13px] text-muted-foreground">{labels.join(' · ')}</span>}
+        <span className="block text-[14.5px] font-semibold tracking-tight"><MapText>{card.title}</MapText></span>
+        {labels.length > 0 && <span className="block text-[13px] text-muted-foreground"><JoinedMapTexts texts={labels} separator=" · " /></span>}
       </span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </button>

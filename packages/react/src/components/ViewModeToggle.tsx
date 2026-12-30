@@ -4,6 +4,7 @@ import { Eye, GalleryHorizontalEnd, LayoutGrid, List, Play } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
 import { Tooltip } from '../ui/tooltip'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import type { ViewerTextKey } from '../model/viewer-text'
@@ -113,7 +114,7 @@ export function ReplayMenu({ replays, onOpenReplay }: { replays: readonly Replay
   )
   if (replays.length === 1) {
     return (
-      <Tooltip content={only.title} side="top">
+      <Tooltip content={<MapText>{only.title}</MapText>} side="top">
         <button type="button" onClick={() => onOpenReplay(only)} className={BAR_BUTTON}>
           {label}
         </button>
@@ -130,7 +131,7 @@ export function ReplayMenu({ replays, onOpenReplay }: { replays: readonly Replay
       <DropdownMenuContent side="top" align="start" sideOffset={12} className="min-w-44 bg-popover">
         {replays.map((replay) => (
           <DropdownMenuItem key={replay.id} onSelect={() => onOpenReplay(replay)}>
-            {replay.title}
+            <MapText>{replay.title}</MapText>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

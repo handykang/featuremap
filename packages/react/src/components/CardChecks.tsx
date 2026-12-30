@@ -64,7 +64,7 @@ function ScenarioItem({ check, titleOf }: { check: ShownCheck; titleOf: CardChec
 
 function ActionLine({ action, to }: { action: string; to: string }) {
   return (
-    <p className="text-[13px] leading-snug font-semibold break-keep wrap-anywhere text-foreground">
+    <p className="text-[13px] leading-snug font-semibold keep-words wrap-anywhere text-foreground">
       {action} <span className="font-medium text-muted-foreground">→ {to}</span>
     </p>
   )
@@ -95,7 +95,7 @@ function RunDetails({ run }: { run: RunFacts }) {
         value ? (
           <div key={label} className="contents">
             <dt className="text-muted-foreground">{t(label)}</dt>
-            <dd className="min-w-0 break-keep wrap-anywhere text-foreground">{value}</dd>
+            <dd className="min-w-0 keep-words wrap-anywhere text-foreground">{value}</dd>
           </div>
         ) : null,
       )}

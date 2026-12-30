@@ -7,7 +7,7 @@ import { applyViewerLink, isSameLinkState, parseViewerLink, toViewerDefaults, ty
 let doc: FeatureMapDocument
 
 beforeAll(async () => {
-  doc = await loadFeatureMap(path.resolve(process.cwd(), 'examples/multi-file'))
+  doc = { ...(await loadFeatureMap(path.resolve(process.cwd(), 'examples/multi-file'))), locales: undefined }
 })
 
 const base = 'https://example.com/app/?dataset=shopfront'
@@ -177,5 +177,35 @@ describe('a saved storyline', () => {
 
   it.each([{ storylineId: 'try' }, { storylineStep: 2 }, { isStorylineOpen: true }])('makes two link states different: %o', (change) => {
     expect(isSameLinkState(stateOf(), stateOf(change))).toBe(false)
+  })
+})
+
+describe('the language of a translated map', () => {
+  const translated = (): FeatureMapDocument => ({ ...doc, locales: { ko: { meta: { name: '쇼프런트' } } } })
+
+  it.each([
+    ['?lang=ko', null, 'ko'],
+    ['?lang=en', 'ko', 'en'],
+    ['', 'ko', 'ko'],
+    ['', null, 'en'],
+    ['?lang=ja', null, 'en'],
+    ['?lang=ja', 'ko', 'ko'],
+  ])('link %j with saved %j opens in %s', (search, savedLanguage, language) => {
+    expect(parseViewerLink(search, translated(), { savedLanguage }).language).toBe(language)
+  })
+
+  it('travels in the link and reaches the viewer', () => {
+    const state = stateOf({ language: 'ko' })
+
+    const url = new URL(applyViewerLink(`${base}&lang=en`, state, translated()))
+
+    expect(url.searchParams.getAll('lang')).toEqual(['ko'])
+    expect(toViewerDefaults(state)).toMatchObject({ language: 'ko' })
+    expect(isSameLinkState(state, { ...state, language: 'en' })).toBe(false)
+  })
+
+  it('leaves the lang of a page alone when the map has one language', () => {
+    expect(parseViewerLink('?lang=ko', doc, { savedLanguage: 'ko' })).toEqual(stateOf())
+    expect(new URL(applyViewerLink(`${base}&lang=ko`, stateOf(), doc)).searchParams.get('lang')).toBe('ko')
   })
 })

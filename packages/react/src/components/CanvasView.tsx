@@ -1,4 +1,4 @@
-import type { CardChange, DiffSummary, EdgeChange, Flow, FlowChange, Meta } from '@featuremap/schema/browser'
+import type { CardChange, DiffSummary, EdgeChange, Flow, FlowChange, Language, Meta } from '@featuremap/schema/browser'
 import { useReducedMotion } from 'motion/react'
 import {
   useCallback,
@@ -43,6 +43,7 @@ import { usePlayerCardKey, useReplayFocus } from '../lib/hooks/use-replay-focus'
 import { useReplayCamera } from '../lib/hooks/use-replay-camera'
 import type { ReplayControls, ReplaySession } from '../lib/hooks/use-replay-session'
 import { useCameraValue, useCanvasCamera, type CameraController } from '../lib/hooks/use-canvas-camera'
+import { useLanguage } from '../lib/hooks/use-language'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useAreChecksShown } from '../lib/checks'
 import { useCoverChoice } from '../lib/cover'
@@ -100,6 +101,7 @@ interface ShownCanvas {
   selectedFlowId: string
   selectedCardId: string | null
   cardRequest: CardRequest | null
+  language: Language
 }
 
 const NO_FLOWS: readonly Flow[] = []
@@ -220,6 +222,7 @@ export function CanvasView({
   onReplayReady,
 }: CanvasViewProps) {
   const t = useViewerText()
+  const language = useLanguage()
   const camera = useCanvasCamera(DEFAULT_CAMERA)
   const shouldReduceMotion = useReducedMotion() ?? false
   const { stageRef, stageSize, isMeasured } = useStageSize()
@@ -413,13 +416,17 @@ export function CanvasView({
     camera.moveTo(target)
   }
 
-  const keepInPlace = (previousLayout: CanvasLayout) => {
-    const from = camera.destination()
-    if (fittedCamera.current && isSameCamera(from, fittedCamera.current)) {
+  const refitOrKeepInPlace = (previousLayout: CanvasLayout) => {
+    if (fittedCamera.current && isSameCamera(camera.destination(), fittedCamera.current)) {
       fittedCamera.current = frameAll()
       camera.moveTo(fittedCamera.current)
       return
     }
+    keepInPlace(previousLayout)
+  }
+
+  const keepInPlace = (previousLayout: CanvasLayout) => {
+    const from = camera.destination()
     const before = listNavigatorCards(previousLayout, visibleChanges, isDiffEnabled)
     const anchor = before.find((card) => card.key === place?.cardKey) ?? before[nearestCardIndex(before, visibleWorld(from))]
     const moved = cards.find((card) => card.key === anchor?.key)
@@ -437,7 +444,7 @@ export function CanvasView({
   const showChangedCanvas = () => {
     if (!isMeasured) return
     const previous = shownCanvas.current
-    shownCanvas.current = { layout, nameArea, direction, selectedFlowId, selectedCardId, cardRequest }
+    shownCanvas.current = { layout, nameArea, direction, selectedFlowId, selectedCardId, cardRequest, language }
     const wasOpenedHere = cardOpenedHere.current === selectedCardId
     cardOpenedHere.current = null
     const isNewSelection = selectedCardId !== null && selectedCardId !== previous?.selectedCardId
@@ -474,7 +481,8 @@ export function CanvasView({
       showTurnedCanvas()
       return
     }
-    if (nameArea !== previous.nameArea) keepInPlace(previous.layout)
+    if (language !== previous.language) keepInPlace(previous.layout)
+    else if (nameArea !== previous.nameArea) refitOrKeepInPlace(previous.layout)
     if (!hasVisibleCard(layout, visibleWorld(camera.destination()))) fitAll()
   }
   const showLatestCanvas = useLatest(showChangedCanvas)

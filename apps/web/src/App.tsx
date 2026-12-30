@@ -8,19 +8,21 @@ import {
   FeatureMapViewer,
   applyViewerLink,
   parseViewerLink,
+  resolveViewerLanguage,
   toViewerDefaults,
   type ThemeMode,
   type ViewerLinkState,
 } from '@featuremap/react'
-import { formatIssues, type FeatureMapDocument } from '@featuremap/schema/browser'
+import { formatIssues, type FeatureMapDocument, type Language } from '@featuremap/schema/browser'
 import { AlertTriangle, Upload } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { chulgangDocument, multiFileDocument, photoSorterDocument, singleFileDocument } from 'virtual:featuremap-examples'
 import { parseUploadedDataset } from './dataset-loader'
 import { DEFAULT_PRESET, parseDatasetParam, withDatasetParam, type PresetKey } from './dataset-param'
 import { DEMO_TEXT } from './demo-text'
-import { LANGUAGE_KEY, chosenLanguage, demoLanguage, type Language } from './home/entry'
-import { readSaved } from './home/storage'
+import { chosenDemoLanguage, homeHrefFor, withoutUnchosenLanguage } from './demo-language'
+import { LANGUAGE_KEY } from './home/entry'
+import { readSaved, save } from './home/storage'
 import { resolveChulgangImageUrl, resolvePhotoSorterImageUrl } from './image-url'
 import { checkUploadLimits } from './upload-limits'
 
@@ -38,11 +40,8 @@ type DatasetKey = PresetKey | 'custom'
 
 const PRESET_ORDER: readonly PresetKey[] = ['photosorter', 'shopfront', 'single', 'chulgang']
 
-const HOME_HREF: Record<Language, string> = { en: '../?lang=en', ko: '../ko/?lang=ko' }
-
 interface DemoQueryState {
   chosenLanguage: Language | null
-  homeHref: string
   theme: ThemeMode
   cmdk: boolean
 }
@@ -57,14 +56,8 @@ const PRESET_DOCUMENTS: Record<PresetKey, FeatureMapDocument> = {
 function readDemoQueryState(): DemoQueryState {
   const params = new URLSearchParams(window.location.search)
   const cmdk = params.get('cmdk')
-  const visit = {
-    search: window.location.search,
-    browserLanguages: navigator.languages,
-    savedLanguage: readSaved(LANGUAGE_KEY),
-  }
   return {
-    chosenLanguage: chosenLanguage(visit),
-    homeHref: HOME_HREF[demoLanguage(visit)],
+    chosenLanguage: chosenDemoLanguage({ search: window.location.search, savedLanguage: readSaved(LANGUAGE_KEY) }),
     theme: params.get('theme') === 'dark' ? 'dark' : 'light',
     cmdk: cmdk === '1' || cmdk === 'true',
   }
@@ -86,9 +79,12 @@ export function App() {
 
   const document =
     activeDataset === 'custom' ? (customDocument ?? photoSorterDocument) : PRESET_DOCUMENTS[activeDataset]
-  const language = demo.chosenLanguage ?? document.meta.lang
+  const [chosenLanguage, setChosenLanguage] = useState(demo.chosenLanguage)
+  const { language: mapLanguage, choices } = useMemo(() => resolveViewerLanguage(document, chosenLanguage), [document, chosenLanguage])
+  const language = choices.length > 0 ? mapLanguage : (chosenLanguage ?? mapLanguage)
   const text = DEMO_TEXT[language]
-  const brandLink = useMemo(() => ({ href: demo.homeHref, label: text.home }), [demo.homeHref, text])
+  const homeHref = homeHrefFor(chosenLanguage, navigator.languages)
+  const brandLink = useMemo(() => ({ href: homeHref, label: text.home }), [homeHref, text])
   const presetKey = activeDataset === 'custom' ? null : activeDataset
   const isPhotoSorter = document === photoSorterDocument
   const isChulgang = document === chulgangDocument
@@ -102,19 +98,24 @@ export function App() {
   const syncUrl = useCallback(
     (state: ViewerLinkState) => {
       const withDataset = presetKey ? withDatasetParam(window.location.href, presetKey) : window.location.href
-      const next = applyViewerLink(withDataset, state, document)
+      const next = withoutUnchosenLanguage(applyViewerLink(withDataset, state, document), state, chosenLanguage)
       if (next !== window.location.href) window.history.replaceState(null, '', next)
     },
-    [presetKey, document],
+    [presetKey, document, chosenLanguage],
   )
 
   const buildShareUrl = useCallback(
     (state: ViewerLinkState) => {
       const withDataset = withDatasetParam(window.location.href, presetKey ?? DEFAULT_PRESET)
-      return applyViewerLink(withDataset, state, document)
+      return withoutUnchosenLanguage(applyViewerLink(withDataset, state, document), state, chosenLanguage)
     },
-    [presetKey, document],
+    [presetKey, document, chosenLanguage],
   )
+
+  const pickLanguage = (picked: Language) => {
+    setChosenLanguage(picked)
+    save(LANGUAGE_KEY, picked)
+  }
 
   const selectPreset = (key: PresetKey) => {
     setRestoredLink(null)
@@ -213,6 +214,7 @@ export function App() {
         document={document}
         {...viewerDefaults}
         language={language}
+        onLanguageChange={pickLanguage}
         defaultTheme={demo.theme}
         resolveImageUrl={isPhotoSorter ? resolvePhotoSorterAssetUrl : isChulgang ? resolveChulgangImageUrl : undefined}
         defaultCommandPaletteOpen={demo.cmdk}

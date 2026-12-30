@@ -5,6 +5,7 @@ export const SCHEMA_VERSION = '1.0'
 const versionPattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 const notAnAddressPattern = /^(?![\s\S]*:\/\/)/
+const shortFingerprintPattern = /^[0-9a-f]{12}$/
 const fingerprintPattern = /^sha256:[0-9a-f]{64}$/
 
 export const VersionLabelSchema = z
@@ -18,7 +19,7 @@ const DateSchema = z.string().regex(datePattern, 'must be YYYY-MM-DD')
 
 export const ColumnKindSchema = z.enum(['figma', 'web', 'app', 'image'])
 export const FrameSchema = z.enum(['desktop', 'tablet', 'mobile', 'phone'])
-export const LangSchema = z.enum(['ko', 'en'])
+export const LangSchema = z.enum(['ko', 'en', 'ja'])
 export const LifecycleStatusSchema = z.enum(['active', 'draft', 'deprecated'])
 export const CardKindSchema = z.enum(['screen', 'guide'])
 export const ShotSourceSchema = z.enum(['capture', 'manual', 'design'])
@@ -224,6 +225,79 @@ export const StorySchema = z
   })
   .strict()
 
+const TranslationSchema = z.string()
+
+export const TEXT_CONDITION_FIELDS = ['when', 'where', 'what', 'why', 'how', 'ifBlocked'] as const
+
+export const OriginalSchema = z
+  .object({
+    text: z.union([z.string(), z.array(z.string())]),
+    fingerprint: z.string().regex(shortFingerprintPattern, 'must be 12 hexadecimal digits'),
+    previous: z.union([z.string(), z.array(z.string())]).optional(),
+  })
+  .strict()
+
+export const LocaleSchema = z
+  .object({
+    meta: z
+      .object({
+        name: TranslationSchema.optional(),
+        columns: z.record(KeySchema, z.object({ label: TranslationSchema.optional(), short: TranslationSchema.optional() }).strict()).optional(),
+        audiences: z.record(KeySchema, z.object({ label: TranslationSchema.optional() }).strict()).optional(),
+      })
+      .strict()
+      .optional(),
+    groups: z.record(KeySchema, TranslationSchema).optional(),
+    flows: z
+      .record(
+        KeySchema,
+        z
+          .object({
+            title: TranslationSchema.optional(),
+            subtitle: TranslationSchema.optional(),
+            edges: z.record(KeySchema, z.record(KeySchema, z.record(KeySchema, TranslationSchema))).optional(),
+          })
+          .strict(),
+      )
+      .optional(),
+    cards: z
+      .record(
+        KeySchema,
+        z
+          .object({
+            title: TranslationSchema.optional(),
+            subtitle: TranslationSchema.optional(),
+            note: TranslationSchema.optional(),
+            keywords: z.array(z.string()).optional(),
+            conditions: z.partialRecord(z.enum(TEXT_CONDITION_FIELDS), TranslationSchema).optional(),
+            views: z
+              .record(
+                KeySchema,
+                z.object({ image: z.string().optional(), note: TranslationSchema.optional(), text: TranslationSchema.optional() }).strict(),
+              )
+              .optional(),
+          })
+          .strict(),
+      )
+      .optional(),
+    stories: z.record(KeySchema, z.object({ title: TranslationSchema.optional(), subtitle: TranslationSchema.optional() }).strict()).optional(),
+    replays: z
+      .record(
+        KeySchema,
+        z
+          .object({ title: TranslationSchema.optional(), steps: z.record(KeySchema, z.record(KeySchema, TranslationSchema)).optional() })
+          .strict(),
+      )
+      .optional(),
+    versions: z
+      .record(VersionLabelSchema, z.object({ title: TranslationSchema.optional(), summary: TranslationSchema.optional() }).strict())
+      .optional(),
+    source: z.record(z.string(), OriginalSchema).optional(),
+  })
+  .strict()
+
+export const LocalesSchema = z.partialRecord(LangSchema, LocaleSchema)
+
 export const FeatureMapDocumentSchema = z
   .object({
     $schema: SchemaRefSchema,
@@ -233,6 +307,7 @@ export const FeatureMapDocumentSchema = z
     flows: z.array(FlowSchema),
     replays: z.array(ReplaySchema).optional(),
     stories: z.array(StorySchema).optional(),
+    locales: LocalesSchema.optional(),
   })
   .strict()
 
@@ -250,6 +325,8 @@ export const FlowFileSchema = FlowSchema.extend({ $schema: SchemaRefSchema }).st
 export const ReplayFileSchema = ReplaySchema.extend({ $schema: SchemaRefSchema }).strict()
 
 export const StoryFileSchema = StorySchema.extend({ $schema: SchemaRefSchema }).strict()
+
+export const LocaleFileSchema = LocaleSchema.extend({ $schema: SchemaRefSchema }).strict()
 
 export const SnapshotFileSchema = z
   .object({
@@ -274,6 +351,10 @@ export type ReplayStep = z.infer<typeof ReplayStepSchema>
 export type Replay = z.infer<typeof ReplaySchema>
 export type StoryStep = z.infer<typeof StoryStepSchema>
 export type Story = z.infer<typeof StorySchema>
+export type Original = z.infer<typeof OriginalSchema>
+export type Locale = z.infer<typeof LocaleSchema>
+export type Locales = z.infer<typeof LocalesSchema>
+export type Language = z.infer<typeof LangSchema>
 export type VersionEntry = z.infer<typeof VersionEntrySchema>
 export type FeatureMapDocument = z.infer<typeof FeatureMapDocumentSchema>
 export type FeatureMapConfig = z.infer<typeof FeatureMapConfigSchema>

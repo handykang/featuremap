@@ -104,7 +104,7 @@ function pageIconUrl(): string | undefined {
   return document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.href
 }
 
-const HOME_LABEL = { en: 'Back to {name}', ko: '{name} 홈으로' }
+const HOME_LABEL = { en: 'Back to {name}', ko: '{name} 홈으로', ja: '{name}のホームへ' }
 
 export function readerProps({ theme, home, logo }: ReaderPayload, { name, lang }: FeatureMapDocument['meta']): Partial<FeatureMapViewerProps> {
   return {

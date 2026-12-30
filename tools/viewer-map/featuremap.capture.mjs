@@ -1,5 +1,7 @@
 const readerUrl = process.env.VIEWER_MAP_READER_URL
 const manyUrl = process.env.VIEWER_MAP_MANY_URL
+const languagesUrl = process.env.VIEWER_MAP_LANGUAGES_URL
+const readerLanguagesUrl = process.env.VIEWER_MAP_READER_LANGUAGES_URL
 const checksUrl = process.env.VIEWER_MAP_CHECKS_URL
 
 async function showOnlyProblems({ page, column }) {
@@ -10,6 +12,11 @@ async function showOnlyProblems({ page, column }) {
 async function pickPayment({ page }) {
   for (let step = 0; step < 5; step += 1) await page.keyboard.press('ArrowRight')
   await page.keyboard.press('0')
+}
+
+async function openLanguages({ page }) {
+  await page.getByRole('button', { name: /^(언어|Language|言語): / }).click()
+  await page.getByRole('option', { name: '日本語' }).waitFor()
 }
 
 export default {
@@ -25,6 +32,15 @@ export default {
       'phone-list': { path: `${readerUrl}/` },
     }),
     ...(manyUrl && { 'many-cards': { path: `${manyUrl}/` } }),
+    ...(languagesUrl && {
+      language: { path: `${languagesUrl}/`, afterOpen: openLanguages },
+      'language-english': { path: `${languagesUrl}/?lang=en` },
+      'language-japanese': { path: `${languagesUrl}/?lang=ja` },
+      'language-detail': { path: `${languagesUrl}/?lang=ja&card=product-list` },
+    }),
+    ...(readerLanguagesUrl && {
+      'reader-language': { path: `${readerLanguagesUrl}/?lang=ja`, afterOpen: openLanguages },
+    }),
     ...(checksUrl && {
       linked: { path: `${checksUrl}/`, afterOpen: pickPayment },
       checks: { path: `${checksUrl}/` },

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { Card, FeatureMapDocument, Meta, ShownCheck, ShownChecks } from '@featuremap/schema/browser'
+import { listOriginals, writeText, type Card, type FeatureMapDocument, type Locale, type Meta, type ShownCheck, type ShownChecks } from '@featuremap/schema/browser'
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright'
 import { afterAll, beforeAll, it, type TestContext } from 'vitest'
 import { startDevServer } from '../src/dev-server.js'
@@ -27,12 +27,14 @@ afterAll(() => browser?.close())
 
 const DRAWN_CARDS = ['login-form', 'login-error', 'login-social', 'product-list', 'product-detail', 'cart', 'payment', 'order-complete', 'admin-order-list']
 
+const sayIn = (lang: Language) => (ko: string, en: string, ja: string) => ({ ko, en, ja })[lang]
+
 function makeMap(lang: Language): FeatureMapDocument {
-  const say = (ko: string, en: string) => (lang === 'ko' ? ko : en)
+  const say = sayIn(lang)
   const cardOf = (id: string, index: number): Card => ({
     id,
     code: `A${index}`,
-    title: say(`화면 ${index}`, `Screen ${index}`),
+    title: say(`화면 ${index}`, `Screen ${index}`, `画面 ${index}`),
     position: { col: index % 5, row: Math.floor(index / 5) },
     lifecycle: { status: 'active' },
     views: { figma: {}, web: { path: '/shop' }, app: {}, picture: {} },
@@ -43,15 +45,15 @@ function makeMap(lang: Language): FeatureMapDocument {
   place('login-social', { lifecycle: { status: 'draft' } })
   const full: Card = {
     ...cardOf('full', 9),
-    subtitle: say('모두 적은 화면', 'Everything filled in'),
+    subtitle: say('모두 적은 화면', 'Everything filled in', 'すべて記入した画面'),
     conditions: {
       who: ['guest'],
-      when: say('처음 왔을 때', 'On the first visit'),
-      where: say('위쪽 단추', 'The top button'),
-      what: say('이름을 적는다', 'Write a name'),
-      why: say('다시 찾으려고', 'To find it again'),
-      how: say('누른다', 'Press it'),
-      ifBlocked: say('안내가 나온다', 'A notice appears'),
+      when: say('처음 왔을 때', 'On the first visit', '初めて来たとき'),
+      where: say('위쪽 단추', 'The top button', '上のボタン'),
+      what: say('이름을 적는다', 'Write a name', '名前を書く'),
+      why: say('다시 찾으려고', 'To find it again', 'また見つけるため'),
+      how: say('누른다', 'Press it', '押す'),
+      ifBlocked: say('안내가 나온다', 'A notice appears', '案内が出る'),
     },
     views: {
       web: { image: 'shot.svg', checkedAt: '2020-01-02', shot: { build: '7', capturedAt: '2020-01-02', verification: 'verified' } },
@@ -63,10 +65,10 @@ function makeMap(lang: Language): FeatureMapDocument {
   const flows = [
     {
       id: 'main',
-      title: say('주문', 'Order'),
-      group: say('가게', 'Shop'),
+      title: say('주문', 'Order', '注文'),
+      group: say('가게', 'Shop', '店'),
       cards: [...drawn, full, { ...cardOf('note', 10), kind: 'guide' as const }],
-      edges: [{ from: 'login-form', to: 'login-error', label: say('틀림', 'Wrong') }, { from: 'full', to: 'cart' }],
+      edges: [{ from: 'login-form', to: 'login-error', label: say('틀림', 'Wrong', '誤り') }, { from: 'full', to: 'cart' }],
     },
   ]
   const earlier = flows.map((flow) => ({
@@ -76,42 +78,53 @@ function makeMap(lang: Language): FeatureMapDocument {
   return {
     schemaVersion: '1.0',
     meta: {
-      name: say('모리 상점', 'Mori shop'),
+      name: say('모리 상점', 'Mori shop', 'もり商店'),
       lang,
       frame: 'desktop',
       currentVersion: '2.0.0',
       columns: [
-        { key: 'web', label: say('웹 화면', 'Web page'), kind: 'web' },
-        { key: 'figma', label: say('시안', 'Design'), kind: 'figma' },
-        { key: 'app', label: say('앱 화면', 'App page'), kind: 'app', frame: 'phone' },
-        { key: 'picture', label: say('그림', 'Picture'), kind: 'image' },
+        { key: 'web', label: say('웹 화면', 'Web page', 'ウェブ画面'), kind: 'web' },
+        { key: 'figma', label: say('시안', 'Design', 'デザイン'), kind: 'figma' },
+        { key: 'app', label: say('앱 화면', 'App page', 'アプリ画面'), kind: 'app', frame: 'phone' },
+        { key: 'picture', label: say('그림', 'Picture', '画像'), kind: 'image' },
       ],
-      audiences: { guest: { label: say('손님', 'Guest') } },
+      audiences: { guest: { label: say('손님', 'Guest', '客') } },
       staleAfterDays: 30,
     },
     versions: [{ version: '1.0.0', releasedAt: '2020-01-01', snapshot: { flows: earlier } }, { version: '2.0.0' }],
     flows,
-    stories: [{ id: 'tour', title: say('첫 주문', 'First order'), steps: [{ card: 'login-form' }, { card: 'full' }, { card: 'cart' }] }],
+    stories: [{ id: 'tour', title: say('첫 주문', 'First order', '初めての注文'), steps: [{ card: 'login-form' }, { card: 'full' }, { card: 'cart' }] }],
     replays: [
       {
         id: 'watch',
-        title: say('주문 보기', 'Watch an order'),
+        title: say('주문 보기', 'Watch an order', '注文を見る'),
         video: 'watch.webm',
         size: { width: 160, height: 100 },
-        steps: [{ card: 'full', title: say('이름 적기', 'Write a name'), startsAt: 0, endsAt: 2, action: { type: 'click', at: 1, x: 0.5, y: 0.5 } }],
+        steps: [{ card: 'full', title: say('이름 적기', 'Write a name', '名前を書く'), startsAt: 0, endsAt: 2, action: { type: 'click', at: 1, x: 0.5, y: 0.5 } }],
       },
     ],
   }
 }
 
+function makeTranslatedMap(lang: Language): FeatureMapDocument {
+  const source = makeMap(lang === 'en' ? 'ko' : 'en')
+  const originals = [...listOriginals(source).values()]
+  const translated = [...listOriginals(makeMap(lang)).values()]
+  const locale: Locale = {}
+  originals.forEach(({ path: place, kind }, index) => {
+    if (kind === 'text') writeText(locale, place, translated[index]!.text)
+  })
+  return { ...source, locales: { [lang]: locale } }
+}
+
 function makeChecks(lang: Language): ShownChecks {
-  const say = (ko: string, en: string) => (lang === 'ko' ? ko : en)
+  const say = sayIn(lang)
   const ran = {
-    given: say('장바구니가 참', 'The cart is full'),
-    action: say('누른다', 'Press it'),
-    expected: say('넘어간다', 'It moves on'),
-    actual: say('그대로다', 'It stays'),
-    reason: say('서버가 꺼짐', 'The server is off'),
+    given: say('장바구니가 참', 'The cart is full', 'カートに商品がある'),
+    action: say('누른다', 'Press it', '押す'),
+    expected: say('넘어간다', 'It moves on', '次へ進む'),
+    actual: say('그대로다', 'It stays', 'そのまま'),
+    reason: say('서버가 꺼짐', 'The server is off', 'サーバーが止まっている'),
     ranAt: '2020-01-02T03:04:05Z',
     build: '7',
     to: 'cart',
@@ -134,6 +147,7 @@ interface Visit {
   language: Language
   screen: BrowserContextOptions
   isReader?: boolean
+  isTranslated?: boolean
 }
 
 function collectWords() {
@@ -159,13 +173,13 @@ function keepCopiedText() {
   }
 }
 
-async function open({ language, screen, isReader }: Visit, onTestFinished: TestContext['onTestFinished']) {
+async function open({ language, screen, isReader, isTranslated }: Visit, onTestFinished: TestContext['onTestFinished']) {
   const context = await browser.newContext({ ...screen, reducedMotion: 'reduce', permissions: ['clipboard-write'] })
   onTestFinished(() => context.close())
-  context.setDefaultTimeout(5000)
-  const document = makeMap(language)
+  context.setDefaultTimeout(10_000)
+  const document = isTranslated ? makeTranslatedMap(language) : makeMap(language)
   const title = document.meta.name
-  const indexHtml = renderIndexHtml(await readFile(path.join(viewerDir, 'index.html'), 'utf8'), { title, lang: language })
+  const indexHtml = renderIndexHtml(await readFile(path.join(viewerDir, 'index.html'), 'utf8'), { title, lang: document.meta.lang })
   await context.route('**/*', async (route) => {
     const { pathname } = new URL(route.request().url())
     if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: indexHtml })
@@ -184,7 +198,9 @@ async function open({ language, screen, isReader }: Visit, onTestFinished: TestC
     for (const word of await page.evaluate(() => (window as unknown as { readWords: () => string[] }).readWords())) words.add(word)
   }
   const visit = async (search: string, act: () => Promise<unknown> = async () => {}) => {
-    await page.goto(`${SITE}/${search}`)
+    const url = new URL(search, `${SITE}/`)
+    if (isTranslated) url.searchParams.set('lang', language)
+    await page.goto(url.href)
     await page.locator('[data-featuremap-viewer]').waitFor()
     await act()
     await keepWords()
@@ -192,13 +208,17 @@ async function open({ language, screen, isReader }: Visit, onTestFinished: TestC
   return { page, words, visit }
 }
 
-const PROPER_NAMES = /\b(?:featuremap|JSON|json|PNG|MD|Git|Figma|Apple|Google|Esc|Home|End|UTC|GMT)\b/g
+const PROPER_NAMES = /\b(?:featuremap|JSON|json|PNG|MD|Git|Figma|Markdown|Apple|Google|Esc|Home|End|UTC|GMT)\b/g
 const FIELD_NAMES_AND_MAP_SOURCE = /^(?:routes|codeRefs|guards|testRefs|".*)$/
 const PLACES_AND_FILES = /\S*[/@]\S*|\S+\.json\b|\bv\d[\d.]*|#SF-\d+/g
 
+const HANGUL = /[가-힣ㄱ-ㅎ]/
+const LATIN_WORD = /[A-Za-z]{2,}/
+
 function listForeign(words: Iterable<string>, language: Language): string[] {
-  if (language === 'en') return [...words].filter((word) => /[가-힣ㄱ-ㅎ]/.test(word))
-  return [...words].filter((word) => !FIELD_NAMES_AND_MAP_SOURCE.test(word) && /[A-Za-z]{2,}/.test(word.replace(PLACES_AND_FILES, '').replace(PROPER_NAMES, '')))
+  if (language === 'en') return [...words].filter((word) => HANGUL.test(word))
+  const isForeign = (word: string) => (language === 'ja' && HANGUL.test(word)) || LATIN_WORD.test(word.replace(PLACES_AND_FILES, '').replace(PROPER_NAMES, ''))
+  return [...words].filter((word) => !FIELD_NAMES_AND_MAP_SOURCE.test(word) && isForeign(word))
 }
 
 async function hoverEverything(page: Page) {
@@ -210,12 +230,15 @@ async function hoverEverything(page: Page) {
   }
 }
 
+const LANGUAGES = ['ko', 'en', 'ja'] as const
+
 const LABEL = {
   ko: { search: '검색', sidebar: '사이드바 열기', markdown: '마크다운 복사', raw: '원본 JSON', earlier: /버전 1의 결과/, storyJson: '지도에 저장할 JSON 복사', tour: '순서대로 보기' },
   en: { search: 'Search', sidebar: 'Open sidebar', markdown: 'Copy Markdown', raw: 'Raw JSON', earlier: /Result of version 1/, storyJson: 'Copy as JSON to save in the map', tour: 'Take the tour' },
+  ja: { search: '検索', sidebar: 'サイドバーを開く', markdown: 'Markdownをコピー', raw: '元のJSON', earlier: /バージョン 1 の結果/, storyJson: 'マップに保存するJSONをコピー', tour: '順番に見る' },
 }
 
-const SCREENS = (['ko', 'en'] as const).flatMap((language) =>
+const SCREENS = LANGUAGES.flatMap((language) =>
   ([['desktop', DESKTOP], ['phone', PHONE]] as const).map(([width, screen]) => ({ language, width, screen })),
 )
 
@@ -243,7 +266,7 @@ it.concurrent.for(SCREENS)('keeps the $width viewer in one language: $language',
   expect(listForeign(words, language)).toEqual([])
 })
 
-const PLACES_WITH_TIPS = (['ko', 'en'] as const).flatMap((language) => ['', '?view=list&diff=1.0.0', '?card=full'].map((search) => ({ language, search })))
+const PLACES_WITH_TIPS = LANGUAGES.flatMap((language) => ['', '?view=list&diff=1.0.0', '?card=full'].map((search) => ({ language, search })))
 
 it.concurrent.for(PLACES_WITH_TIPS)('keeps every tip in one language: $language $search', async ({ language, search }, { expect, onTestFinished }) => {
   const { page, words, visit } = await open({ language, screen: DESKTOP }, onTestFinished)
@@ -270,7 +293,26 @@ it.concurrent.for(SCREENS)('keeps the $width reader in one language: $language',
   expect(listForeign(words, language)).toEqual([])
 })
 
-it.concurrent.for(['ko', 'en'] as const)('copies a storyline in one language: %s', async (language, { expect, onTestFinished }) => {
+const PAGE_BEFORE_THE_MAP = ['Mori shop', '모리 상점', 'Loading…', '불러오는 중…']
+const LANGUAGE_NAMES = ['한국어', 'English', '日本語']
+const REMOVED_CARD_WITHOUT_TRANSLATION = ['Screen 11', '화면 11']
+const IN_ITS_OWN_LANGUAGE = new Set([...PAGE_BEFORE_THE_MAP, ...LANGUAGE_NAMES, ...REMOVED_CARD_WITHOUT_TRANSLATION])
+
+const TRANSLATED = [
+  { language: 'ja', width: 'desktop', screen: DESKTOP, isReader: false },
+  { language: 'en', width: 'desktop', screen: DESKTOP, isReader: false },
+  { language: 'ko', width: 'phone', screen: PHONE, isReader: true },
+] as const
+
+it.concurrent.for(TRANSLATED)('leaves nothing of the default language in a full translation: $language, $width', async (visitor, { expect, onTestFinished }) => {
+  const { words, visit } = await open({ ...visitor, isTranslated: true }, onTestFinished)
+  for (const search of ['', '?view=list', '?card=full', '?card=old&diff=1.0.0', '?view=list&diff=1.0.0', '?column=picture', '?replay=watch', '?storyline=tour']) await visit(search)
+
+  const translatable = [...words].filter((word) => !IN_ITS_OWN_LANGUAGE.has(word))
+  expect(listForeign(translatable, visitor.language)).toEqual([])
+})
+
+it.concurrent.for(LANGUAGES)('copies a storyline in one language: %s', async (language, { expect, onTestFinished }) => {
   const { page, visit } = await open({ language, screen: DESKTOP }, onTestFinished)
   await visit('?story=full&story=cart&storyview=1&diff=1.0.0', () => page.getByRole('button', { name: LABEL[language].markdown }).click())
   const readCopiedText = () => page.evaluate(() => (window as unknown as { copiedText?: string }).copiedText ?? '')

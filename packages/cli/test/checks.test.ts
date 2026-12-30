@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -28,6 +28,7 @@ let map: string
 beforeEach(async () => {
   map = await mkdtemp(path.join(os.tmpdir(), 'featuremap-checks-'))
   await cp(example, map, { recursive: true })
+  await rm(path.join(map, 'locales'), { recursive: true })
 })
 
 async function cli(...argv: string[]) {

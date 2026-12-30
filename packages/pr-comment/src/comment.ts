@@ -43,6 +43,19 @@ const TEXT = {
     omitted: (count: number) => `${count} more left out because the comment is too long.`,
     compared: (base: string, head: string) => `Compared ${base} with ${head}`,
   },
+  ja: {
+    heading: (count: number) => `変更された画面 ${count}件`,
+    onlyTexts: '画面はそのまま、説明のみ変更',
+    unchanged: '変更された画面はありません',
+    columns: ['画面', '変更前', '変更後'],
+    type: { added: '追加', changed: '変更', removed: '削除' },
+    empty: { external: '外部サイトの画像のため表示しません', missing: '画像ファイルが見つかりません', none: '画像なし' },
+    absent: { before: '新しい画面', after: '削除された画面' },
+    textsHeading: '説明のみ変更されたカード',
+    parts: { description: 'タイトル・説明', conditions: '条件', lifecycle: '状態', views: '画面情報', agent: 'コードとの関連' },
+    omitted: (count: number) => `長すぎるため、${count}件を省略しました。`,
+    compared: (base: string, head: string) => `${base} と ${head} を比較`,
+  },
 } as const satisfies Record<Lang, unknown>
 
 export function commentMarker(mapPath: string): string {

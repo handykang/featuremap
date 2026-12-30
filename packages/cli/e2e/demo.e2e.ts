@@ -100,4 +100,22 @@ it.concurrent('follows the map when another map is picked and no language was ch
   await expect.poll(() => languageOf(page)).toEqual(ENGLISH)
   await page.getByRole('button', { name: 'Load JSON' }).waitFor()
   await page.getByRole('link', { name: 'featuremap home page' }).waitFor()
+
+  await page.getByRole('button', { name: '출강이오 (Korean sample)' }).click()
+  await expect.poll(() => languageOf(page)).toEqual(KOREAN)
+  expect(new URL(page.url()).searchParams.get('lang')).toBeNull()
+})
+
+it.concurrent.for(SCREENS)('switches the sample map, the page and the way home to another language: %s', async ([, screen], { expect, onTestFinished }) => {
+  const page = await open('/demo/?dataset=shopfront&card=payment', { screen }, onTestFinished)
+  await page.getByRole('button', { name: 'Close detail drawer' }).click()
+  await page.getByRole('button', { name: 'Language: English' }).click()
+  await page.getByRole('option', { name: '日本語' }).click()
+
+  await expect.poll(() => page.title()).toBe('featuremap デモ')
+  expect(await page.locator('html').getAttribute('lang')).toBe('ja')
+  await page.getByText('お支払い').first().waitFor()
+
+  await page.goto(`${site}/demo/?dataset=shopfront`)
+  await page.getByRole('button', { name: '言語: 日本語' }).waitFor()
 })

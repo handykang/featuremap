@@ -7,9 +7,10 @@ import {
   type ReplayControls,
   type ViewerLinkState,
 } from '@featuremap/react'
-import { formatIssue } from '@featuremap/schema/browser'
+import { formatIssue, localizeMap, type Language } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppButton } from './AppButton'
+import { PAGE_TEXT, pageLanguage, readSavedLanguage, saveLanguage } from './page-language'
 import {
   DEV_EVENTS_URL,
   hasShareableAddress,
@@ -34,12 +35,7 @@ const presentation = present
     }
   : undefined
 
-const LOADING_TEXT = document.documentElement.lang === 'ko' ? '불러오는 중…' : 'Loading…'
-
-function describeIssueCount(count: number): string {
-  if (document.documentElement.lang === 'ko') return `문제 ${count}개: JSON을 고치고 저장하면 다시 보입니다`
-  return `${count} issue${count === 1 ? '' : 's'} — fix the JSON and save to recover`
-}
+const LOADING_TEXT = PAGE_TEXT[pageLanguage()].loading
 
 export function App() {
   const [payload, setPayload] = useState<BundlePayload | null>(null)
@@ -84,7 +80,7 @@ export function App() {
   const isPhone = useIsPhone()
   const defaultView = shown?.reader && isPhone ? 'list' : 'canvas'
   const viewerDefaults = useMemo(
-    () => (shownDocument ? toViewerDefaults(parseViewerLink(window.location.search, shownDocument, { defaultView })) : null),
+    () => (shownDocument ? toViewerDefaults(parseViewerLink(window.location.search, shownDocument, { defaultView, savedLanguage: readSavedLanguage() })) : null),
     [shownDocument, defaultView],
   )
   const syncUrl = useCallback(
@@ -99,17 +95,30 @@ export function App() {
     [shownDocument],
   )
 
-  useEffect(() => {
-    if (shown?.title) document.title = shown.title
-  }, [shown?.title])
+  const [pickedLanguage, setPickedLanguage] = useState<Language | null>(null)
+  const wantedLanguage = pickedLanguage ?? viewerDefaults?.language
+  const shownMeta = useMemo(
+    () => (shownDocument ? localizeMap(shownDocument, wantedLanguage ?? shownDocument.meta.lang).document.meta : null),
+    [shownDocument, wantedLanguage],
+  )
+  const pickLanguage = useCallback((language: Language) => {
+    setPickedLanguage(language)
+    saveLanguage(language)
+  }, [])
+  const isNamedAfterMap = shown?.title === shownDocument?.meta.name
+  const pageTitle = isNamedAfterMap ? shownMeta?.name : shown?.title
 
   useEffect(() => {
-    if (shownDocument) document.documentElement.lang = shownDocument.meta.lang
-  }, [shownDocument])
+    if (pageTitle) document.title = pageTitle
+  }, [pageTitle])
+
+  useEffect(() => {
+    if (shownMeta) document.documentElement.lang = shownMeta.lang
+  }, [shownMeta])
 
   return (
     <div className="fm-app-shell">
-      {shown ? (
+      {shown && shownMeta ? (
         <FeatureMapViewer
           key={revision}
           document={shown.document}
@@ -117,7 +126,9 @@ export function App() {
           resolveImageUrl={resolveImageUrl}
           {...viewerDefaults}
           {...presentation}
-          {...(shown.reader ? readerProps(shown.reader, shown.document.meta) : {})}
+          language={wantedLanguage}
+          onLanguageChange={pickLanguage}
+          {...(shown.reader ? readerProps(shown.reader, shownMeta) : {})}
           headerExtra={shown.reader?.button && <AppButton {...shown.reader.button} />}
           onLinkStateChange={syncUrl}
           buildShareUrl={hasShareableAddress() ? buildShareUrl : undefined}
@@ -135,7 +146,7 @@ export function App() {
           }
         >
           <p className="text-xs font-bold">
-            {describeIssueCount(payload.issues.length)}
+            {PAGE_TEXT[pageLanguage()].issues(payload.issues.length)}
           </p>
           <ul className="mt-1 list-disc pl-4 font-mono text-[11px] whitespace-pre-wrap">
             {payload.issues.map((issue, index) => (

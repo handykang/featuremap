@@ -1,7 +1,8 @@
 import { parseArgs } from 'node:util'
-import { diffFeatureMaps, loadFeatureMap, resolveVersionFlows } from '@featuremap/schema'
+import { diffFeatureMaps, loadFeatureMap, localizeDiff, localizeMap, resolveVersionFlows } from '@featuremap/schema'
 import { formatDiffMarkdown } from '../format.js'
 import { parseFormat, requirePath, UsageError, type CliIo } from '../io.js'
+import { chooseMapLanguage } from '../translations.js'
 
 export async function diffCommand(args: string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -11,6 +12,7 @@ export async function diffCommand(args: string[], io: CliIo): Promise<number> {
       from: { type: 'string' },
       to: { type: 'string' },
       format: { type: 'string' },
+      lang: { type: 'string' },
     },
   })
   const target = requirePath(positionals, 'diff')
@@ -21,7 +23,12 @@ export async function diffCommand(args: string[], io: CliIo): Promise<number> {
   const doc = await loadFeatureMap(target)
   const from = resolveVersionFlows(doc, values.from)
   const to = resolveVersionFlows(doc, values.to)
-  const diff = diffFeatureMaps({ flows: from.flows }, { flows: to.flows })
+  const { document: shown } = localizeMap(doc, chooseMapLanguage(values.lang, doc, 'diff'))
+  const diff = localizeDiff(
+    diffFeatureMaps({ flows: from.flows }, { flows: to.flows }),
+    { before: from.flows, after: to.flows },
+    { before: resolveVersionFlows(shown, values.from).flows, after: resolveVersionFlows(shown, values.to).flows },
+  )
 
   if (format === 'json') {
     io.stdout(`${JSON.stringify({ from: from.label, to: to.label, ...diff }, null, 2)}\n`)

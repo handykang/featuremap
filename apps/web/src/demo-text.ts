@@ -1,5 +1,5 @@
+import type { Language } from '@featuremap/schema/browser'
 import type { PresetKey } from './dataset-param'
-import type { Language } from './home/entry'
 
 interface DemoText {
   pageTitle: string
@@ -32,6 +32,18 @@ export const DEMO_TEXT: Record<Language, DemoText> = {
       shopfront: { label: 'Shopfront', title: 'Shopfront (여러 파일)' },
       single: { label: '파일 하나', title: 'Shopfront (파일 하나)' },
       chulgang: { label: '출강이오', title: '출강이오 (한국어 샘플)' },
+    },
+  },
+  ja: {
+    pageTitle: 'featuremap デモ',
+    home: 'featuremap 紹介ページ',
+    loadJson: 'JSONを読み込む',
+    loadFailed: 'JSONを読み込めませんでした',
+    presets: {
+      photosorter: { label: 'PhotoSorter', title: 'PhotoSorter（実際のスクリーンショット）' },
+      shopfront: { label: 'Shopfront', title: 'Shopfront（複数ファイル）' },
+      single: { label: '1ファイル', title: 'Shopfront（1ファイル）' },
+      chulgang: { label: '출강이오', title: '출강이오（韓国語のサンプル）' },
     },
   },
 }

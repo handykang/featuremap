@@ -3,8 +3,9 @@ import { parseArgs } from 'node:util'
 import {
   FeatureMapValidationError,
   formatIssue,
-  loadFeatureMap,
+  loadMapSource,
   resolveTarget,
+  toFeatureMap,
   type FeatureMapDocument,
   type ValidationIssue,
 } from '@featuremap/schema'
@@ -23,6 +24,7 @@ import { formatCoverage, measureCoverage } from '../coverage.js'
 import { describeStaleCodeRefs, findStaleCodeRefs } from '../git/affected.js'
 import { findScreenFiles, formatScreenFiles, type ScreenFiles } from '../git/screen-files.js'
 import { requirePath, type CliIo } from '../io.js'
+import { describeTranslationSummary, describeTranslationWarnings, measureTranslations } from '../translations.js'
 
 function summarize(doc: FeatureMapDocument) {
   return {
@@ -68,7 +70,8 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
   const target = requirePath(positionals, 'validate')
 
   try {
-    const doc = await loadFeatureMap(target)
+    const source = await loadMapSource(target)
+    const doc = toFeatureMap(source)
     const request = await parseChecksOptions(values, target, { command: 'validate', cwd: io.cwd }, [
       'repo',
       ...(values.coverage ? (['config'] as const) : []),
@@ -83,16 +86,19 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
     const measured = values.coverage ? await measureCoverage(doc, root) : undefined
     const coverage = measured && { ...measured, ...(screenFiles ? { screenFiles } : {}) }
     const checks = judged && reportChecks(judged, doc)
+    const translations = measureTranslations(source.document, source.localeFiles)
     if (values.json) {
-      io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs, coverage, checks }, null, 2)}\n`)
+      io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs, coverage, checks, translations }, null, 2)}\n`)
     } else {
       io.stdout(
         `✓ valid: ${summary.name} (current ${summary.currentVersion}) — ${summary.flows} flows, ${summary.cards} cards, ${summary.edges} edges, ${summary.versions} versions\n`,
       )
+      if (translations) io.stdout(describeTranslationSummary(translations))
       if (coverage) io.stdout(formatCoverage(coverage, doc.meta))
       if (screenFiles) io.stdout(formatScreenFiles(screenFiles))
       if (checks) io.stdout(describeChecks(checks))
       io.stderr(describeStaleCodeRefs('these codeRefs match no file in the repository:', staleCodeRefs ?? []))
+      if (translations) io.stderr(describeTranslationWarnings(translations))
       if (checks) io.stderr(describeEdgeWarnings(checks) + describeFreshnessWarnings(checks))
     }
     return 0

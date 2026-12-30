@@ -40,9 +40,13 @@ describe('one language per screen', () => {
     expect(textsOf(messages).filter((text) => /[A-Za-z]/.test(text.replace(PLACEHOLDERS_AND_NAMES, '')))).toEqual([])
   })
 
-  it('translates every text of the shared parts', () => {
+  it.each([['viewer', VIEWER_MESSAGES.ja], ['shared parts', UI_MESSAGES.ja]])('has neither Korean nor English in the Japanese texts of the %s', (_name, messages) => {
+    expect(textsOf(messages).filter((text) => /[가-힣A-Za-z]/.test(text.replace(PLACEHOLDERS_AND_NAMES, '').replace(/Markdown/g, '')))).toEqual([])
+  })
+
+  it.each(['ko', 'ja'] as const)('translates every text of the shared parts into %s', (language) => {
     const keysOf = (messages: object) => Object.entries(messages).flatMap(([part, texts]) => Object.keys(texts as object).map((key) => `${part}.${key}`)).sort()
 
-    expect(keysOf(UI_MESSAGES.ko)).toEqual(keysOf(UI_DEFAULTS))
+    expect(keysOf(UI_MESSAGES[language])).toEqual(keysOf(UI_DEFAULTS))
   })
 })

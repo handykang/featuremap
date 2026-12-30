@@ -9,6 +9,7 @@ import { startDevServer } from '../dev-server.js'
 import { requirePath, UsageError, type CliIo } from '../io.js'
 import { startEncoder } from '../replay/encoder.js'
 import { filmReplay } from '../replay/film.js'
+import { chooseMapLanguage } from '../translations.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const MAX_FPS = 60
@@ -56,6 +57,7 @@ export async function videoCommand(args: string[], io: CliIo): Promise<number> {
       size: { type: 'string', default: '1920x1080' },
       fps: { type: 'string', default: '30' },
       theme: { type: 'string', default: 'light' },
+      lang: { type: 'string' },
       ffmpeg: { type: 'string', default: 'ffmpeg' },
     },
   })
@@ -64,6 +66,7 @@ export async function videoCommand(args: string[], io: CliIo): Promise<number> {
   const fps = parseFps(values.fps)
   const theme = parseTheme(values.theme)
   const document = await loadFeatureMap(target)
+  const language = chooseMapLanguage(values.lang, document, 'video')
   const { root } = await resolveTarget(target)
   const replay = chooseReplay(document.replays ?? [], values.replay)
   const out = path.resolve(io.cwd, values.out ?? `${replay.id}.mp4`)
@@ -81,7 +84,7 @@ export async function videoCommand(args: string[], io: CliIo): Promise<number> {
   try {
     const { seconds, frames } = await filmReplay(
       { searchFrom: [root, io.cwd, here], launchOptions },
-      { url: server.url, replayId: replay.id, size, fps, theme, onFrame: encoder.write },
+      { url: `${server.url}/?lang=${language}`, replayId: replay.id, size, fps, theme, onFrame: encoder.write },
     )
     await encoder.finish()
     await rename(unfinished, out)

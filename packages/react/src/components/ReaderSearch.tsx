@@ -1,5 +1,6 @@
 import { AppWindow, LayoutGrid, List } from 'lucide-react'
 import { useMemo } from 'react'
+import { useLangOf } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import type { ReaderPlace } from '../model/reader'
 import { CommandPalette, type CommandItem } from '../ui/command-palette'
@@ -16,12 +17,15 @@ export interface ReaderSearchProps {
 
 export function ReaderSearch({ open, places, viewMode, onOpenChange, onSelect, onViewModeChange }: ReaderSearchProps) {
   const t = useViewerText()
+  const langOf = useLangOf()
   const items = useMemo<CommandItem[]>(
     () => [
       ...places.map(({ flow, card }) => ({
         id: `card:${card.id}`,
         label: card.title,
+        lang: langOf(card.title),
         group: flow.title,
+        groupLang: langOf(flow.title),
         keywords: [card.subtitle, card.conditions?.what, card.conditions?.when, card.conditions?.where].filter((text) => text !== undefined),
         icon: AppWindow,
         onSelect: () => onSelect({ flow, card }),
@@ -34,7 +38,7 @@ export function ReaderSearch({ open, places, viewMode, onOpenChange, onSelect, o
         onSelect: () => onViewModeChange(viewMode === 'list' ? 'canvas' : 'list'),
       },
     ],
-    [places, viewMode, onSelect, onViewModeChange, t],
+    [places, viewMode, onSelect, onViewModeChange, t, langOf],
   )
   return (
     <CommandPalette

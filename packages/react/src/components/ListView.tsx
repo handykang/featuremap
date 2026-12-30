@@ -12,6 +12,7 @@ import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { Tooltip } from '../ui/tooltip'
 import { useAreChecksShown } from '../lib/checks'
+import { ConditionText, JoinedMapTexts, MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
@@ -108,15 +109,15 @@ export function ListView({
                   <div className="flex items-center gap-2">
                     {flow.group && (
                       <span className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        {flow.group}
+                        <MapText>{flow.group}</MapText>
                       </span>
                     )}
                     <h2 className="text-lg font-bold tracking-tight text-foreground">
-                      {flow.title}
+                      <MapText>{flow.title}</MapText>
                     </h2>
                   </div>
                   <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-                    {flow.subtitle ? `${flow.subtitle} · ` : ''}
+                    {flow.subtitle && <JoinedMapTexts texts={[flow.subtitle, '']} separator=" · " />}
                     <span className="tabular-nums">{storyFlow ? formatFlowSize(flow, t) : t('screenCount', { count: totalCount })}</span>
                     {isDiffEnabled && baseVersion
                       ? ` · ${t('comparing', { target: targetVersion, base: baseVersion })}`
@@ -187,11 +188,11 @@ export function ListView({
                                 </span>
                               )}
                               <span className="text-[14px] font-semibold tracking-tight text-foreground">
-                                {card.title}
+                                <MapText>{card.title}</MapText>
                               </span>
                               {card.subtitle && (
                                 <span className="text-[12px] text-muted-foreground">
-                                  {card.subtitle}
+                                  <MapText>{card.subtitle}</MapText>
                                 </span>
                               )}
                             </div>
@@ -261,7 +262,7 @@ export function ListView({
                                     'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
                                 )}
                               >
-                                {summaryText(card.conditions?.who)}
+                                <ConditionText value={card.conditions?.who} meta={meta} />
                               </div>
                             </div>
                             <div className="min-w-0">
@@ -275,7 +276,7 @@ export function ListView({
                                     'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
                                 )}
                               >
-                                {summaryText(card.conditions?.when)}
+                                <ConditionText value={card.conditions?.when} meta={meta} />
                               </div>
                             </div>
                             <div className="min-w-0">
@@ -289,7 +290,7 @@ export function ListView({
                                     'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
                                 )}
                               >
-                                {summaryText(card.conditions?.where)}
+                                <ConditionText value={card.conditions?.where} meta={meta} />
                               </div>
                             </div>
                           </div>
@@ -329,7 +330,7 @@ export function ListView({
                               </span>
                             )}
                             <span className="text-[14px] font-semibold text-foreground line-through">
-                              {card.title}
+                              <MapText>{card.title}</MapText>
                             </span>
                           </div>
                           <DiffStatusBadge type="removed" suffix={t('inVersion', { version: targetVersion })} />

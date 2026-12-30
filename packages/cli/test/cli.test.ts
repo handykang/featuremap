@@ -173,7 +173,7 @@ describe('validate', () => {
     const json = await cli('validate', multi, '--coverage', '--json')
 
     const { coverage, ...rest } = JSON.parse(json.stdout)
-    expect(text).toMatchObject({ code: 0, stdout: expect.stringMatching(/^✓ valid.*\nscreens: /), stderr: '' })
+    expect(text).toMatchObject({ code: 0, stdout: expect.stringMatching(/^✓ valid.*\n(translations .*\n)+screens: /), stderr: '' })
     expect(text.stdout.startsWith(plain.stdout)).toBe(true)
     expect(`${JSON.stringify(rest, null, 2)}\n`).toBe(plainJson.stdout)
     expect(coverage.cards).toMatchObject({ total: 9 })

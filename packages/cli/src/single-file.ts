@@ -11,6 +11,7 @@ const HTML_FILE = /\.html?$/i
 const VIEWER_LINKS = /\s*<(?:script type="module"[^>]*><\/script|link rel="stylesheet"[^>]*)>/g
 const NEEDS_JAVASCRIPT = {
   ko: '이 지도를 보려면 JavaScript 가 필요합니다. 메일이나 메신저의 미리 보기 대신 브라우저에서 파일을 여세요.',
+  ja: 'このマップを表示するにはJavaScriptが必要です。メールやチャットのプレビューではなく、ブラウザでファイルを開いてください。',
   en: 'This map needs JavaScript. Open the file in a browser instead of a mail or chat preview.',
 }
 

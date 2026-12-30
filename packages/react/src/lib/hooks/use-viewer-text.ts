@@ -1,6 +1,6 @@
 import { VIEWER_TEXT, type ViewerText } from '../../model/viewer-text'
-import { useLocale } from '../i18n'
+import { useLanguage } from './use-language'
 
 export function useViewerText(): ViewerText {
-  return VIEWER_TEXT[useLocale().locale === 'ko' ? 'ko' : 'en']
+  return VIEWER_TEXT[useLanguage()]
 }

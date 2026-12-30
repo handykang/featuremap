@@ -27,9 +27,10 @@ export interface MapState {
   readImage: ReadImage
 }
 
-function withoutVersions(entry: Buffer): string {
+function withoutVersionsAndTranslations(entry: Buffer): string {
   try {
-    return JSON.stringify({ ...JSON.parse(entry.toString()), versions: [] })
+    const { locales: _locales, ...map } = JSON.parse(entry.toString())
+    return JSON.stringify({ ...map, versions: [] })
   } catch {
     return entry.toString()
   }
@@ -53,7 +54,7 @@ export async function loadMapAt(repository: Repository, sha: string, { kind, ent
     kind === 'directory' && file.endsWith('.json') && path.posix.dirname(file) === inRepository(FLOWS_DIR_NAME)
   const root = await mkdtemp(path.join(os.tmpdir(), 'featuremap-before-'))
   try {
-    await writeFile(path.join(root, entryName), withoutVersions(await readFileAt(repository, sha, inRepository(entryName))))
+    await writeFile(path.join(root, entryName), withoutVersionsAndTranslations(await readFileAt(repository, sha, inRepository(entryName))))
     await mkdir(path.join(root, FLOWS_DIR_NAME))
     for (const file of [...files].filter(isFlow)) {
       await writeFile(path.join(root, FLOWS_DIR_NAME, path.basename(file)), await readFileAt(repository, sha, file))

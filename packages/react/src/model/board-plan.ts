@@ -17,7 +17,7 @@ import { isSideRoute, type GridCard } from './edge-routes'
 import { breakDownwardLabel, fitLabel, LABEL_LINES, linesOfLabel, measureRoomyLabel, type NamedLine } from './label-text'
 import type { Size } from './minimap'
 import { isStoryFlowId } from './story-flow'
-import { edgeDiffKey } from './versions'
+import { edgeKeyIn } from './versions'
 
 const COL_GAP = 72
 const ROW_GAP = 40
@@ -103,7 +103,7 @@ interface FlowEdge extends NamedLine {
 }
 
 export function listFlowEdges(flow: Flow, edgeChangesByKey: ReadonlyMap<string, EdgeChange>): FlowEdge[] {
-  const keyOf = (edge: Edge) => edgeDiffKey(flow.id, edge.from, edge.to, edge.label)
+  const keyOf = (edge: Edge) => edgeKeyIn(flow.id, edge)
   const present = flow.edges.map((edge): FlowEdge => {
     const change = edgeChangesByKey.get(keyOf(edge))
     return { flowId: flow.id, edge, ...(change ? { diffType: change.type } : {}) }

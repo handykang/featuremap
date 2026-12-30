@@ -6,6 +6,7 @@ import { useCameraValue, type CameraController } from '../lib/hooks/use-canvas-c
 import { usePlayerValue } from '../lib/hooks/use-replay-player'
 import type { ReplayControls } from '../lib/hooks/use-replay-session'
 import { useSyncedVideo, useVideoSource, waitForVideoFrame } from '../lib/hooks/use-replay-video'
+import { MapText } from '../lib/map-text'
 import { cn } from '../lib/utils'
 import { pointerAt, type ReplayInput, type ReplayPointer } from '../model/replay-pointer'
 import { placeScreen, pointerScale, sceneAt, SCREEN_HEADER_HEIGHT } from '../model/replay-scene'
@@ -73,7 +74,7 @@ export function ReplayScreen({ session, track, framing, ease, meta, camera, reso
               {card.code}
             </span>
           )}
-          <span className="min-w-16 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground">{card.title}</span>
+          <span className="min-w-16 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground"><MapText>{card.title}</MapText></span>
           {pointer.input && <InputChip input={pointer.input} />}
         </div>
         <div className="relative min-h-0 flex-1 overflow-hidden bg-muted">

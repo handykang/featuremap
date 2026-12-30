@@ -18,7 +18,9 @@ import { searchCommands } from "../lib/command-search";
 export type CommandItem = {
     id: string;
     label: string;
+    lang?: string;
     group?: string;
+    groupLang?: string;
     hint?: string;
     keywords?: string[];
     icon?: LucideIcon;
@@ -85,6 +87,7 @@ type Entry = {
     kind: "label";
     key: string;
     group: string;
+    lang: string | undefined;
     size: number;
 } | {
     kind: "row";
@@ -171,6 +174,7 @@ export function CommandPalette({ items, shortcut = "k", placeholder: placeholder
                 kind: "label",
                 key: `group:${group}`,
                 group,
+                lang: list[0]?.groupLang,
                 size: GROUP_LABEL + (groupIndex > 0 ? GROUP_GAP : 0),
             });
             for (const item of list)
@@ -286,7 +290,7 @@ export function CommandPalette({ items, shortcut = "k", placeholder: placeholder
                         };
                         if (entry.kind === "label") {
                             return (<div key={virtual.key} aria-hidden style={place} className="absolute top-0 left-0 flex w-full items-end px-3 pb-1 text-xs font-medium text-muted-foreground">
-                            {entry.group}
+                            <span lang={entry.lang}>{entry.group}</span>
                           </div>);
                         }
                         const { item: it, index: idx } = entry;
@@ -297,7 +301,7 @@ export function CommandPalette({ items, shortcut = "k", placeholder: placeholder
                                 : "text-muted-foreground")}>
                               {isActive ? (<motion.span layoutId="active" className="absolute inset-0 z-0 rounded-lg bg-foreground/[0.06]" transition={reduce ? { duration: 0 } : HIGHLIGHT}/>) : null}
                               {Icon ? (<Icon aria-hidden="true" className="relative z-10 size-4 shrink-0"/>) : hasIcons ? (<span className="relative z-10 size-4 shrink-0"/>) : null}
-                              <span className="relative z-10 flex-1 truncate">
+                              <span className="relative z-10 flex-1 truncate" lang={it.lang}>
                                 {it.label}
                               </span>
                               {it.badge ? (<span className="relative z-10 shrink-0">

@@ -1,0 +1,157 @@
+{
+  "$schema": "../../../../packages/schema/schema/v1-locale.json",
+  "flows": {
+    "login": {
+      "title": "로그인",
+      "subtitle": "이메일이나 소셜 계정으로 로그인",
+      "edges": {
+        "login-form": {
+          "login-error": {
+            "Wrong password": "비밀번호 틀림"
+          },
+          "login-social": {
+            "Use a social account": "소셜 계정 사용"
+          }
+        }
+      }
+    }
+  },
+  "cards": {
+    "login-form": {
+      "title": "로그인 화면",
+      "subtitle": "이메일과 비밀번호",
+      "keywords": [
+        "로그인",
+        "인증"
+      ],
+      "conditions": {
+        "when": "로그인하지 않은 상태일 때.",
+        "where": "상단의 「로그인」 버튼, 또는 로그인이 필요한 화면.",
+        "what": "이메일과 비밀번호를 넣고 「로그인」을 누릅니다.",
+        "why": "주문하고 배송을 조회하려면 계정이 필요합니다.",
+        "how": "링크나 자동 이동으로 열리는 전체 화면.",
+        "ifBlocked": "이미 로그인한 회원은 /account 로 이동합니다."
+      },
+      "views": {
+        "app": {
+          "note": "휴대폰 기본 키보드를 씁니다"
+        }
+      }
+    },
+    "login-error": {
+      "title": "로그인 실패",
+      "subtitle": "비밀번호 오류 안내",
+      "conditions": {
+        "when": "보낸 이메일이나 비밀번호가 맞지 않을 때.",
+        "what": "안내를 읽고 다시 시도하거나 비밀번호 재설정을 엽니다.",
+        "how": "입력란 위에 안내가 나옵니다."
+      },
+      "views": {
+        "web": {
+          "note": "제목 아래 안내"
+        }
+      }
+    },
+    "login-social": {
+      "title": "소셜 로그인",
+      "conditions": {
+        "what": "소셜 계정으로 계속합니다.",
+        "how": "입력란 아래 소셜 계정 버튼.",
+        "ifBlocked": "쓸 수 없는 계정의 버튼은 숨깁니다."
+      }
+    }
+  },
+  "source": {
+    "flows.login.title": {
+      "text": "Login",
+      "fingerprint": "b4bc51e93fcc"
+    },
+    "flows.login.subtitle": {
+      "text": "Sign in with email or social account",
+      "fingerprint": "853f9d54705e"
+    },
+    "cards.login-form.title": {
+      "text": "Login form",
+      "fingerprint": "9f2040ae9329"
+    },
+    "cards.login-form.subtitle": {
+      "text": "Email and password",
+      "fingerprint": "73347b4fed05"
+    },
+    "cards.login-form.keywords": {
+      "text": [
+        "signin",
+        "auth"
+      ],
+      "fingerprint": "410d59b66b78"
+    },
+    "cards.login-form.conditions.when": {
+      "text": "The visitor is signed out.",
+      "fingerprint": "b7a5822c6c5b"
+    },
+    "cards.login-form.conditions.where": {
+      "text": "The 「Sign in」 button in the header, or any protected page.",
+      "fingerprint": "25bef4a5d4be"
+    },
+    "cards.login-form.conditions.what": {
+      "text": "Enter email and password and press 「Sign in」.",
+      "fingerprint": "bea9a3bc2ce5"
+    },
+    "cards.login-form.conditions.why": {
+      "text": "Members need an account to order and track deliveries.",
+      "fingerprint": "cb19c7db199c"
+    },
+    "cards.login-form.conditions.how": {
+      "text": "Full page, reached by link or redirect.",
+      "fingerprint": "0b5630b2638e"
+    },
+    "cards.login-form.conditions.ifBlocked": {
+      "text": "Signed-in members are redirected to /account.",
+      "fingerprint": "8eea5a32a074"
+    },
+    "cards.login-form.views.app.note": {
+      "text": "Uses the native keyboard",
+      "fingerprint": "d65709e7b7b3"
+    },
+    "cards.login-error.title": {
+      "text": "Login failed",
+      "fingerprint": "cf3b41e6c68c"
+    },
+    "cards.login-error.subtitle": {
+      "text": "Wrong password banner",
+      "fingerprint": "258925e3072d"
+    },
+    "cards.login-error.conditions.when": {
+      "text": "The submitted email or password does not match.",
+      "fingerprint": "d1762caceda0"
+    },
+    "cards.login-error.conditions.what": {
+      "text": "Read the error and retry or open password reset.",
+      "fingerprint": "72a63198a8bd"
+    },
+    "cards.login-error.conditions.how": {
+      "text": "Inline banner above the form.",
+      "fingerprint": "ac8bb3bb4e93"
+    },
+    "cards.login-error.views.web.note": {
+      "text": "Banner under the title",
+      "fingerprint": "de0d892326f4"
+    },
+    "cards.login-social.title": {
+      "text": "Social login",
+      "fingerprint": "1458aa7a687b"
+    },
+    "cards.login-social.conditions.what": {
+      "text": "Continue with a social account.",
+      "fingerprint": "c107edc779cc"
+    },
+    "cards.login-social.conditions.how": {
+      "text": "Provider buttons under the form.",
+      "fingerprint": "31ce289ed2af"
+    },
+    "cards.login-social.conditions.ifBlocked": {
+      "text": "Unavailable provider buttons are hidden.",
+      "fingerprint": "1a59d1296e1b"
+    }
+  }
+}

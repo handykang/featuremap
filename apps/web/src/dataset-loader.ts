@@ -1,6 +1,9 @@
 import {
   FeatureMapConfigSchema,
   FlowFileSchema,
+  LANGUAGES,
+  LocaleFileSchema,
+  mergeLocaleFiles,
   parseWith,
   ReplayFileSchema,
   safeParseFeatureMap,
@@ -11,6 +14,7 @@ import {
   type Replay,
   type Story,
   type ValidationIssue,
+  type TranslatedFile,
   type VersionEntry,
 } from '@featuremap/schema/browser'
 
@@ -51,6 +55,23 @@ function parseSingleFile(file: UploadedJsonFile): DatasetParseResult {
   return { ok: true, document: parsed.value, sourceLabel: fileBasename(file.name) }
 }
 
+function languageFolderOf(name: string) {
+  const folder = name.split(/[\\/]/).at(-2)
+  return LANGUAGES.find((language) => language === folder)
+}
+
+function parseTranslationFile(file: UploadedJsonFile, value: unknown): { ok: true; value: TranslatedFile } | { ok: false; issues: ValidationIssue[] } | null {
+  const language = languageFolderOf(file.name)
+  const parsed = parseWith(LocaleFileSchema, value, file.name)
+  if (!parsed.ok) return language ? parsed : null
+  if (!language) {
+    const message = `cannot tell the language of this translation, because the browser gives only file names; move the text into "locales" of a map in one file`
+    return { ok: false, issues: [{ path: '', message, file: file.name }] }
+  }
+  const { $schema: _ignored, ...content } = parsed.value
+  return { ok: true, value: { language, file: file.name, content } }
+}
+
 function isConfigFile(file: UploadedJsonFile): boolean {
   return fileBasename(file.name) === 'featuremap.config.json'
 }
@@ -84,6 +105,7 @@ function parseMultiFiles(files: UploadedJsonFile[]): DatasetParseResult {
   const flows: Flow[] = []
   const replays: Replay[] = []
   const stories: Story[] = []
+  const translations: TranslatedFile[] = []
   const snapshots = new Map<string, Flow[]>()
 
   const otherFiles = [...files]
@@ -94,6 +116,13 @@ function parseMultiFiles(files: UploadedJsonFile[]): DatasetParseResult {
     const json = parseJsonText(file)
     if (!json.ok) {
       issues.push(json.issue)
+      continue
+    }
+
+    const translation = parseTranslationFile(file, json.value)
+    if (translation) {
+      if (translation.ok) translations.push(translation.value)
+      else issues.push(...translation.issues)
       continue
     }
 
@@ -143,6 +172,8 @@ function parseMultiFiles(files: UploadedJsonFile[]): DatasetParseResult {
     flows.push(flow)
   }
 
+  const { locales, issues: duplicates } = mergeLocaleFiles(translations)
+  issues.push(...duplicates)
   if (issues.length > 0) return { ok: false, issues }
 
   const versions: VersionEntry[] = configParsed.value.versions.map((entry) => {
@@ -157,6 +188,7 @@ function parseMultiFiles(files: UploadedJsonFile[]): DatasetParseResult {
     flows,
     ...(replays.length > 0 ? { replays } : {}),
     ...(stories.length > 0 ? { stories } : {}),
+    ...(translations.length > 0 ? { locales } : {}),
   })
   if (!assembled.ok) return { ok: false, issues: assembled.issues }
 

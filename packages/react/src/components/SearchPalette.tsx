@@ -10,6 +10,7 @@ import {
 import type { SearchCardEntry } from '../model/filter'
 import { useTheme } from '../lib/theme'
 import { CommandPalette, type CommandItem } from '../ui/command-palette'
+import { useLangOf } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import type { ViewerMode } from './TopControlBar'
 
@@ -43,13 +44,16 @@ export function SearchPalette({
   onDiffToggle,
 }: SearchPaletteProps) {
   const t = useViewerText()
+  const langOf = useLangOf()
   const { resolvedTheme, isFixed: isThemeFixed, setTheme } = useTheme()
 
   const items = useMemo<CommandItem[]>(() => {
     const screenItems: CommandItem[] = entries.map((entry) => ({
       id: `card:${entry.key}`,
       label: entry.code ? `${entry.code} · ${entry.title}` : entry.title,
+      lang: langOf(entry.title),
       group: entry.flowGroup ? `${entry.flowGroup} / ${entry.flowTitle}` : entry.flowTitle,
+      groupLang: langOf(entry.flowTitle),
       hint: entry.routes[0],
       keywords: entry.keywords,
       icon: FileText,
@@ -122,6 +126,7 @@ export function SearchPalette({
     onDiffToggle,
     setTheme,
     t,
+    langOf,
   ])
 
   return (

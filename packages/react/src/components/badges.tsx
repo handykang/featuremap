@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { CardChange, Lifecycle, Meta, FlowChange } from '@featuremap/schema/browser'
 import { AnimatedBadge, type AnimatedBadgeStatus } from '../ui/animated-badge'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import type { NoImageReason } from '../model/cover'
@@ -55,7 +56,7 @@ export function AudienceBadge({ meta, audienceKey, className }: { meta: Meta; au
       )}
     >
       <span className={cn('size-1.5 rounded-full', audienceDotClass(meta, audienceKey))} />
-      {label}
+      <MapText>{label}</MapText>
     </span>
   )
 }

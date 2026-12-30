@@ -2,6 +2,7 @@ import type { Meta } from '@featuremap/schema/browser'
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { EASE_OUT, SPRING_GLIDE } from '../lib/ease'
+import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import {
@@ -217,7 +218,7 @@ export function CardTickRail({
               )}
             </div>
             <div className="truncate px-1 pb-0.5 text-[13px] font-semibold tracking-tight">
-              {preview.node.card.title}
+              <MapText>{preview.node.card.title}</MapText>
             </div>
           </motion.div>
         )}

@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { placeBeside } from '../model/canvas-camera'
 import { formatConditionValue } from '../model/conditions'
 import type { Rect, Size } from '../model/minimap'
+import { ConditionText, MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 
@@ -43,7 +44,8 @@ export function CardConditionsPopover({ id, meta, card, leavingLines, anchor, st
       style={{ width: POPOVER_WIDTH, ...placeBeside(anchor, { width: POPOVER_WIDTH, height }, stage) }}
     >
       <div className="border-b border-border px-3 py-2 text-[12px] font-semibold">
-        {card.code ? `${card.code} · ${card.title}` : card.title}
+        {card.code && `${card.code} · `}
+        <MapText>{card.title}</MapText>
       </div>
       <dl>
         {POPOVER_FIELDS.map((field) => {
@@ -62,7 +64,7 @@ export function CardConditionsPopover({ id, meta, card, leavingLines, anchor, st
                   value === null && 'italic text-muted-foreground',
                 )}
               >
-                {value ?? t('missingValue')}
+                <ConditionText value={card.conditions?.[field]} meta={meta} />
               </dd>
             </div>
           )
@@ -74,8 +76,8 @@ export function CardConditionsPopover({ id, meta, card, leavingLines, anchor, st
           <ul className="mt-0.5">
             {leavingLines.map(({ key, label, target }) => (
               <li key={key} className="leading-relaxed break-words">
-                <span className="font-semibold">{label}</span>
-                <span className="text-muted-foreground"> → {target}</span>
+                <span className="font-semibold"><MapText>{label}</MapText></span>
+                <span className="text-muted-foreground"> → <MapText>{target}</MapText></span>
               </li>
             ))}
           </ul>

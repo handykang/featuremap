@@ -52,6 +52,7 @@ const FLOWS_IN_DESCRIPTION = 5
 const DESCRIPTION: Record<Meta['lang'], (name: string, flows: string) => string> = {
   ko: (name, flows) => `${name}에 어떤 화면이 있고 어떤 순서로 쓰는지 보여 주는 지도: ${flows}`,
   en: (name, flows) => `A map of the screens in ${name} and how they connect: ${flows}`,
+  ja: (name, flows) => `${name}の画面と、その使い方の流れがわかるマップ: ${flows}`,
 }
 
 function escapeHtml(text: string): string {

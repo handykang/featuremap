@@ -5,9 +5,18 @@ import { ChecksFileSchema } from './checks-schema.js'
 import { mergeChecks, type Checks, type NamedChecksFile } from './checks.js'
 import { FeatureMapValidationError, type ValidationIssue } from './errors.js'
 import {
+  checkLanguageFolders,
+  findUnknownTargets,
+  LOCALES_DIR_NAME,
+  toLanguage,
+  type LocaleFile,
+} from './locale-files.js'
+import { LANGUAGES, mergeLocaleFiles, withTranslations } from './locales.js'
+import {
   FeatureMapConfigSchema,
   FeatureMapDocumentSchema,
   FlowFileSchema,
+  LocaleFileSchema,
   ReplayFileSchema,
   SnapshotFileSchema,
   StoryFileSchema,
@@ -160,13 +169,13 @@ async function discoverSnapshotReference(root: string, version: string): Promise
   }
 }
 
-async function loadFolder<T extends { $schema?: string | undefined }>(
+async function readFolder<T extends { $schema?: string | undefined }>(
   root: string,
   folder: string,
   schema: ZodType<T>,
   issues: ValidationIssue[],
-): Promise<Array<Omit<T, '$schema'>>> {
-  const loaded: Array<Omit<T, '$schema'>> = []
+): Promise<Array<{ file: string; content: Omit<T, '$schema'> }>> {
+  const loaded: Array<{ file: string; content: Omit<T, '$schema'> }> = []
   for (const name of await listJsonFiles(path.join(root, folder))) {
     const displayName = `${folder}/${name}`
     const json = await readJson(path.join(root, folder, name), displayName)
@@ -180,12 +189,44 @@ async function loadFolder<T extends { $schema?: string | undefined }>(
       continue
     }
     const { $schema: _ignored, ...content } = parsed.value
-    loaded.push(content)
+    loaded.push({ file: displayName, content })
   }
   return loaded
 }
 
-async function loadDirectory(target: ResolvedTarget): Promise<FeatureMapDocument> {
+async function loadFolder<T extends { $schema?: string | undefined }>(
+  root: string,
+  folder: string,
+  schema: ZodType<T>,
+  issues: ValidationIssue[],
+): Promise<Array<Omit<T, '$schema'>>> {
+  return (await readFolder(root, folder, schema, issues)).map(({ content }) => content)
+}
+
+async function loadLocaleFolders(root: string, document: FeatureMapDocument): Promise<LocaleFile[]> {
+  const entries = await readdir(path.join(root, LOCALES_DIR_NAME), { withFileTypes: true }).catch(() => [])
+  const issues: ValidationIssue[] = entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+    .map(({ name }) => ({ path: '', message: `translations belong in a folder of their language, such as ${LOCALES_DIR_NAME}/en/`, file: `${LOCALES_DIR_NAME}/${name}` }))
+  const folders = entries.filter((entry) => entry.isDirectory()).map(({ name }) => name).sort()
+  issues.push(...checkLanguageFolders(folders, document))
+
+  const files: LocaleFile[] = []
+  for (const language of folders.flatMap((name) => toLanguage(name) ?? [])) {
+    for (const { file, content } of await readFolder(root, `${LOCALES_DIR_NAME}/${language}`, LocaleFileSchema, issues)) {
+      files.push({ language, file, absolute: path.join(root, file), place: [], content })
+    }
+  }
+  if (issues.length > 0) throw new FeatureMapValidationError(issues)
+  return files
+}
+
+export interface MapSource {
+  document: FeatureMapDocument
+  localeFiles: LocaleFile[]
+}
+
+async function loadDirectory(target: ResolvedTarget): Promise<MapSource> {
   const issues: ValidationIssue[] = []
 
   const configJson = await readJson(target.entry, CONFIG_FILE_NAME)
@@ -200,16 +241,17 @@ async function loadDirectory(target: ResolvedTarget): Promise<FeatureMapDocument
   if (issues.length > 0) throw new FeatureMapValidationError(issues)
 
   const { versions: _rawVersions, ...rest } = config.value
-  return parseFeatureMap({
+  const document = parseFeatureMap({
     ...rest,
     versions,
     flows,
     ...(replays.length > 0 ? { replays } : {}),
     ...(stories.length > 0 ? { stories } : {}),
   })
+  return { document, localeFiles: await loadLocaleFolders(target.root, document) }
 }
 
-async function loadFile(target: ResolvedTarget): Promise<FeatureMapDocument> {
+async function loadFile(target: ResolvedTarget): Promise<MapSource> {
   const displayName = path.basename(target.entry)
   const json = await readJson(target.entry, displayName)
   if (!json.ok) throw new FeatureMapValidationError([json.issue])
@@ -220,12 +262,34 @@ async function loadFile(target: ResolvedTarget): Promise<FeatureMapDocument> {
   const issues: ValidationIssue[] = []
   const versions = await resolveSnapshots(target.root, shape.value.versions, issues)
   if (issues.length > 0) throw new FeatureMapValidationError(issues)
-  return parseFeatureMap({ ...shape.value, versions })
+  const { locales = {}, ...content } = shape.value
+  const document = parseFeatureMap({ ...content, versions })
+  const localeFiles = LANGUAGES.flatMap((language): LocaleFile[] => {
+    const locale = locales[language]
+    return locale ? [{ language, file: displayName, absolute: target.entry, place: [LOCALES_DIR_NAME, language], content: locale }] : []
+  })
+  const unusable = localeFiles.flatMap(({ language }) => checkLanguageFolders([language], document))
+  if (unusable.length > 0) {
+    throw new FeatureMapValidationError(unusable.map(({ message }) => ({ path: `${LOCALES_DIR_NAME}.${document.meta.lang}`, message, file: displayName })))
+  }
+  return { document, localeFiles }
+}
+
+export async function loadMapSource(targetPath: string): Promise<MapSource> {
+  const target = await resolveTarget(targetPath)
+  return target.kind === 'directory' ? loadDirectory(target) : loadFile(target)
+}
+
+export function toFeatureMap({ document, localeFiles }: MapSource): FeatureMapDocument {
+  if (localeFiles.length === 0) return document
+  const { locales, issues } = mergeLocaleFiles(localeFiles)
+  const found = [...findUnknownTargets(localeFiles, document), ...issues]
+  if (found.length > 0) throw new FeatureMapValidationError(found)
+  return withTranslations(document, locales)
 }
 
 export async function loadFeatureMap(targetPath: string): Promise<FeatureMapDocument> {
-  const target = await resolveTarget(targetPath)
-  return target.kind === 'directory' ? loadDirectory(target) : loadFile(target)
+  return toFeatureMap(await loadMapSource(targetPath))
 }
 
 export async function loadChecks(files: readonly string[], doc: FeatureMapDocument, cwd: string): Promise<Checks> {

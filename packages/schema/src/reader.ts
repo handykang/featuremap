@@ -1,3 +1,4 @@
+import { withTranslations } from './locales.js'
 import type { Card, Column, Conditions, FeatureMapDocument, Flow, Meta, Replay, Story, View } from './schema.js'
 
 const FIELDS_NOT_SHOWN = { audiences: {}, staleAfterDays: 30 }
@@ -97,9 +98,9 @@ function readerStory({ id, title, subtitle, steps }: Story, columns: readonly Co
   }
 }
 
-export function toReaderDocument({ schemaVersion, meta, flows, replays, stories }: FeatureMapDocument): FeatureMapDocument {
+export function toReaderDocument({ schemaVersion, meta, flows, replays, stories, locales }: FeatureMapDocument): FeatureMapDocument {
   const shownMeta = readerMeta(meta)
-  return {
+  const document: FeatureMapDocument = {
     schemaVersion,
     meta: shownMeta,
     versions: [],
@@ -107,4 +108,5 @@ export function toReaderDocument({ schemaVersion, meta, flows, replays, stories 
     ...(replays ? { replays: replays.map(readerReplay) } : {}),
     ...(stories ? { stories: stories.map((story) => readerStory(story, shownMeta.columns)) } : {}),
   }
+  return withTranslations(document, locales)
 }

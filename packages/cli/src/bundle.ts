@@ -62,6 +62,12 @@ export function isLocalImage(reference: string): boolean {
   return !EXTERNAL_URL.test(reference)
 }
 
+function listTranslatedImages({ locales }: FeatureMapDocument): string[] {
+  return Object.values(locales ?? {}).flatMap(({ cards }) =>
+    Object.values(cards ?? {}).flatMap(({ views }) => Object.values(views ?? {}).flatMap(({ image }) => (image ? [image] : []))),
+  )
+}
+
 function listImages(flows: Iterable<Flow>): string[] {
   return [...flows].flatMap(({ cards }) =>
     cards.flatMap(({ views }) => Object.values(views ?? {}).flatMap((view) => (view?.image ? [view.image] : []))),
@@ -74,12 +80,12 @@ export function listLocalImages(flows: Iterable<Flow>): string[] {
 
 export function collectAssetReferences(document: FeatureMapDocument): string[] {
   const videos = (document.replays ?? []).map(({ video }) => video).filter(isLocalImage)
-  return [...new Set([...listLocalImages(flowsOf(document)), ...videos])].sort()
+  return [...new Set([...listLocalImages(flowsOf(document)), ...listTranslatedImages(document).filter(isLocalImage), ...videos])].sort()
 }
 
 export function listOnlineReferences(document: FeatureMapDocument): string[] {
   const videos = (document.replays ?? []).map(({ video }) => video)
-  return [...new Set([...listImages(flowsOf(document)), ...videos])].filter((reference) => ONLINE_URL.test(reference)).sort()
+  return [...new Set([...listImages(flowsOf(document)), ...listTranslatedImages(document), ...videos])].filter((reference) => ONLINE_URL.test(reference)).sort()
 }
 
 export function assetName(reference: string): string {

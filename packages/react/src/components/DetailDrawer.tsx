@@ -30,6 +30,7 @@ import { CopyButton } from '../ui/copy-button'
 import { Drawer } from '../ui/drawer'
 import { FileDiff } from '../ui/file-diff'
 import { Tooltip } from '../ui/tooltip'
+import { ConditionText, JoinedMapTexts, MapText, useLangOf } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useCoverChoice } from '../lib/cover'
 import { cn } from '../lib/utils'
@@ -112,6 +113,7 @@ export function DetailDrawer({
   onOpenChange,
 }: DetailDrawerProps) {
   const t = useViewerText()
+  const langOf = useLangOf()
   const [copyFormat, setCopyFormat] = useState<'markdown' | 'json'>('markdown')
   const [showRawAgentJson, setShowRawAgentJson] = useState(false)
 
@@ -145,7 +147,6 @@ export function DetailDrawer({
     return JSON.stringify(effectiveCard.agent ?? {}, null, 2)
   }, [effectiveCard])
 
-  const describe = (value: unknown) => formatConditionValue(value, meta) ?? t('missingValue')
   const filledCount = effectiveCard
     ? W5H1_FIELDS.filter((field) => formatConditionValue(effectiveCard.conditions?.[field], meta) !== null).length
     : 0
@@ -222,7 +223,7 @@ export function DetailDrawer({
                   </span>
                 )}
                 <h2 className="truncate text-[16px] font-bold tracking-tight text-foreground">
-                  {effectiveCard.title}
+                  <MapText>{effectiveCard.title}</MapText>
                 </h2>
               </div>
               {onToggleStory && (
@@ -253,9 +254,9 @@ export function DetailDrawer({
               </button>
             </div>
             <p className="mt-1 text-[12.5px] text-muted-foreground">
-              {effectiveCard.subtitle ? `${effectiveCard.subtitle} · ` : ''}
-              {flow.group ? `${flow.group} / ` : ''}
-              {t('flowName', { title: flow.title })}
+              {effectiveCard.subtitle && <JoinedMapTexts texts={[effectiveCard.subtitle, '']} separator=" · " />}
+              {flow.group && <JoinedMapTexts texts={[flow.group, '']} separator=" / " />}
+              {langOf(flow.title) ? <MapText>{flow.title}</MapText> : t('flowName', { title: flow.title })}
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               {isDiffEnabled && cardChange && (
@@ -338,10 +339,10 @@ export function DetailDrawer({
                         {diff ? (
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="rounded bg-rose-100/80 px-1.5 py-0.5 text-[11.5px] text-rose-700 line-through dark:bg-rose-500/20 dark:text-rose-300">
-                              {describe(diff.before)}
+                              <ConditionText value={diff.before} meta={meta} />
                             </span>
                             <span className="rounded bg-amber-100/90 px-1.5 py-0.5 text-[11.5px] font-medium text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
-                              {describe(diff.after)}
+                              <ConditionText value={diff.after} meta={meta} />
                             </span>
                           </div>
                         ) : field === 'who' &&
@@ -354,7 +355,7 @@ export function DetailDrawer({
                           </div>
                         ) : (
                           <span className={cn(isMissing && 'italic text-muted-foreground')}>
-                            {describe(value)}
+                            <ConditionText value={value} meta={meta} />
                           </span>
                         )}
                       </div>
@@ -380,14 +381,14 @@ export function DetailDrawer({
                     {ifBlockedDiff ? (
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="rounded bg-rose-100 px-1.5 py-0.5 text-rose-800 line-through dark:bg-rose-500/25 dark:text-rose-200">
-                          {describe(ifBlockedDiff.before)}
+                          <ConditionText value={ifBlockedDiff.before} meta={meta} />
                         </span>
                         <span className="rounded bg-amber-200/70 px-1.5 py-0.5 font-medium text-amber-950 dark:bg-amber-400/25 dark:text-amber-100">
-                          {describe(ifBlockedDiff.after)}
+                          <ConditionText value={ifBlockedDiff.after} meta={meta} />
                         </span>
                       </div>
                     ) : (
-                      describe(effectiveCard.conditions?.ifBlocked)
+                      <ConditionText value={effectiveCard.conditions?.ifBlocked} meta={meta} />
                     )}
                   </AlertDescription>
                 </AlertContent>
