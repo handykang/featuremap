@@ -36,7 +36,9 @@ async function openMap(query: string, viewport: { width: number; height: number 
   const page = await browser.newPage({ viewport })
   const problems: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(message.text())
+    const { url } = message.location()
+    const isBrowserAskingForIcon = url.endsWith('/favicon.ico')
+    if (message.type() === 'error' && !isBrowserAskingForIcon) problems.push(`${message.text()} ${url}`)
   })
   page.on('pageerror', (error) => problems.push(error.message))
   try {
