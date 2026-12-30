@@ -1,8 +1,8 @@
 import type { Browser, BrowserContext, Page } from 'playwright'
 import type { ResolvedSettings } from './config.js'
 import type { DecodedImage } from './fingerprint.js'
-import type { ImageFormat } from './image-format.js'
-import { areFontsAndImagesReady, convertInPage, decodeInPage, findStyled, isAnyOnScreen, seedRandom } from './in-page.js'
+import { ENCODINGS, recognizeImage, type ImageFormat } from './image-format.js'
+import { areFontsAndImagesReady, encodeInPage, decodeInPage, findStyled, isAnyOnScreen, seedRandom } from './in-page.js'
 import type { CaptureShot } from './plan.js'
 import { firstLine, launchChromium, messageLines, type BrowserSource } from './launch.js'
 import { isSamePage } from './same-page.js'
@@ -14,7 +14,7 @@ export interface CaptureBrowser {
   shoot: (shot: CaptureShot) => Promise<ShotOutcome>
   isSameScreen: IsSameScreen
   decode: (image: Buffer) => Promise<DecodedImage | null>
-  encode: (png: Buffer, format: ImageFormat) => Promise<Uint8Array>
+  encode: (image: Buffer, format: ImageFormat) => Promise<Buffer | null>
   close: () => Promise<void>
 }
 
@@ -106,12 +106,12 @@ async function openAndShoot(
   shot: CaptureShot,
   isSameScreen: IsSameScreen,
 ): Promise<{ png: Buffer; isMasked: boolean }> {
-  const { settings, url, baseUrl, cardId, column } = shot
+  const { settings, url, baseUrl, cardId, column, language } = shot
   const context = await openContext(browser, settings)
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(settings.stepTimeout ?? STEP_TIMEOUT_MS)
-    const step = { page, context, baseUrl, cardId, column }
+    const step = { page, context, baseUrl, cardId, column, language }
     const now = new Date(settings.now)
     await page.clock.setSystemTime(now)
     await page.addInitScript(seedRandom)
@@ -136,8 +136,15 @@ async function openAndShoot(
   }
 }
 
-export const openPlaywrightBrowser: OpenCaptureBrowser = async ({ searchFrom, launchOptions }) => {
-  const browser = await launchChromium('capture', { searchFrom, launchOptions })
+export function decodeWith(page: Page): (image: Buffer) => Promise<DecodedImage | null> {
+  return async (image) => {
+    const [decoded] = await page.evaluate(decodeInPage, [image.toString('base64')])
+    return decoded ?? null
+  }
+}
+
+export const openBrowserFor = (command: string): OpenCaptureBrowser => async (source) => {
+  const browser = await launchChromium(command, source)
   const encoder = await browser.newPage().catch(async (error: unknown) => {
     await browser.close()
     throw error
@@ -150,14 +157,11 @@ export const openPlaywrightBrowser: OpenCaptureBrowser = async ({ searchFrom, la
         (error: unknown) => ({ ok: false, reason: describeFailure(error, shot.url) }),
       ),
     isSameScreen,
-    decode: async (image) => {
-      const [decoded] = await encoder.evaluate(decodeInPage, [image.toString('base64')])
-      return decoded ?? null
-    },
-    encode: async (png, format) => {
-      if (format === 'image/png') return png
-      const converted = await encoder.evaluate(convertInPage, { base64: png.toString('base64'), type: format })
-      return Buffer.from(converted, 'base64')
+    decode: decodeWith(encoder),
+    encode: async (image, format) => {
+      if (format === 'png' && recognizeImage(image) === 'png') return image
+      const encoded = await encoder.evaluate(encodeInPage, { base64: image.toString('base64'), ...ENCODINGS[format] })
+      return encoded === null ? null : Buffer.from(encoded, 'base64')
     },
     close: () => browser.close(),
   }

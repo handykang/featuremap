@@ -123,7 +123,7 @@ export async function prTableCommand(
   const browser = await openBrowser({ searchFrom: [resolved.root, io.cwd, here], launchOptions: config.launchOptions })
   let changed: ChangedScreen[]
   try {
-    changed = await leaveOutSameScreens(candidates, browser.isSameScreen)
+    changed = await leaveOutSameScreens(candidates, browser.isSameScreen, browser.decode)
     if (changed.length === 0) return reportNoChange()
     io.stdout(await writeTable(browser, changed, { out, meta: document.meta, urlOf }))
   } finally {

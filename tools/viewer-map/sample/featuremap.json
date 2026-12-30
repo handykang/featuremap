@@ -93,6 +93,9 @@
             ],
             "codeRefs": [
               "src/pages/product-list.tsx"
+            ],
+            "guards": [
+              "판매 중인 상품만 보여 준다"
             ]
           }
         },

@@ -22,7 +22,7 @@ import {
   type Scenario,
 } from '@featuremap/schema'
 import { withMapLock } from '../capture/map-lock.js'
-import { stringifyLike, writeAtomically } from '../capture/store.js'
+import { stringifyLike, writeAtomically } from '../json-files.js'
 import { describeStaleFiles } from '../checks.js'
 import { hintAtCodeElsewhere, openCodeOfMap } from '../git/affected.js'
 import { findSha, NoRepositoryError } from '../git/repository.js'

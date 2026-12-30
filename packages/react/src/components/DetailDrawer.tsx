@@ -83,7 +83,7 @@ function AgentFieldRow({
                   : 'border-border bg-card text-foreground',
               )}
             >
-              {value}
+              {tone === 'guard' ? <MapText>{value}</MapText> : value}
             </code>
           ))
         ) : (

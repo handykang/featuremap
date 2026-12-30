@@ -1,9 +1,14 @@
-import { convertInPage } from '../capture/in-page.js'
+import { decodeWith } from '../capture/browser.js'
+import type { DecodedImage } from '../capture/fingerprint.js'
+import { ENCODINGS } from '../capture/image-format.js'
+import { encodeInPage } from '../capture/in-page.js'
+import { UsageError } from '../io.js'
 import { launchChromium, type BrowserSource } from '../capture/launch.js'
 import { compareWith, UndecodableImageError, type IsSameScreen } from '../capture/same-screen.js'
 
 export interface TableBrowser {
   isSameScreen: IsSameScreen
+  decode: (image: Buffer) => Promise<DecodedImage | null>
   toPng: (image: Buffer) => Promise<Buffer>
   drawSheet: (html: string) => Promise<Buffer>
   close: () => Promise<void>
@@ -29,11 +34,21 @@ export const openTableBrowser: OpenTableBrowser = async (source) => {
         await page.close()
       }
     },
+    decode: async (image) => {
+      const page = await browser.newPage()
+      try {
+        return await decodeWith(page)(image)
+      } finally {
+        await page.close()
+      }
+    },
     toPng: async (image) => {
       if (image.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return image
       const page = await browser.newPage()
       try {
-        return Buffer.from(await page.evaluate(convertInPage, { base64: image.toString('base64'), type: 'image/png' as const }), 'base64')
+        const png = await page.evaluate(encodeInPage, { base64: image.toString('base64'), ...ENCODINGS.png })
+        if (png === null) throw new UsageError('featuremap pr-table: an image is too large to turn into PNG')
+        return Buffer.from(png, 'base64')
       } finally {
         await page.close()
       }

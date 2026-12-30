@@ -102,6 +102,15 @@ describe('language of the viewer', () => {
     expect(screen.getAllByText('누가')[0]!.closest('[lang]')).toHaveAttribute('lang', 'ko')
   })
 
+  it('shows the rules of a screen in the chosen language, and its code names as they are', () => {
+    const card = doc.flows.flatMap(({ cards }) => cards).find(({ id }) => id === 'login-form')!
+    show({ language: 'ko', defaultSelectedCardId: card.id, document: { ...doc, locales: { ko: { cards: { [card.id]: { agent: { guards: ['로그인한 사람은 홈으로 간다'] } } } } } } })
+
+    expect(screen.getByText('로그인한 사람은 홈으로 간다').closest('[lang]')).toHaveAttribute('lang', 'ko')
+    expect(screen.queryByText(card.agent!.guards![0]!)).toBeNull()
+    expect(screen.getByText(card.agent!.codeRefs![0]!)).toBeVisible()
+  })
+
   it('opens in the default language when the asked one is not in the map', () => {
     show({ language: 'ja', document: { ...doc, locales: { ko: { meta: { name: '쇼프런트' } } } } })
 

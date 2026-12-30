@@ -13,6 +13,7 @@ import { snapshotCommand } from './commands/snapshot.js'
 import { translateCommand } from './commands/translate.js'
 import { validateCommand } from './commands/validate.js'
 import { videoCommand } from './commands/video.js'
+import { webpCommand } from './commands/webp.js'
 import { UsageError, type CliIo } from './io.js'
 import { TOOL_VERSION } from './tool-version.js'
 
@@ -42,8 +43,12 @@ Commands:
            --checks shows what was tried on the cards; it does not work with --reader)
   build    <path> --single-file [--out <file.html>] [the same options, without --base]
            (one HTML file with the images inside, to send to someone who opens it without a server or the internet)
-  capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]]
-           [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
+  capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--lang <language>]...
+           [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
+           (--lang also takes the screens in other languages of the map)
+  webp     <path> [--dry-run] [--lossless] [--delete-originals] [--config <file>] [--json]
+           (makes the PNG, JPG and lossless WebP images of the map smaller and changes every path to them;
+           --delete-originals then deletes the replaced files that nothing in the repository mentions)
   affected <path> [affected options] [--config <file>] [--json]   (cards whose agent.codeRefs changed on this branch)
   pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
   record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
@@ -80,6 +85,7 @@ const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> =
   dev: devCommand,
   build: buildCommand,
   capture: (args, io) => captureCommand(args, io),
+  webp: (args, io) => webpCommand(args, io),
   affected: affectedCommand,
   'add-run': addRunCommand,
   'pr-table': (args, io) => prTableCommand(args, io),

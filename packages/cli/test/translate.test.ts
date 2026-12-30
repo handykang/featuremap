@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { withMapLock } from '../src/capture/map-lock.js'
 import { run } from '../src/cli.js'
 import { makeIo } from './git-workspace.js'
 
@@ -35,6 +36,7 @@ async function edit<T = LocaleJson>(change: (content: T) => void, file = KOREAN)
   await writeFile(path.join(folder, file), JSON.stringify(content, null, 2))
 }
 const statusOf = async () => (JSON.parse((await cli('validate', '.', '--json')).stdout) as { translations: Record<string, { translated: number; texts: number; missing: unknown[]; changed: unknown[]; unrecorded: unknown[] }> }).translations.ko!
+type FlowWithViews = { cards: Array<{ views?: object }> }
 type FlowJson = { cards: Array<{ id: string; title: string; subtitle?: string }>; edges: Array<{ label: string }> }
 
 describe('featuremap translate', () => {
@@ -47,6 +49,68 @@ describe('featuremap translate', () => {
     expect(file.cards['login-form']).toMatchObject({ title: '', keywords: [], conditions: { why: '' } })
     expect(file.source['cards.login-form.title']).toMatchObject({ text: 'Login form', fingerprint: expect.stringMatching(/^[0-9a-f]{12}$/) })
     expect(file.flows.login?.edges).toEqual({ 'login-form': { 'login-error': { 'Wrong password': '' }, 'login-social': { 'Use a social account': '' } } })
+  })
+
+  it('tells how to show screenshots of the language, until every image has its own or is the same', async () => {
+    await edit<FlowWithViews>((flow) => {
+      flow.cards[0]!.views = { web: { image: 'a.webp' } }
+      flow.cards[1]!.views = { web: { image: 'b.webp' } }
+    }, FLOW)
+    const lineOf = async () => (await cli('translate', '.', '--lang', 'ko')).stdout.split('\n').find((line) => line.includes('images'))
+
+    const first = await lineOf()
+    await edit<{ cards: Record<string, { views?: object }> }>((locale) => {
+      locale.cards['product-detail'] = { views: { web: { sameAsDefault: true } } }
+      locale.cards['login-form']!.views = { web: { image: 'ko/a.webp' } }
+      locale.cards['login-error']!.views = { web: { sameAsDefault: true } }
+    })
+
+    expect(first).toMatch(/3 of 3 images are still the en ones\. To show ko screenshots, run featuremap capture <path> --lang ko/)
+    expect(await lineOf()).toBeUndefined()
+  })
+
+  it('asks for the rules of a screen, but not for function names, routes and code', async () => {
+    await edit<{ cards: Array<{ agent?: object }> }>((flow) => {
+      flow.cards[1]!.agent = { routes: ['/login'], codeRefs: ['src/login.ts'], guards: ['Signed-out visitors only', 'requireGuest'] }
+    }, FLOW)
+
+    await cli('translate', '.', '--lang', 'ko')
+
+    const { cards } = await read<{ cards: Record<string, { agent?: object }> }>()
+    expect(cards['login-form']).not.toHaveProperty('agent')
+    expect(cards['login-error']!.agent).toEqual({ guards: [] })
+    expect((await statusOf()).missing).toContainEqual({ item: 'cards.login-error.agent.guards', file: KOREAN })
+  })
+
+  it('keeps track of function names that someone did translate', async () => {
+    await cli('translate', '.', '--lang', 'ko')
+    await edit<{ cards: Record<string, { agent?: object }> }>((locale) => {
+      locale.cards['login-form']!.agent = { guards: ['로그인한 사람은 홈으로'] }
+    })
+    await cli('translate', '.')
+    await edit<{ cards: Array<{ agent?: { guards: string[] } }> }>((flow) => {
+      flow.cards[0]!.agent!.guards = ['redirectMembers']
+    }, FLOW)
+
+    expect((await cli('validate', '.')).stderr).toMatch(/changed after they were translated:\n.*cards\.login-form\.agent\.guards/)
+  })
+
+  it('waits for a capture that is writing the same file', async () => {
+    await cli('translate', '.', '--lang', 'ko')
+    const flow = await read<{ cards: Array<{ title: string }> }>(FLOW)
+    flow.cards[0]!.title = 'Changed'
+    await writeFile(path.join(folder, FLOW), JSON.stringify(flow))
+    const before = await readFile(path.join(folder, KOREAN), 'utf8')
+
+    const { running, whileLocked } = await withMapLock(path.join(folder, 'featuremap.config.json'), async () => {
+      const running = cli('translate', '.')
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      return { running, whileLocked: await readFile(path.join(folder, KOREAN), 'utf8') }
+    })
+    await running
+
+    expect(whileLocked).toBe(before)
+    expect(await readFile(path.join(folder, KOREAN), 'utf8')).toContain('Changed')
   })
 
   it('counts a blank template as nothing translated', async () => {

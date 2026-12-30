@@ -1,10 +1,11 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ShotSchema, type Column, type Meta } from '@featuremap/schema'
+import { LangSchema, ShotSchema, type Column, type Language, type Meta } from '@featuremap/schema'
 import type { BrowserContext, LaunchOptions, Locator, Page } from 'playwright'
 import { z } from 'zod'
 import { UsageError } from '../io.js'
+import { IMAGE_FORMATS, type ImageFormat } from './image-format.js'
 
 export const CAPTURE_CONFIG_FILE = 'featuremap.capture.mjs'
 
@@ -14,6 +15,7 @@ export interface CaptureStepContext {
   baseUrl: string
   cardId: string
   column: string
+  language: Language
 }
 
 export type CaptureStep = (step: CaptureStepContext) => unknown
@@ -31,6 +33,7 @@ export interface CaptureSettings {
   mask?: string[]
   hide?: string[]
   maxDiffPixels?: number
+  imageFormat?: ImageFormat
   allowRedirect?: boolean
   stepTimeout?: number
   reducedMotion?: 'reduce' | 'no-preference'
@@ -43,9 +46,20 @@ export interface ColumnCaptureSettings extends CaptureSettings {
   environment?: string
 }
 
-export interface CardCaptureSettings extends CaptureSettings {
+export interface CardAddress extends CaptureSettings {
   path?: string
   skip?: string
+}
+
+export interface CardCaptureSettings extends CardAddress {
+  languages?: Partial<Record<Language, CardAddress>>
+}
+
+export type LocalizePath = (path: string, card: { cardId: string; column: string }) => string
+
+export interface LanguageCaptureSettings extends CaptureSettings {
+  baseUrl?: string
+  path?: LocalizePath
 }
 
 export type ReplayTarget = (page: Page) => Locator
@@ -92,6 +106,7 @@ export interface CaptureConfig extends CaptureSettings {
   launchOptions?: LaunchOptions
   columns?: Record<string, ColumnCaptureSettings>
   cards?: Record<string, CardCaptureSettings>
+  languages?: Partial<Record<Language, LanguageCaptureSettings>>
   replays?: Record<string, ReplayPlan>
   affected?: AffectedSettings
   coverage?: CoverageSettings
@@ -110,6 +125,7 @@ export interface ResolvedSettings {
   mask: string[]
   hide: string[]
   maxDiffPixels: number
+  imageFormat: ImageFormat
   allowRedirect: boolean
   stepTimeout: number | undefined
   reducedMotion: 'reduce' | 'no-preference' | undefined
@@ -136,6 +152,7 @@ const SettingsSchema = z
     mask: z.array(z.string().min(1)),
     hide: z.array(z.string().min(1)),
     maxDiffPixels: z.number().int().nonnegative(),
+    imageFormat: z.enum(IMAGE_FORMATS),
     allowRedirect: z.boolean(),
     stepTimeout: z.number().int().positive().max(LONGEST_TIMER_MS),
     reducedMotion: z.enum(['reduce', 'no-preference']),
@@ -179,6 +196,12 @@ const AffectedSettingsSchema = z
 
 const CoverageSettingsSchema = z.object({ screens: NamesSchema, ignore: z.array(z.string().min(1)).optional() }).strict()
 
+const CardAddressSchema = SettingsSchema.extend({ path: z.string().min(1), skip: z.string().min(1) }).partial().strict()
+const LanguageSettingsSchema = SettingsSchema.extend({
+  baseUrl: HttpUrlSchema.optional(),
+  path: z.custom<LocalizePath>((value) => typeof value === 'function', 'must be a function such as (path) => `/en${path}`').optional(),
+}).strict()
+
 const { environment: EnvironmentSchema, build: BuildSchema } = ShotSchema.shape
 
 const CaptureConfigSchema = SettingsSchema.extend({
@@ -188,9 +211,8 @@ const CaptureConfigSchema = SettingsSchema.extend({
   concurrency: z.number().int().positive().optional(),
   launchOptions: z.custom<LaunchOptions>((value) => typeof value === 'object' && value !== null).optional(),
   columns: z.record(z.string(), SettingsSchema.extend({ baseUrl: HttpUrlSchema.optional(), environment: EnvironmentSchema }).strict()).optional(),
-  cards: z
-    .record(z.string(), SettingsSchema.extend({ path: z.string().min(1), skip: z.string().min(1) }).partial().strict())
-    .optional(),
+  cards: z.record(z.string(), CardAddressSchema.extend({ languages: z.partialRecord(LangSchema, CardAddressSchema).optional() }).strict()).optional(),
+  languages: z.partialRecord(LangSchema, LanguageSettingsSchema).optional(),
   replays: z.record(z.string().regex(/^[\p{L}\p{N}_-]+$/u, 'may only use letters, digits, "-" and "_"'), ReplayPlanSchema).optional(),
   affected: AffectedSettingsSchema.optional(),
   coverage: CoverageSettingsSchema.optional(),
@@ -236,24 +258,33 @@ export function ownValue<T>(record: Record<string, T> | undefined, key: string):
   return record && Object.hasOwn(record, key) ? record[key] : undefined
 }
 
+export interface SettingsInLanguage {
+  language: Language
+  shared: CaptureSettings
+  specific: CaptureSettings
+}
+
 export function resolveSettings(
   config: CaptureConfig,
   meta: Meta,
   column: Column,
   specific: CaptureSettings = {},
+  inLanguage: SettingsInLanguage = { language: meta.lang, shared: {}, specific: {} },
 ): ResolvedSettings {
-  const layers: CaptureSettings[] = [config, ownValue(config.columns, column.key) ?? {}, specific]
+  const ofLanguage = [inLanguage.shared, inLanguage.specific]
+  const layers: CaptureSettings[] = [config, ownValue(config.columns, column.key) ?? {}, inLanguage.shared, specific, inLanguage.specific]
   const pick = <K extends keyof CaptureSettings>(key: K) =>
     layers.reduce<CaptureSettings[K] | undefined>((value, layer) => layer[key] ?? value, undefined)
   const steps = (key: 'beforeOpen' | 'afterOpen') => layers.flatMap((layer) => layer[key] ?? [])
   const device = DEVICE_BY_FRAME[column.frame ?? meta.frame]
-  const region = REGION_BY_LANG[meta.lang]
+  const localeOf = (settings: readonly CaptureSettings[]) => settings.findLast(({ locale }) => locale !== undefined)?.locale
+  const isDefaultLanguage = inLanguage.language === meta.lang
   return {
     viewport: pick('viewport') ?? device.viewport,
     deviceScaleFactor: pick('deviceScaleFactor') ?? device.deviceScaleFactor,
     isMobile: pick('isMobile') ?? device.isMobile,
-    locale: pick('locale') ?? region.locale,
-    timezone: pick('timezone') ?? region.timezone,
+    locale: localeOf(ofLanguage) ?? (isDefaultLanguage ? pick('locale') : undefined) ?? REGION_BY_LANG[inLanguage.language].locale,
+    timezone: pick('timezone') ?? REGION_BY_LANG[meta.lang].timezone,
     theme: pick('theme') ?? 'light',
     userAgent: pick('userAgent'),
     now: pick('now') ?? DEFAULT_NOW,
@@ -261,6 +292,7 @@ export function resolveSettings(
     mask: layers.flatMap((layer) => layer.mask ?? []),
     hide: layers.flatMap((layer) => layer.hide ?? []),
     maxDiffPixels: pick('maxDiffPixels') ?? 0,
+    imageFormat: pick('imageFormat') ?? 'webp',
     allowRedirect: pick('allowRedirect') ?? false,
     stepTimeout: pick('stepTimeout'),
     reducedMotion: pick('reducedMotion'),

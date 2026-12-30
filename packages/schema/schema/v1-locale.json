@@ -156,6 +156,18 @@
               "type": "string"
             }
           },
+          "agent": {
+            "type": "object",
+            "properties": {
+              "guards": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
           "views": {
             "type": "object",
             "propertyNames": {
@@ -167,6 +179,56 @@
               "properties": {
                 "image": {
                   "type": "string"
+                },
+                "sameAsDefault": {
+                  "type": "boolean",
+                  "const": true
+                },
+                "checkedAt": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "shot": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "capture",
+                        "manual",
+                        "design"
+                      ]
+                    },
+                    "environment": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^(?![\\s\\S]*:\\/\\/)"
+                    },
+                    "build": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "capturedAt": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "verification": {
+                      "type": "string",
+                      "enum": [
+                        "unchecked",
+                        "verified",
+                        "rejected"
+                      ]
+                    },
+                    "masked": {
+                      "type": "boolean"
+                    },
+                    "fingerprint": {
+                      "type": "string",
+                      "pattern": "^sha256:[0-9a-f]{64}$"
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "note": {
                   "type": "string"

@@ -9,6 +9,7 @@ import {
   type Flow,
   type Language,
   type Locale,
+  type LocaleView,
   type Locales,
   type VersionEntry,
   type View,
@@ -25,8 +26,12 @@ export interface LocalizedEdge extends Edge {
 
 interface TextVisitor {
   text: <T extends string | string[]>(path: TextPath, original: T) => T
-  image: (path: TextPath, original: string) => string
+  image: (path: TextPath, original: string) => ImageRecord | null
 }
+
+const IMAGE_RECORD_FIELDS = ['sameAsDefault', 'checkedAt', 'shot'] as const
+
+export type ImageRecord = { image: string } & Pick<LocaleView, 'checkedAt' | 'shot'>
 
 type LocaleTree = { [key: string]: LocaleTree | string | string[] }
 
@@ -81,16 +86,17 @@ function mapView(view: View, path: TextPath, visitor: TextVisitor): View {
   const { image } = view
   const mapped = mapFields(view, ['note', 'text'], path, visitor)
   if (!image) return mapped
-  const shown = visitor.image([...path, 'image'], image)
-  if (shown === image) return mapped
-  const { shot: _shotOfDefaultImage, ...rest } = mapped
-  return { ...rest, image: shown }
+  const own = visitor.image([...path, 'image'], image)
+  if (!own || own.image === image) return mapped
+  const { shot: _shotOfDefaultImage, checkedAt: _checkOfDefaultImage, ...rest } = mapped
+  return { ...rest, ...own }
 }
 
 function mapCard(card: Card, visitor: TextVisitor): Card {
   const path = ['cards', card.id]
   return {
     ...mapFields(card, ['title', 'subtitle', 'note', 'keywords'], path, visitor),
+    ...(card.agent ? { agent: mapFields(card.agent, ['guards'], [...path, 'agent'], visitor) } : {}),
     ...(card.conditions ? { conditions: mapFields(card.conditions, TEXT_CONDITION_FIELDS, [...path, 'conditions'], visitor) } : {}),
     ...(card.views
       ? {
@@ -162,12 +168,51 @@ export function listOriginals(document: FeatureMapDocument): ReadonlyMap<string,
       originals.set(keyOf(path), { path, name: describeTextPath(path), text, kind })
       return text
     }
-  mapDocument(document, { text: collect('text'), image: collect('image') })
+  const collectImage = collect('image')
+  mapDocument(document, { text: collect('text'), image: (path, image) => ({ image: collectImage(path, image) }) })
   return originals
 }
 
 export function isKeyedByText([kind, , part]: TextPath): boolean {
   return kind === 'groups' || part === 'edges' || part === 'steps'
+}
+
+function isImageRecordField(path: TextPath): boolean {
+  const [kind, , part, , field] = path
+  return path.length === 5 && kind === 'cards' && part === 'views' && IMAGE_RECORD_FIELDS.some((name) => name === field)
+}
+
+export interface LocaleImage {
+  card: string
+  column: string
+  view: LocaleView
+}
+
+export function listLocaleViews({ cards = {} }: Locale): LocaleImage[] {
+  return Object.entries(cards).flatMap(([card, { views = {} }]) => Object.entries(views).map(([column, view]) => ({ card, column, view })))
+}
+
+const imagePath = ({ card, column }: Pick<LocaleImage, 'card' | 'column'>): TextPath => ['cards', card, 'views', column, 'image']
+
+function openView(locale: Locale, card: string, column: string): LocaleView {
+  const views = ((locale.cards ??= {})[card] ??= {}).views ?? {}
+  locale.cards[card]!.views = views
+  return (views[column] ??= {})
+}
+
+function copyImageRecord({ card, column, view }: LocaleImage, target: Locale): void {
+  const record = Object.fromEntries(IMAGE_RECORD_FIELDS.flatMap((field) => (view[field] === undefined ? [] : [[field, view[field]]])))
+  if (Object.keys(record).length > 0) Object.assign(openView(target, card, column), record)
+}
+
+export function withoutImageRecords(locales: Locales | undefined): Locales | undefined {
+  if (!locales) return undefined
+  const strip = (locale: Locale): Locale => {
+    const stripped = structuredClone(locale)
+    for (const { view } of listLocaleViews(stripped)) for (const field of IMAGE_RECORD_FIELDS) delete view[field]
+    return stripped
+  }
+  return Object.fromEntries(Object.entries(locales).map(([language, locale]) => [language, strip(locale)]))
 }
 
 export interface Translation {
@@ -177,7 +222,10 @@ export interface Translation {
 
 export function listEntries({ source: _source, ...content }: Locale): Translation[] {
   const walk = (tree: LocaleTree, path: TextPath): Translation[] =>
-    Object.entries(tree).flatMap(([key, value]) => (isTree(value) ? walk(value, [...path, key]) : [{ path: [...path, key], text: value }]))
+    Object.entries(tree).flatMap(([key, value]) => {
+      if (isImageRecordField([...path, key])) return []
+      return isTree(value) ? walk(value, [...path, key]) : [{ path: [...path, key], text: value }]
+    })
   return walk(content as LocaleTree, [])
 }
 
@@ -188,17 +236,18 @@ export function listTranslations(locale: Locale): Translation[] {
 export function withTranslations(document: FeatureMapDocument, locales: Locales | undefined): FeatureMapDocument {
   const { locales: _replaced, ...untranslated } = document
   if (!locales) return untranslated
-  const originals = [...listOriginals(untranslated).values()]
+  const originals = listOriginals(untranslated)
   const kept = LANGUAGES.flatMap((language): Array<[Language, Locale]> => {
     const locale = locales[language]
     if (!locale || language === document.meta.lang) return []
-    const found = originals.flatMap(({ path }) => {
+    const found = [...originals.values()].flatMap(({ path }) => {
       const text = readText(locale, path)
       return text === undefined || isBlank(text) ? [] : [{ path, text }]
     })
     if (found.length === 0) return []
     const shown: Locale = {}
     for (const { path, text } of found) writeText(shown, path, text)
+    for (const image of listLocaleViews(locale)) if (originals.has(keyOf(imagePath(image)))) copyImageRecord(image, shown)
     return [[language, shown]]
   })
   return kept.length > 0 ? { ...untranslated, locales: Object.fromEntries(kept) } : untranslated
@@ -215,6 +264,10 @@ export interface LocalizedMap {
   untranslated: ReadonlySet<string>
 }
 
+function losesGuard(path: TextPath, translated: MapText, original: MapText): boolean {
+  return path.at(-1) === 'guards' && (translated.length !== original.length || [translated].flat().some((guard) => isBlank(guard as string)))
+}
+
 const NOTHING_UNTRANSLATED: ReadonlySet<string> = new Set()
 
 export function localizeMap(document: FeatureMapDocument, language: Language): LocalizedMap {
@@ -228,7 +281,7 @@ export function localizeMap(document: FeatureMapDocument, language: Language): L
   const translate = <T extends MapText>(path: TextPath, original: T): T => {
     const isCurrent = isSameText(originals.get(keyOf(path))?.text, original)
     const text = isCurrent ? readText(locale, path) : undefined
-    const isTranslated = text !== undefined && !isBlank(text) && typeof text === typeof original
+    const isTranslated = text !== undefined && !isBlank(text) && typeof text === typeof original && !losesGuard(path, text, original)
     const shown = isTranslated ? (text as T) : original
     for (const part of [shown].flat()) (isTranslated ? translated : untranslated).add(part as string)
     return shown
@@ -237,8 +290,11 @@ export function localizeMap(document: FeatureMapDocument, language: Language): L
     text: translate,
     image: (path, original) => {
       const isCurrent = originals.get(keyOf(path))?.text === original
-      const image = isCurrent ? readText(locale, path) : undefined
-      return typeof image === 'string' && !isBlank(image) ? image : original
+      const [, card = '', , column = ''] = path
+      const view = isCurrent ? locale.cards?.[card]?.views?.[column] : undefined
+      if (!view?.image || isBlank(view.image)) return null
+      const { image, checkedAt, shot } = view
+      return { image, ...(checkedAt === undefined ? {} : { checkedAt }), ...(shot === undefined ? {} : { shot }) }
     },
   }
   const localizeVersion = (entry: VersionEntry): VersionEntry =>
@@ -288,8 +344,25 @@ function findUnknownTarget(path: TextPath, { meta, flows, stories = [], replays 
   }
 }
 
+function checkImageRecord(image: LocaleImage, document: FeatureMapDocument): { path: TextPath; message: string }[] {
+  const { view } = image
+  const recorded = IMAGE_RECORD_FIELDS.filter((field) => view[field] !== undefined)
+  if (recorded.length === 0) return []
+  const path = imagePath(image)
+  const at = (field: string) => [...path.slice(0, -1), field]
+  const unknown = findUnknownTarget(path, document)
+  if (unknown) return [unknown]
+  const hasImage = !isBlank(view.image)
+  if (hasImage && view.sameAsDefault) return [{ path: at('sameAsDefault'), message: 'this language has its own image here, so remove one of the two' }]
+  const withoutImage = hasImage ? [] : recorded.filter((field) => field === 'shot' || (field === 'checkedAt' && !view.sameAsDefault))
+  return withoutImage.map((field) => ({ path: at(field), message: 'describes the image of this language, but there is no image' }))
+}
+
 export function validateLocale(locale: Locale, document: FeatureMapDocument): ValidationIssue[] {
-  const issues = listTranslations(locale).flatMap(({ path }) => findUnknownTarget(path, document) ?? [])
+  const issues = [
+    ...listTranslations(locale).flatMap(({ path }) => findUnknownTarget(path, document) ?? []),
+    ...listLocaleViews(locale).flatMap((image) => checkImageRecord(image, document)),
+  ]
   return [...new Map(issues.map(({ path, message }) => [keyOf(path), { path: describeTextPath(path), message }])).values()]
 }
 
@@ -330,6 +403,7 @@ export function mergeLocaleFiles(files: readonly TranslatedFile[]): { locales: L
       owners.set(key, file)
       writeText(merged, path, text)
     }
+    for (const image of listLocaleViews(content)) copyImageRecord(image, merged)
     if (content.source) merged.source = { ...merged.source, ...content.source }
   }
   return { locales, issues }
@@ -373,6 +447,7 @@ export function localizeDiff(diff: FeatureMapDiff, original: ShownVersions, show
         const latest = after ?? before
         const fields = withShownValues(change.fields, ['title', 'subtitle', 'note', 'keywords'], before, after)
         const conditions = withShownValues(change.conditions, TEXT_CONDITION_FIELDS, before?.conditions, after?.conditions)
+        const agent = withShownValues(change.agent, ['guards'], before?.agent, after?.agent)
         const views =
           change.views &&
           Object.fromEntries(
@@ -387,6 +462,7 @@ export function localizeDiff(diff: FeatureMapDiff, original: ShownVersions, show
           ...(change.card && latest ? { card: latest } : {}),
           ...(fields ? { fields } : {}),
           ...(conditions ? { conditions } : {}),
+          ...(agent ? { agent } : {}),
           ...(views ? { views } : {}),
         }
       })

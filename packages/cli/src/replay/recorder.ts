@@ -220,10 +220,10 @@ async function preparePage(page: Page, { now, hide, mask }: ResolvedSettings): P
 }
 
 async function openStart(page: Page, plan: RecordingPlan, stepTimeout: number): Promise<void> {
-  const { settings, url, baseUrl, column, replay } = plan
+  const { settings, url, baseUrl, column, language, replay } = plan
   page.setDefaultTimeout(stepTimeout)
   await withinTime(preparePage(page, settings), stepTimeout, 'the browser to answer')
-  const step = { page, context: page.context(), baseUrl, cardId: replay.steps[0]!.card, column }
+  const step = { page, context: page.context(), baseUrl, cardId: replay.steps[0]!.card, column, language }
   for (const beforeOpen of settings.beforeOpen) await waitForCustom(beforeOpen(step), stepTimeout, '"beforeOpen"')
   const response = await page.goto(url, { waitUntil: 'load' })
   if (response && response.status() >= 400) throw new UsageError(`HTTP ${response.status()} at ${url}`)

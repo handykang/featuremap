@@ -1,18 +1,20 @@
-import type { Card, Column, FeatureMapDocument } from '@featuremap/schema'
+import type { Card, Column, FeatureMapDocument, Language } from '@featuremap/schema'
 import { UsageError } from '../io.js'
-import { ownValue, resolveSettings, type CaptureConfig, type ResolvedSettings } from './config.js'
+import { ownValue, resolveSettings, type CaptureConfig, type LocalizePath, type ResolvedSettings } from './config.js'
 
 export interface CaptureSelection {
   cards: string[]
   flows: string[]
   columns: string[]
+  languages?: readonly Language[]
 }
 
 export interface CaptureTarget {
   cardId: string
   title: string
   column: string
-  image: string | undefined
+  language: Language
+  isTranslation: boolean
 }
 
 export interface CaptureShot extends CaptureTarget {
@@ -69,6 +71,13 @@ export function joinUrl(baseUrl: string, address: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/${address.replace(/^\/+/, '')}`
 }
 
+function localizeAddress(address: string, localize: LocalizePath | undefined, { cardId, column, language }: CaptureTarget): string {
+  if (!localize || ABSOLUTE_URL.test(address)) return address
+  const localized: unknown = localize(address, { cardId, column })
+  if (typeof localized === 'string' && localized !== '') return localized
+  throw new UsageError(`featuremap capture: languages.${language}.path in the capture config must return an address for "${address}"`)
+}
+
 export function planCaptures(
   document: FeatureMapDocument,
   config: CaptureConfig,
@@ -90,35 +99,49 @@ export function planCaptures(
     .filter(({ id }) => selection.cards.length === 0 || selection.cards.includes(id))
     .filter(({ id }) => affectedCards === undefined || affectedCards.has(id))
 
-  return cards.flatMap((card) =>
-    selectColumns(document, config, selection.columns).flatMap((column): Array<CaptureShot | CaptureSkip> => {
-      const view = card.views?.[column.key]
-      if (view === null) return []
-      const target = { cardId: card.id, title: card.title, column: column.key, image: view?.image }
-      const skip = (reason: string): CaptureSkip[] => [{ kind: 'skip', ...target, reason }]
-
-      const cardSettings = ownValue(config.cards, card.id)
-      if (cardSettings?.skip) return skip(cardSettings.skip)
-      if (view === undefined && !cardSettings?.path) return skip(`no views.${column.key} on this card`)
-      const trustedAddress = cardSettings?.path
-      const address = trustedAddress ?? addressOnCard(card, column)
-      if (!address) return skip(`no address: set views.${column.key}.path or a path in the capture config`)
-      if (ABSOLUTE_URL.test(address) && !HTTP_URL.test(address)) return skip(`not a web address: ${address}`)
-
-      const columnSettings = ownValue(config.columns, column.key)
-      const baseUrl = overrides.baseUrl ?? columnSettings?.baseUrl ?? config.baseUrl
-      if (!baseUrl) {
-        throw new UsageError('featuremap capture: pass --base-url <url> or set baseUrl in the capture config')
-      }
-      const url = joinUrl(baseUrl, address)
-      if (!URL.canParse(url)) return skip(`not a web address: ${address}`)
-      if (!trustedAddress && new URL(url).origin !== new URL(baseUrl).origin) {
-        return skip(`on another site: put this path in the capture config to allow it: ${address}`)
-      }
-      const settings = resolveSettings(config, document.meta, column, cardSettings)
-      const environment = overrides.environment ?? columnSettings?.environment ?? config.environment
-      const build = overrides.build ?? config.build
-      return [{ kind: 'shot', ...target, url, baseUrl, settings, environment, build }]
-    }),
+  const { lang: defaultLanguage } = document.meta
+  const { languages: requested = [] } = selection
+  const languages = requested.length === 0 ? [defaultLanguage] : [...new Set(requested)]
+  const defaultFirst = [...languages].sort((a, b) => Number(b === defaultLanguage) - Number(a === defaultLanguage))
+  const places = cards.flatMap((card) =>
+    selectColumns(document, config, selection.columns).flatMap((column) => defaultFirst.map((language) => ({ card, column, language }))),
   )
+
+  return places.flatMap(({ card, column, language }): Array<CaptureShot | CaptureSkip> => {
+    const view = card.views?.[column.key]
+    if (view === null) return []
+    const target = { cardId: card.id, title: card.title, column: column.key, language, isTranslation: language !== defaultLanguage }
+    const skip = (reason: string): CaptureSkip[] => [{ kind: 'skip', ...target, reason }]
+
+    const cardSettings = ownValue(config.cards, card.id)
+    const cardInLanguage = cardSettings?.languages?.[language]
+    const languageSettings = config.languages?.[language]
+    const reasonToSkip = cardInLanguage?.skip ?? cardSettings?.skip
+    if (reasonToSkip) return skip(reasonToSkip)
+    const trustedAddress = cardInLanguage?.path ?? cardSettings?.path
+    if (view === undefined && !trustedAddress) return skip(`no views.${column.key} on this card`)
+    const sharedAddress = cardSettings?.path ?? addressOnCard(card, column)
+    const address = cardInLanguage?.path ?? (sharedAddress && localizeAddress(sharedAddress, languageSettings?.path, target))
+    if (!address) return skip(`no address: set views.${column.key}.path or a path in the capture config`)
+    if (ABSOLUTE_URL.test(address) && !HTTP_URL.test(address)) return skip(`not a web address: ${address}`)
+
+    const columnSettings = ownValue(config.columns, column.key)
+    const baseUrl = overrides.baseUrl ?? columnSettings?.baseUrl ?? languageSettings?.baseUrl ?? config.baseUrl
+    if (!baseUrl) {
+      throw new UsageError('featuremap capture: pass --base-url <url> or set baseUrl in the capture config')
+    }
+    const url = joinUrl(baseUrl, address)
+    if (!URL.canParse(url)) return skip(`not a web address: ${address}`)
+    if (!trustedAddress && new URL(url).origin !== new URL(baseUrl).origin) {
+      return skip(`on another site: put this path in the capture config to allow it: ${address}`)
+    }
+    const settings = resolveSettings(config, document.meta, column, cardSettings, {
+      language,
+      shared: languageSettings ?? {},
+      specific: cardInLanguage ?? {},
+    })
+    const environment = overrides.environment ?? columnSettings?.environment ?? config.environment
+    const build = overrides.build ?? config.build
+    return [{ kind: 'shot', ...target, url, baseUrl, settings, environment, build }]
+  })
 }
