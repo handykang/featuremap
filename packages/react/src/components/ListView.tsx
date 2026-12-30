@@ -1,4 +1,4 @@
-import type { Card, CardChange, Flow, Meta } from '@featuremap/schema/browser'
+import type { Card, CardChange, Flow, Meta, UseChange } from '@featuremap/schema/browser'
 import { AlertCircle, Clock } from 'lucide-react'
 import { formatConditionValue } from '../model/conditions'
 import { cardMatchesAudience } from '../model/filter'
@@ -6,6 +6,7 @@ import { evaluateFreshness, latestCheckedDate } from '../model/freshness'
 import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
+import type { UseRef } from '../model/deep-link'
 import { stopOf, type StoryFlow } from '../model/story-flow'
 import { formatFlowSize } from '../model/card-navigator'
 import { cardKey } from '../model/versions'
@@ -19,8 +20,10 @@ import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import type { CardRequest } from './CanvasView'
 import { CardCheckCounts } from './CheckMarks'
 import { ScreenSurfaceGrid } from './ScreenSurfacePreview'
+import { ReusedFlowBlocks } from './ReusedFlowBlock'
 import { StepNumber } from './StepNumber'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
+import { UsedIn } from './UsedIn'
 
 export interface ListViewProps {
   meta: Meta
@@ -28,17 +31,25 @@ export interface ListViewProps {
   storyFlow?: StoryFlow | null
   selectedAudience: string | null
   selectedCardId: string | null
+  selectedUse?: UseRef | null
   isDiffEnabled: boolean
   targetVersion: string
   baseVersion: string | null
   cardChangesByKey: ReadonlyMap<string, CardChange>
   removedCardsByFlow: ReadonlyMap<string, Card[]>
+  useChangesByKey?: ReadonlyMap<string, UseChange>
+  hostFlows?: readonly Flow[]
+  useSources?: readonly Flow[]
   resolveImageUrl?: (path: string) => string
   now: Date
   picking?: StoryPicking | null
   cardRequest?: CardRequest | null
-  onSelectCard: (flowId: string, cardId: string) => void
+  onSelectCard: (flowId: string, cardId: string, usedAt?: UseRef) => void
+  onOpenFlow?: (flowId: string) => void
 }
+
+const doNothing = () => undefined
+const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
 
 export function ListView({
   meta,
@@ -46,16 +57,21 @@ export function ListView({
   storyFlow = null,
   selectedAudience,
   selectedCardId,
+  selectedUse = null,
   isDiffEnabled,
   targetVersion,
   baseVersion,
   cardChangesByKey,
   removedCardsByFlow,
+  useChangesByKey = NO_CHANGES,
+  hostFlows = flows,
+  useSources = hostFlows,
   resolveImageUrl,
   now,
   picking = null,
   cardRequest = null,
   onSelectCard,
+  onOpenFlow = doNothing,
 }: ListViewProps) {
   const t = useViewerText()
   const summaryText = (value: unknown) => formatConditionValue(value, meta) ?? t('missingValue')
@@ -115,6 +131,7 @@ export function ListView({
                     <h2 className="text-lg font-bold tracking-tight text-foreground">
                       <MapText>{flow.title}</MapText>
                     </h2>
+                    <UsedIn hostFlows={hostFlows} sourceFlowId={flow.id} className="text-[11.5px]" onOpenUse={({ flowId }) => onOpenFlow(flowId)} />
                   </div>
                   <p className="mt-0.5 text-[12.5px] text-muted-foreground">
                     {flow.subtitle && <JoinedMapTexts texts={[flow.subtitle, '']} separator=" · " />}
@@ -134,7 +151,7 @@ export function ListView({
                 </div>
               </div>
 
-              {flow.cards.length === 0 && removedCards.length === 0 ? (
+              {flow.cards.length === 0 && removedCards.length === 0 && (flow.uses ?? []).length === 0 ? (
                 <div className="rounded-xl border border-dashed border-border-strong bg-card/60 px-4 py-8 text-center text-xs text-muted-foreground">
                   {t('noScreensInFlow')}
                 </div>
@@ -343,6 +360,19 @@ export function ListView({
                   ))}
                 </div>
               )}
+              <ReusedFlowBlocks
+                meta={meta}
+                flow={flow}
+                sources={useSources}
+                selectedCardId={selectedCardId}
+                selectedUse={selectedUse}
+                cardChangesByKey={isDiffEnabled ? cardChangesByKey : NO_CHANGES}
+                useChangesByKey={isDiffEnabled ? useChangesByKey : NO_CHANGES}
+                picking={picking}
+                resolveImageUrl={resolveImageUrl}
+                onSelectCard={onSelectCard}
+                onOpenFlow={onOpenFlow}
+              />
             </section>
           )
         })}

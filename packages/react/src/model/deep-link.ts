@@ -1,4 +1,4 @@
-import type { FeatureMapDocument, Language } from '@featuremap/schema/browser'
+import { findUse, type FeatureMapDocument, type Flow, type Language } from '@featuremap/schema/browser'
 import type { ViewerMode } from '../components/TopControlBar'
 import { resolveViewerLanguage } from './language'
 import {
@@ -10,9 +10,15 @@ import {
 
 export const ALL_FLOWS = 'all'
 
+export interface UseRef {
+  flowId: string
+  useId: string
+}
+
 export interface ViewerLinkState {
   flowId: string
   cardId: string | null
+  usedAt?: UseRef | null
   view: ViewerMode
   version: string
   diffBase: string | null
@@ -30,6 +36,8 @@ export interface ViewerLinkDefaults {
   defaultView: ViewerMode
   defaultFlowId: string
   defaultSelectedCardId: string | null
+  defaultUsedInFlowId?: string
+  defaultUseId?: string
   defaultTargetVersion: string
   defaultBaseVersion: string | undefined
   defaultDiffEnabled: boolean
@@ -46,6 +54,8 @@ export interface ViewerLinkDefaults {
 const OWNED_PARAMS = [
   'flow',
   'card',
+  'usein',
+  'use',
   'view',
   'v',
   'diff',
@@ -85,6 +95,26 @@ function resolveDiffBase(
 function resolveCardId(document: FeatureMapDocument, requested: string | null): string | null {
   if (!requested) return null
   return document.flows.some((flow) => flow.cards.some((card) => card.id === requested)) ? requested : null
+}
+
+interface WantedUse {
+  flowId?: string | null
+  useId?: string | null
+}
+
+export function resolveUse(flows: readonly Flow[], cardId: string | null, wanted: WantedUse): UseRef | null {
+  const host = flows.find(({ id }) => id === wanted.flowId)
+  const use = host && wanted.useId ? findUse(host, wanted.useId) : undefined
+  const source = use && flows.find(({ id }) => id === use.flow)
+  return host && use && source?.cards.some(({ id }) => id === cardId) ? { flowId: host.id, useId: use.id } : null
+}
+
+function resolveVersionUse(document: FeatureMapDocument, versions: ReadonlyArray<string | null>, cardId: string | null, wanted: WantedUse): UseRef | null {
+  if (!wanted.useId) return null
+  return versions.reduce<UseRef | null>(
+    (found, version) => found ?? (version === null ? null : resolveUse(resolveVersionDocumentFlows(document, version).flows, cardId, wanted)),
+    null,
+  )
 }
 
 function resolveStoryIds(
@@ -146,11 +176,13 @@ export function parseViewerLink(
   const replayId = document.replays?.find(({ id }) => id === params.get('replay'))?.id
   const cardId = resolveCardId(document, params.get('card'))
   const storyline = replayId === undefined ? resolveStoryline(document, params, cardId) : {}
+  const usedAt = storyline.storylineId ? null : resolveVersionUse(document, [version, diffBase], cardId, { flowId: params.get('usein'), useId: params.get('use') })
   const columnKey = document.meta.columns.find(({ key }) => key === params.get('column'))?.key
   const requestedView = VIEWS.find((view) => view === params.get('view'))
   return {
     flowId: storyline.storylineId ? ALL_FLOWS : flowId,
     cardId,
+    ...(usedAt ? { usedAt } : {}),
     view: requestedView ?? impliedView(replayId !== undefined, defaultView),
     version,
     diffBase,
@@ -167,6 +199,7 @@ export function toViewerDefaults(state: ViewerLinkState): ViewerLinkDefaults {
     defaultView: state.view,
     defaultFlowId: state.flowId,
     defaultSelectedCardId: state.cardId,
+    ...(state.usedAt ? { defaultUsedInFlowId: state.usedAt.flowId, defaultUseId: state.usedAt.useId } : {}),
     defaultTargetVersion: state.version,
     defaultBaseVersion: state.diffBase ?? undefined,
     defaultDiffEnabled: state.diffBase !== null,
@@ -195,6 +228,10 @@ export function applyViewerLink(
   for (const name of OWNED_PARAMS) url.searchParams.delete(name)
   if (state.flowId !== ALL_FLOWS) url.searchParams.set('flow', state.flowId)
   if (state.cardId) url.searchParams.set('card', state.cardId)
+  if (state.cardId && state.usedAt) {
+    url.searchParams.set('usein', state.usedAt.flowId)
+    url.searchParams.set('use', state.usedAt.useId)
+  }
   if (state.view !== impliedView(Boolean(state.replayId), options.defaultView)) url.searchParams.set('view', state.view)
   const story = state.story ?? []
   const isMadeToShare = story.length > 0 || Boolean(state.storylineId && state.isStorylineOpen)
@@ -218,6 +255,8 @@ export function isSameLinkState(a: ViewerLinkState, b: ViewerLinkState): boolean
   return (
     a.flowId === b.flowId &&
     a.cardId === b.cardId &&
+    a.usedAt?.flowId === b.usedAt?.flowId &&
+    a.usedAt?.useId === b.usedAt?.useId &&
     a.view === b.view &&
     a.version === b.version &&
     a.diffBase === b.diffBase &&

@@ -1,23 +1,13 @@
-import type { Card, EdgeChange, Flow } from '@featuremap/schema/browser'
-import {
-  BOARD_PADDING,
-  connectCards,
-  gridMetrics,
-  listFlowEdges,
-  placeOnGrid,
-  planRoomyBoard,
-  type Board,
-  type Grid,
-} from './board-plan'
+import type { Card, EdgeChange, Flow, FlowUse } from '@featuremap/schema/browser'
+import { drawGrid } from './board-drawing'
+import { connectItems, gridMetrics, listFlowEdges, placeOnGrid, planRoomyBoard, turnSize, type Board, type Grid } from './board-plan'
 import { WIDE_CARD, type CardShape } from './card-shape'
-import { curveBetween, type EdgeGeometry } from './edge-curve'
-import { traceEdges } from './edge-router'
 import { placeLabels, type LabelSide } from './label-room'
 import { LABEL_LINES, measureLabel, textWidth, TIGHT_LABEL_LINES } from './label-text'
 import type { Rect, Size } from './minimap'
 import { giveNamesRoom } from './name-room'
-import type { Point } from './rounded-path'
-import { edgeKeyIn } from './versions'
+import { layoutReusedFlow, type ReusedBundle } from './reused-flow'
+import { cardKey, edgeKeyIn } from './versions'
 
 export type EdgeStyle = 'orthogonal' | 'curved'
 
@@ -36,6 +26,14 @@ export interface PositionedCard {
   y: number
   width: number
   height: number
+}
+
+export interface PositionedUse extends ReusedBundle, Rect {
+  key: string
+  flowId: string
+  use: FlowUse
+  source: Flow
+  col: number
 }
 
 export interface PositionedLane {
@@ -69,14 +67,9 @@ export interface CanvasLayout {
   height: number
   lanes: PositionedLane[]
   nodes: PositionedCard[]
+  uses: PositionedUse[]
   edges: PositionedEdge[]
 }
-
-interface BoardDrawing extends Omit<CanvasLayout, 'edges'> {
-  geometries: EdgeGeometry[]
-}
-
-const swapPairs = (path: string) => path.replace(/(-?[\d.e-]+) (-?[\d.e-]+)/g, '$2 $1')
 
 export function computeCanvasLayout(
   flows: Flow[],
@@ -85,18 +78,28 @@ export function computeCanvasLayout(
   shape: CardShape = WIDE_CARD,
   direction: FlowDirection = 'sideways',
   area?: Size,
+  sources: readonly Flow[] = flows,
 ): CanvasLayout {
   if (flows.length === 0) {
-    return { width: 960, height: 540, lanes: [], nodes: [], edges: [] }
+    return { width: 960, height: 540, lanes: [], nodes: [], uses: [], edges: [] }
   }
 
   const isDownward = direction === 'downward'
-  const cards = flows.flatMap(placeOnGrid)
+  const bundles = new Map<string, ReusedBundle>()
+  const items = flows.flatMap((flow, lane) =>
+    placeOnGrid(flow, lane, (use) => {
+      const source = sources.find(({ id }) => id === use.flow)
+      if (!source) return undefined
+      const bundle = layoutReusedFlow(use, source, { sources, shape, direction, hasRoutes: edgeStyle !== 'curved' })
+      bundles.set(cardKey(flow.id, use.id), bundle)
+      return { source, size: turnSize(bundle, direction) }
+    }),
+  )
   const flowEdges = flows.flatMap((flow) => listFlowEdges(flow, edgeChangesByKey))
   const grid: Grid = {
     flows,
-    cards,
-    edges: connectCards(flowEdges, cards),
+    items,
+    edges: connectItems(flowEdges, items),
     metrics: gridMetrics(shape, direction),
     direction,
     hasRoutes: edgeStyle !== 'curved',
@@ -104,75 +107,52 @@ export function computeCanvasLayout(
   const roomy = planRoomyBoard(grid, LABEL_LINES)
   const usual = isDownward ? planRoomyBoard(grid, TIGHT_LABEL_LINES) : roomy
   const { board, scale } = area && grid.hasRoutes ? giveNamesRoom(grid, { roomy, usual, area, countNames }) : { board: roomy, scale: undefined }
-  return drawBoard(grid, board, scale)
+  return drawBoard(grid, board, bundles, scale)
 }
+
+const NO_BUNDLES: ReadonlyMap<string, ReusedBundle> = new Map()
 
 function countNames(grid: Grid, board: Board, scale: number): number {
-  return drawBoard(grid, board, scale).edges.filter(({ label, labelRoom }) => label && labelRoom >= scale).length
+  return drawBoard(grid, board, NO_BUNDLES, scale).edges.filter(({ label, labelRoom }) => label && labelRoom >= scale).length
 }
 
-function drawBoard(grid: Grid, board: Board, wantedScale?: number): CanvasLayout {
-  const { flows, cards, edges, direction, hasRoutes } = grid
-  const { labels, plan, columns, rows, places, bandTops, bandBottoms, height } = board
-  const { metrics } = plan
-  const isDownward = direction === 'downward'
-  const lanes = flows.map((flow, lane): PositionedLane => {
-    const { x, band } = places[lane] ?? { x: BOARD_PADDING, band: 0 }
-    return {
+function drawBoard(grid: Grid, board: Board, bundles: ReadonlyMap<string, ReusedBundle>, wantedScale?: number): CanvasLayout {
+  const { flows, items, edges } = grid
+  const { labels } = board
+  const drawing = drawGrid(grid, board)
+  const lanes = flows.map(
+    (flow, lane): PositionedLane => ({
       flowId: flow.id,
       title: flow.title,
       ...(flow.group !== undefined ? { group: flow.group } : {}),
       ...(flow.starts !== undefined ? { starts: flow.starts } : {}),
-      x,
-      y: bandTops[band] ?? BOARD_PADDING,
-      width: columns.laneWidth(lane),
-      height: metrics.padTop + rows.rowsHeight(lane),
-    }
-  })
-  const nodeByGridId = new Map(
-    cards.map(({ id, lane, col, row, flow, card }): [string, PositionedCard] => [
-      id,
-      {
-        flowId: flow.id,
-        flowTitle: flow.title,
-        card,
-        col,
-        x: (lanes[lane]?.x ?? 0) + columns.colX(lane, col),
-        y: (lanes[lane]?.y ?? 0) + metrics.padTop + rows.rowY(lane, row),
-        width: metrics.nodeWidth,
-        height: metrics.nodeHeight,
-      },
-    ]),
+      ...drawing.lanes[lane]!,
+    }),
   )
-  const geometries: EdgeGeometry[] = hasRoutes
-    ? traceEdges(plan, columns, rows, {
-        lanes: places.map((place, lane) => ({ ...place, y: (lanes[lane]?.y ?? 0) + metrics.padTop })),
-        bandBottoms,
-      })
-    : edges.flatMap(({ from, to }) => {
-        const fromNode = nodeByGridId.get(from.id)
-        const toNode = nodeByGridId.get(to.id)
-        return fromNode && toNode ? [curveBetween(fromNode, toNode)] : []
-      })
-  const drawing: BoardDrawing = {
-    width: Math.max(...lanes.map((lane) => lane.x + lane.width)) + BOARD_PADDING,
-    height,
-    lanes,
-    nodes: [...nodeByGridId.values()],
-    geometries,
-  }
-  const { geometries: paths, ...onScreen } = isDownward ? turnDrawing(drawing) : drawing
   const placed = placeLabels(
-    paths.map(({ labelX, labelY, corners = [] }, index) => ({
+    drawing.geometries.map(({ labelX, labelY, corners = [] }, index) => ({
       label: { x: labelX, y: labelY },
       size: measureLabel(labels[index]?.lines ?? []),
       corners,
     })),
-    { areas: [...onScreen.nodes, ...onScreen.lanes.map(flowNameArea)], frames: onScreen.lanes, wantedScale },
+    { areas: [...drawing.items, ...lanes.map(flowNameArea)], frames: drawing.lanes, wantedScale },
   )
   return {
-    ...onScreen,
-    edges: paths.flatMap(({ path, labelX, labelY }, index): PositionedEdge[] => {
+    width: drawing.width,
+    height: drawing.height,
+    lanes,
+    nodes: items.flatMap((item, index) =>
+      item.kind === 'card'
+        ? [{ flowId: item.flow.id, flowTitle: item.flow.title, card: item.card, col: item.col, ...drawing.items[index]! }]
+        : [],
+    ),
+    uses: items.flatMap((item, index) => {
+      if (item.kind !== 'use') return []
+      const key = cardKey(item.flow.id, item.use.id)
+      const bundle = bundles.get(key)
+      return bundle ? [{ ...bundle, key, flowId: item.flow.id, use: item.use, source: item.source, col: item.col, ...drawing.items[index]! }] : []
+    }),
+    edges: drawing.geometries.flatMap(({ path, labelX, labelY }, index): PositionedEdge[] => {
       const routed = edges[index]
       if (!routed) return []
       const { flowId, edge, diffType } = routed
@@ -200,25 +180,4 @@ function drawBoard(grid: Grid, board: Board, wantedScale?: number): CanvasLayout
 function flowNameArea({ x, y, title, group }: PositionedLane): Rect {
   const length = Math.ceil(textWidth(group ? `${group} · ${title}` : title) * FLOW_NAME_SCALE) + FLOW_NAME_FRAME
   return { x, y, width: length, height: FLOW_NAME_HEIGHT }
-}
-
-const turnPoint = ({ x, y }: Point): Point => ({ x: y, y: x })
-
-function turnRect<T extends Rect>(rect: T): T {
-  return { ...rect, x: rect.y, y: rect.x, width: rect.height, height: rect.width }
-}
-
-function turnDrawing({ width, height, lanes, nodes, geometries }: BoardDrawing): BoardDrawing {
-  return {
-    width: height,
-    height: width,
-    lanes: lanes.map(turnRect),
-    nodes: nodes.map(turnRect),
-    geometries: geometries.map(({ path, labelX, labelY, corners }) => ({
-      path: swapPairs(path),
-      labelX: labelY,
-      labelY: labelX,
-      ...(corners ? { corners: corners.map(turnPoint) } : {}),
-    })),
-  }
 }

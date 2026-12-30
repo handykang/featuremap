@@ -1,4 +1,4 @@
-import type { CardChange, DiffSummary, EdgeChange, Flow, FlowChange, Language, Meta } from '@featuremap/schema/browser'
+import type { CardChange, DiffSummary, EdgeChange, Flow, FlowChange, Language, Meta, UseChange } from '@featuremap/schema/browser'
 import { useReducedMotion } from 'motion/react'
 import {
   useCallback,
@@ -31,7 +31,7 @@ import {
   summarizeFlows,
   type CanvasPlace,
 } from '../model/card-navigator'
-import { ALL_FLOWS } from '../model/deep-link'
+import { ALL_FLOWS, type UseRef } from '../model/deep-link'
 import { computeContentBounds, computeVisibleWorldRect, type Rect, type Size } from '../model/minimap'
 import { chooseOpeningView, FIT_ZOOM } from '../model/opening-view'
 import { easeInOut, jumpHalfway } from '../model/replay-easing'
@@ -66,10 +66,12 @@ export interface CanvasViewProps {
   meta: Meta
   flows: Flow[]
   allFlows: Flow[]
+  useSources?: readonly Flow[]
   storyFlows?: readonly Flow[]
   storyFlow?: StoryFlow | null
   selectedFlowId: string
   selectedCardId: string | null
+  selectedUse?: UseRef | null
   picking?: StoryPicking | null
   cardRequest?: CardRequest | null
   isDiffEnabled: boolean
@@ -77,6 +79,7 @@ export interface CanvasViewProps {
   flowChangesById: ReadonlyMap<string, FlowChange>
   cardChangesByKey: ReadonlyMap<string, CardChange>
   edgeChangesByKey: ReadonlyMap<string, EdgeChange>
+  useChangesByKey?: ReadonlyMap<string, UseChange>
   areShortcutsEnabled: boolean
   edgeStyle: EdgeStyle
   replaySession?: ReplaySession | null
@@ -84,7 +87,7 @@ export interface CanvasViewProps {
   coveredWidth?: number
   resolveImageUrl?: (path: string) => string
   onSelectFlow: (flowId: string) => void
-  onSelectCard: (flowId: string, cardId: string) => void
+  onSelectCard: (flowId: string, cardId: string, usedAt?: UseRef) => void
   onCloseReplay?: () => void
   onReplayReady?: (controls: ReplayControls) => void
 }
@@ -100,16 +103,19 @@ interface ShownCanvas {
   direction: FlowDirection
   selectedFlowId: string
   selectedCardId: string | null
+  selectedUseKey: string | null
   cardRequest: CardRequest | null
   language: Language
 }
 
 const NO_FLOWS: readonly Flow[] = []
+const useKeyOf = ({ flowId, useId }: UseRef) => cardKey(flowId, useId)
 const doNothing = () => undefined
 const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
 const DEFAULT_CAMERA: CanvasCamera = { x: 16, y: 54, zoom: 0.92 }
 const DEFAULT_STAGE: Size = { width: 960, height: 600 }
 const CARD_ZOOM = 2
+const CARD_SELECTOR = '[data-canvas-node="true"], [data-reused-card], [data-nested-use]'
 const READER_READABLE_ZOOM = 0.6
 const SMALL_ZOOM = 0.6
 const TINY_ZOOM = 0.42
@@ -199,10 +205,12 @@ export function CanvasView({
   meta,
   flows,
   allFlows,
+  useSources = allFlows,
   storyFlows = NO_FLOWS,
   storyFlow = null,
   selectedFlowId,
   selectedCardId,
+  selectedUse = null,
   picking = null,
   cardRequest = null,
   isDiffEnabled,
@@ -210,6 +218,7 @@ export function CanvasView({
   flowChangesById,
   cardChangesByKey,
   edgeChangesByKey,
+  useChangesByKey = NO_CHANGES,
   areShortcutsEnabled,
   edgeStyle,
   replaySession = null,
@@ -255,8 +264,8 @@ export function CanvasView({
     [isMeasured, settledStage, isDiffEnabled],
   )
   const layout = useMemo(
-    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea),
-    [flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea],
+    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea, useSources),
+    [flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea, useSources],
   )
   const cards = useMemo(
     () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),
@@ -281,7 +290,10 @@ export function CanvasView({
   const replayLayer = replaySession && track && framing ? { session: replaySession, track, framing, ease: replayEase } : null
 
   const currentIndex = place?.cardKey ? cards.findIndex((card) => card.key === place.cardKey) : -1
+  const pressedPlace = layout.uses.find(({ key }) => key === place?.reused?.useKey)
+  const besideIndex = pressedPlace ? nearestCardIndex(cards, pressedPlace) : -1
   const currentCard = cards[currentIndex]
+  const selectedUseKey = selectedUse && useKeyOf(selectedUse)
   const isFocusMode = focusSession !== null && currentCard !== undefined
   const currentFlowId = place?.flowId ?? (selectedFlowId === ALL_FLOWS ? null : selectedFlowId)
   const hasMinimap = isMeasured && !isReader && hasRoomForMinimap(stageSize, picking !== null)
@@ -297,6 +309,8 @@ export function CanvasView({
 
   const frameCard = (node: PositionedCard) =>
     frameRect(node, { stage: stageSize, insets: cardInsets(insets, stageSize, coveredWidth), maxZoom: CARD_ZOOM })
+
+  const frameUse = (area: Rect) => frameRect(area, { stage: stageSize, insets: cardInsets(insets, stageSize, coveredWidth), maxZoom: FIT_ZOOM })
 
   const frameArea = (area: Rect) => frameRect(area, { stage: stageSize, insets, maxZoom: FIT_ZOOM })
 
@@ -389,11 +403,31 @@ export function CanvasView({
     }
   }
 
+  const openUse = (target: UseRef) => {
+    const useKey = useKeyOf(target)
+    const reusedFlow = layout.uses.find(({ key }) => key === useKey)
+    if (!reusedFlow) {
+      selectFlow(target.flowId)
+      return
+    }
+    setFocusSession(null)
+    setPlace({ flowId: target.flowId, cardKey: null })
+    travelTo(frameArea(reusedFlow))
+  }
+  const latestLinks = useLatest({ selectFlow, openUse })
+  const openLinkedFlow = useCallback((flowId: string) => latestLinks.current.selectFlow(flowId), [latestLinks])
+  const openLinkedUse = useCallback((target: UseRef) => latestLinks.current.openUse(target), [latestLinks])
+
   const openCard = useCallback(
-    (flowId: string, cardId: string) => {
+    (flowId: string, cardId: string, usedAt?: UseRef) => {
       cardOpenedHere.current = cardId
-      setPlace({ flowId, cardKey: cardKey(flowId, cardId) })
-      onSelectCard(flowId, cardId)
+      setFocusSession((session) => (usedAt ? null : session))
+      setPlace(
+        usedAt
+          ? { flowId: usedAt.flowId, cardKey: null, reused: { useKey: useKeyOf(usedAt), cardId } }
+          : { flowId, cardKey: cardKey(flowId, cardId) },
+      )
+      onSelectCard(flowId, cardId, usedAt)
     },
     [onSelectCard],
   )
@@ -438,24 +472,35 @@ export function CanvasView({
     })
   }
 
-  const isOnCanvas = ({ flowId, cardKey: key }: CanvasPlace) =>
-    key ? cards.some((card) => card.key === key) : layout.lanes.some((lane) => lane.flowId === flowId)
+  const isOnCanvas = ({ flowId, cardKey: key, reused }: CanvasPlace) => {
+    if (reused) return layout.uses.some((place) => place.key === reused.useKey)
+    return key ? cards.some((card) => card.key === key) : layout.lanes.some((lane) => lane.flowId === flowId)
+  }
 
   const showChangedCanvas = () => {
     if (!isMeasured) return
     const previous = shownCanvas.current
-    shownCanvas.current = { layout, nameArea, direction, selectedFlowId, selectedCardId, cardRequest, language }
+    shownCanvas.current = { layout, nameArea, direction, selectedFlowId, selectedCardId, selectedUseKey, cardRequest, language }
     const wasOpenedHere = cardOpenedHere.current === selectedCardId
     cardOpenedHere.current = null
-    const isNewSelection = selectedCardId !== null && selectedCardId !== previous?.selectedCardId
+    const isOtherSelection = selectedCardId !== previous?.selectedCardId || selectedUseKey !== previous?.selectedUseKey
+    const isNewSelection = selectedCardId !== null && isOtherSelection
+    const selectedPlace = isNewSelection && !wasOpenedHere ? layout.uses.find(({ key }) => key === selectedUseKey) : undefined
     const selectedIndex = cards.findIndex((card) => card.node.card.id === selectedCardId)
-    const selected = isNewSelection && !wasOpenedHere ? cards[selectedIndex] : undefined
+    const selected = isNewSelection && !wasOpenedHere && !selectedPlace ? cards[selectedIndex] : undefined
 
+    if (selectedPlace && selectedCardId) {
+      setPlace({ flowId: selectedPlace.flowId, cardKey: null, reused: { useKey: selectedPlace.key, cardId: selectedCardId } })
+    }
     if (!previous) {
-      const opening = selected ? frameCard(selected.node) : openingCamera()
+      const opening = selectedPlace ? frameUse(selectedPlace) : selected ? frameCard(selected.node) : openingCamera()
       if (isSameCamera(opening, frameAll())) fittedCamera.current = opening
       camera.moveTo(opening)
       if (selected) setPlace({ flowId: selected.node.flowId, cardKey: selected.key })
+      return
+    }
+    if (selectedPlace) {
+      travelTo(frameUse(selectedPlace))
       return
     }
     if (selected) {
@@ -489,7 +534,7 @@ export function CanvasView({
 
   useLayoutEffect(() => {
     showLatestCanvas.current()
-  }, [showLatestCanvas, isMeasured, layout, selectedFlowId, selectedCardId, cardRequest])
+  }, [showLatestCanvas, isMeasured, layout, selectedFlowId, selectedCardId, selectedUseKey, cardRequest])
 
   const isPicking = picking !== null
   const refitLatest = useLatest(refitUntouched)
@@ -499,7 +544,7 @@ export function CanvasView({
     switch (shortcut) {
       case 'previous-card':
       case 'next-card': {
-        const next = stepIndex(currentIndex, shortcut === 'next-card' ? 1 : -1, cards.length)
+        const next = stepIndex(currentIndex, shortcut === 'next-card' ? 1 : -1, cards.length, besideIndex)
         if (next !== currentIndex) pickCard(next)
         return true
       }
@@ -586,7 +631,7 @@ export function CanvasView({
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
     const target = event.target as Element
     if (dragOrigin.current || event.button !== 0 || !event.currentTarget.contains(target)) return
-    const isOnCard = target.closest('[data-canvas-node="true"]') !== null
+    const isOnCard = target.closest(CARD_SELECTOR) !== null
     if ((isOnCard && !isReader) || target.closest('[data-canvas-ui="true"]')) return
     camera.stop()
     releaseReplayCamera()
@@ -648,7 +693,10 @@ export function CanvasView({
           layout={layout}
           storyFlow={storyFlow}
           cardChangesByKey={visibleChanges}
-          currentKey={replayLayer ? replayCardKey : (currentCard?.key ?? null)}
+          useChangesByKey={isDiffEnabled ? useChangesByKey : NO_CHANGES}
+          hostFlows={allFlows}
+          currentKey={replayLayer ? replayCardKey : (currentCard?.key ?? place?.reused?.useKey ?? null)}
+          currentReusedCardId={place?.reused?.cardId ?? null}
           isSpotlit={isFocusMode}
           replay={boardReplay}
           describedKey={hoveredNode ? hoveredKey : null}
@@ -658,6 +706,8 @@ export function CanvasView({
           onHoverCard={setHoveredKey}
           onLeaveCard={handleLeaveCard}
           onSelectCard={openCard}
+          onOpenFlow={openLinkedFlow}
+          onOpenUse={openLinkedUse}
         />
         {replayLayer && <ReplayDot {...replayLayer} />}
       </CanvasWorld>
@@ -716,6 +766,7 @@ export function CanvasView({
             meta={meta}
             cards={cards}
             currentIndex={currentIndex}
+            besideIndex={besideIndex}
             pickedKeys={picking?.numberByKey}
             isFocusMode={isFocusMode}
             camera={camera}
@@ -820,8 +871,8 @@ function DiffLegend({ summary }: { summary: DiffSummary }) {
   )
 }
 
-function listLeavingLines({ edges, nodes }: CanvasLayout, { flowId, card }: PositionedCard): LeavingLine[] {
-  const titleOf = (cardId: string) => (nodes.find((node) => node.flowId === flowId && node.card.id === cardId) ?? nodes.find((node) => node.card.id === cardId))?.card.title
+function listLeavingLines({ edges, nodes, uses }: CanvasLayout, { flowId, card }: PositionedCard): LeavingLine[] {
+  const titleOf = (cardId: string) => uses.find(({ key }) => key === cardKey(flowId, cardId))?.source.title ?? (nodes.find((node) => node.flowId === flowId && node.card.id === cardId) ?? nodes.find((node) => node.card.id === cardId))?.card.title
   return edges.flatMap(({ key, flowId: edgeFlowId, from, to, label, diffType }) =>
     edgeFlowId === flowId && from === card.id && label && diffType !== 'removed' ? [{ key, label, target: titleOf(to) ?? to }] : [],
   )

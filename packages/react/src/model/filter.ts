@@ -4,7 +4,9 @@ import {
   type CardChange,
   type FeatureMapDocument,
   type Flow,
+  type FlowUse,
   type QueryMatch,
+  type UseChange,
 } from '@featuremap/schema/browser'
 import { sourceCardId } from './story-flow'
 import { cardKey, type VersionViewModel } from './versions'
@@ -16,6 +18,8 @@ export interface FlowFilterOptions {
   onlyChanged: boolean
   cardChangesByKey: ReadonlyMap<string, CardChange>
   onlyCardIds?: ReadonlySet<string> | null
+  sources?: readonly Flow[]
+  useChangesByKey?: ReadonlyMap<string, UseChange>
 }
 
 export interface SearchCardEntry {
@@ -58,10 +62,39 @@ export function cardMatchesAudience(card: Card, audience: string | null): boolea
   return (card.conditions?.who ?? []).includes(audience)
 }
 
-export function withRemovedCards(flows: Flow[], removedCardsByFlow: ReadonlyMap<string, Card[]>): Flow[] {
+interface RemovedParts {
+  removedCardsByFlow: ReadonlyMap<string, Card[]>
+  removedUsesByFlow: ReadonlyMap<string, FlowUse[]>
+}
+
+export function withRemovedParts(flows: Flow[], { removedCardsByFlow, removedUsesByFlow }: RemovedParts): Flow[] {
   return flows.map((flow) => {
-    const removed = removedCardsByFlow.get(flow.id)
-    return removed ? { ...flow, cards: [...flow.cards, ...removed] } : flow
+    const removedCards = removedCardsByFlow.get(flow.id)
+    const removedUses = removedUsesByFlow.get(flow.id)
+    return {
+      ...flow,
+      ...(removedCards ? { cards: [...flow.cards, ...removedCards] } : {}),
+      ...(removedUses ? { uses: [...(flow.uses ?? []), ...removedUses] } : {}),
+    }
+  })
+}
+
+export function listUseSources({ targetFlows, baseFlows, ...removed }: RemovedParts & Pick<VersionViewModel, 'targetFlows' | 'baseFlows'>): Flow[] {
+  const targetIds = new Set(targetFlows.map(({ id }) => id))
+  return [...withRemovedParts(targetFlows, removed), ...baseFlows.filter(({ id }) => !targetIds.has(id))]
+}
+
+function matchesFilter(flowId: string, card: Card, { selectedAudience, onlyCardIds, onlyChanged, cardChangesByKey }: FlowFilterOptions): boolean {
+  if (!cardMatchesAudience(card, selectedAudience)) return false
+  if (onlyCardIds && !onlyCardIds.has(sourceCardId(card.id))) return false
+  return !onlyChanged || cardChangesByKey.has(cardKey(flowId, card.id))
+}
+
+export function filterUseSources(sources: readonly Flow[], options: FlowFilterOptions): Flow[] {
+  return sources.map((flow) => {
+    const cardsPassing = (filter: FlowFilterOptions) => flow.cards.filter((card) => matchesFilter(flow.id, card, filter))
+    const cards = [options, { ...options, onlyChanged: false }].map(cardsPassing).find(({ length }) => length > 0)
+    return cards ? { ...flow, cards } : flow
   })
 }
 
@@ -71,23 +104,32 @@ export function filterFlowsForView(flows: Flow[], options: FlowFilterOptions): F
       ? flows
       : flows.filter((flow) => flow.id === options.selectedFlowId)
 
+  const isUseVisible = (flowId: string, use: FlowUse) => {
+    const source = (options.sources ?? flows).find(({ id }) => id === use.flow)
+    if (!source) return false
+    const isChanged = options.useChangesByKey?.has(cardKey(flowId, use.id)) ?? false
+    const filter = isChanged ? { ...options, onlyChanged: false } : options
+    return source.cards.length === 0 || source.cards.some((card) => matchesFilter(source.id, card, filter))
+  }
   const visible = scope.map((flow) => ({
     flow,
-    cards: flow.cards.filter((card) => {
-      if (!cardMatchesAudience(card, options.selectedAudience)) return false
-      if (options.onlyCardIds && !options.onlyCardIds.has(sourceCardId(card.id))) return false
-      return !options.onlyChanged || options.cardChangesByKey.has(cardKey(flow.id, card.id))
-    }),
+    cards: flow.cards.filter((card) => matchesFilter(flow.id, card, options)),
+    uses: (flow.uses ?? []).filter((use) => isUseVisible(flow.id, use)),
   }))
   const visibleIds = new Set(visible.flatMap(({ cards }) => cards.map((card) => card.id)))
 
   return visible
-    .map(({ flow, cards }) => ({
-      ...flow,
-      cards,
-      edges: flow.edges.filter((edge) => visibleIds.has(edge.from) && visibleIds.has(edge.to)),
-    }))
-    .filter((flow) => flow.cards.length > 0 || options.selectedFlowId !== 'all')
+    .map(({ flow, cards, uses }) => {
+      const useIds = new Set(uses.map(({ id }) => id))
+      const isShown = (id: string) => visibleIds.has(id) || useIds.has(id)
+      return {
+        ...flow,
+        cards,
+        ...(flow.uses ? { uses } : {}),
+        edges: flow.edges.filter(({ from, to }) => isShown(from) && isShown(to)),
+      }
+    })
+    .filter((flow) => flow.cards.length > 0 || (flow.uses ?? []).length > 0 || options.selectedFlowId !== 'all')
 }
 
 export function buildSearchEntries(

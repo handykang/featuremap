@@ -1,10 +1,12 @@
 import type { Card, Edge, Flow } from '@featuremap/schema/browser'
-import type { CanvasLayout, PositionedEdge } from '../src/model/canvas-layout'
+import type { CanvasLayout, PositionedEdge, PositionedUse } from '../src/model/canvas-layout'
+import type { Rect } from '../src/model/minimap'
 import { LABEL_BESIDE_LINE } from '../src/model/label-room'
 import { measureLabel } from '../src/model/label-text'
 
 const ARROW_LENGTH = 11.5
 const ARROW_HALF_BREADTH = 5.7
+const BUNDLE_HEADER = 50
 
 interface Segment {
   x1: number
@@ -84,14 +86,45 @@ function sharedLength(a: Segment, b: Segment): number {
   return 0
 }
 
+const boxOfRect = ({ x, y, width, height }: Rect): Box => ({ left: x, top: y, right: x + width, bottom: y + height })
+
+function findOverlaps(boxes: ReadonlyArray<{ id: string; box: Box }>): string[] {
+  return boxes.flatMap((one, index) =>
+    boxes.slice(index + 1).flatMap((other) => (doOverlap(one.box, other.box) ? [`${one.id} covers ${other.id}`] : [])),
+  )
+}
+
+export function findBundleProblems({ width, height, cards, nested, lines }: PositionedUse): string[] {
+  const boxes = [
+    ...cards.map((card) => ({ id: card.card.id, box: boxOfRect(card) })),
+    ...nested.map((place) => ({ id: place.use.id, box: boxOfRect(place) })),
+  ]
+  const outside = boxes.flatMap(({ id, box }) =>
+    box.left < 0 || box.top < BUNDLE_HEADER || box.right > width || box.bottom > height ? [`${id} is outside`] : [],
+  )
+  const crossed = lines.flatMap(({ key, corners }) =>
+    corners.slice(1).flatMap((to, index) => {
+      const from = corners[index] ?? to
+      const line = boxOf({ x1: from.x, y1: from.y, x2: to.x, y2: to.y })
+      const isOutside = line.left < 0 || line.top < BUNDLE_HEADER || line.right > width || line.bottom > height
+      return [
+        ...(from.x !== to.x && from.y !== to.y ? [`line ${key} is slanted`] : []),
+        ...(isOutside ? [`line ${key} is outside`] : []),
+        ...boxes.flatMap(({ id, box }) => (doOverlap(line, box) ? [`line ${key} crosses ${id}`] : [])),
+      ]
+    }),
+  )
+  return [...outside, ...findOverlaps(boxes), ...crossed]
+}
+
 export function findProblems(layout: CanvasLayout): string[] {
   const nameOf = (edge: PositionedEdge) => `${edge.from}->${edge.to}(${edge.label ?? ''})`
-  const cards = layout.nodes.map((node) => ({
-    id: node.card.id,
-    box: { left: node.x, top: node.y, right: node.x + node.width, bottom: node.y + node.height },
-  }))
+  const cards = [
+    ...layout.nodes.map((node) => ({ id: node.card.id, box: boxOfRect(node) })),
+    ...layout.uses.map((use) => ({ id: use.use.id, box: boxOfRect(use) })),
+  ]
   const labelled = layout.edges.filter((edge) => edge.label)
-  const problems: string[] = []
+  const problems = findOverlaps(cards)
   layout.edges.forEach((edge, index) => {
     const segments = segmentsOf(edge)
     for (const segment of segments) {

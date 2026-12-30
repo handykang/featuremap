@@ -1,8 +1,11 @@
+import type { Size } from './minimap'
+
 export interface GridCard {
   id: string
   lane: number
   col: number
   row: number
+  size?: Size
 }
 
 export interface EdgeRequest {

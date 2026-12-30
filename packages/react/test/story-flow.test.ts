@@ -59,6 +59,8 @@ function viewModelWith(overrides: Partial<VersionViewModel> = {}): VersionViewMo
     edgeChangesByKey: nothing,
     baseCardsByKey: nothing,
     removedCardsByFlow: nothing,
+    useChangesByKey: nothing,
+    removedUsesByFlow: nothing,
     ...overrides,
   }
 }

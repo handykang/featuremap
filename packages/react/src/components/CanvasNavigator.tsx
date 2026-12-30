@@ -25,6 +25,7 @@ export interface CanvasNavigatorProps {
   meta: Meta
   cards: NavigatorCard[]
   currentIndex: number
+  besideIndex: number
   pickedKeys?: ReadonlyMap<string, number>
   isFocusMode: boolean
   camera: CameraController
@@ -41,6 +42,7 @@ export function CanvasNavigator({
   meta,
   cards,
   currentIndex,
+  besideIndex,
   pickedKeys,
   isFocusMode,
   camera,
@@ -57,7 +59,7 @@ export function CanvasNavigator({
   const count = cards.length
   const hasCurrent = currentIndex >= 0
   const pickStep = (step: 1 | -1) => {
-    const next = stepIndex(currentIndex, step, count)
+    const next = stepIndex(currentIndex, step, count, besideIndex)
     if (next >= 0 && next !== currentIndex) onPick(next)
   }
 
