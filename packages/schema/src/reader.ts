@@ -1,4 +1,4 @@
-import { withTranslations } from './locales.js'
+import { withoutImageRecords, withTranslations } from './locales.js'
 import type { Card, Column, Conditions, FeatureMapDocument, Flow, FlowUse, Meta, Replay, Story, View } from './schema.js'
 
 const FIELDS_NOT_SHOWN = { audiences: {}, staleAfterDays: 30 }
@@ -120,5 +120,5 @@ export function toReaderDocument({ schemaVersion, meta, flows, replays, stories,
     ...(replays ? { replays: replays.map(readerReplay) } : {}),
     ...(stories ? { stories: stories.map((story) => readerStory(story, shownMeta.columns)) } : {}),
   }
-  return withTranslations(document, locales)
+  return withTranslations(document, withoutImageRecords(locales))
 }

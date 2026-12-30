@@ -19896,6 +19896,14 @@ var StorySchema = external_exports.object({
   steps: external_exports.array(StoryStepSchema).min(1)
 }).strict();
 var TranslationSchema = external_exports.string();
+var LocaleViewSchema = external_exports.object({
+  image: external_exports.string().optional(),
+  sameAsDefault: external_exports.literal(true).optional(),
+  checkedAt: DateSchema.optional(),
+  shot: ShotSchema.optional(),
+  note: TranslationSchema.optional(),
+  text: TranslationSchema.optional()
+}).strict();
 var TEXT_CONDITION_FIELDS = ["when", "where", "what", "why", "how", "ifBlocked"];
 var OriginalSchema = external_exports.object({
   text: external_exports.union([external_exports.string(), external_exports.array(external_exports.string())]),
@@ -19921,7 +19929,8 @@ var LocaleSchema = external_exports.object({
     note: TranslationSchema.optional(),
     keywords: external_exports.array(external_exports.string()).optional(),
     conditions: external_exports.partialRecord(external_exports.enum(TEXT_CONDITION_FIELDS), TranslationSchema).optional(),
-    views: external_exports.record(KeySchema, external_exports.object({ image: external_exports.string().optional(), note: TranslationSchema.optional(), text: TranslationSchema.optional() }).strict()).optional()
+    agent: external_exports.object({ guards: external_exports.array(external_exports.string()).optional() }).strict().optional(),
+    views: external_exports.record(KeySchema, LocaleViewSchema).optional()
   }).strict()).optional(),
   stories: external_exports.record(KeySchema, external_exports.object({ title: TranslationSchema.optional(), subtitle: TranslationSchema.optional() }).strict()).optional(),
   replays: external_exports.record(KeySchema, external_exports.object({ title: TranslationSchema.optional(), steps: external_exports.record(KeySchema, external_exports.record(KeySchema, TranslationSchema)).optional() }).strict()).optional(),
@@ -19983,6 +19992,7 @@ function formatPath(segments) {
 
 // ../schema/dist/locales.js
 var LANGUAGES = LangSchema.options;
+var IMAGE_RECORD_FIELDS = ["sameAsDefault", "checkedAt", "shot"];
 function isTree(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -20029,16 +20039,17 @@ function mapView(view, path4, visitor) {
   const mapped = mapFields(view, ["note", "text"], path4, visitor);
   if (!image)
     return mapped;
-  const shown = visitor.image([...path4, "image"], image);
-  if (shown === image)
+  const own2 = visitor.image([...path4, "image"], image);
+  if (!own2 || own2.image === image)
     return mapped;
-  const { shot: _shotOfDefaultImage, ...rest } = mapped;
-  return { ...rest, image: shown };
+  const { shot: _shotOfDefaultImage, checkedAt: _checkOfDefaultImage, ...rest } = mapped;
+  return { ...rest, ...own2 };
 }
 function mapCard(card, visitor) {
   const path4 = ["cards", card.id];
   return {
     ...mapFields(card, ["title", "subtitle", "note", "keywords"], path4, visitor),
+    ...card.agent ? { agent: mapFields(card.agent, ["guards"], [...path4, "agent"], visitor) } : {},
     ...card.conditions ? { conditions: mapFields(card.conditions, TEXT_CONDITION_FIELDS, [...path4, "conditions"], visitor) } : {},
     ...card.views ? {
       views: Object.fromEntries(Object.entries(card.views).map(([column, view]) => [column, view && mapView(view, [...path4, "views", column], visitor)]))
@@ -20089,11 +20100,34 @@ function listOriginals(document) {
     originals.set(keyOf(path4), { path: path4, name: describeTextPath(path4), text, kind });
     return text;
   };
-  mapDocument(document, { text: collect("text"), image: collect("image") });
+  const collectImage = collect("image");
+  mapDocument(document, { text: collect("text"), image: (path4, image) => ({ image: collectImage(path4, image) }) });
   return originals;
 }
+function isImageRecordField(path4) {
+  const [kind, , part, , field] = path4;
+  return path4.length === 5 && kind === "cards" && part === "views" && IMAGE_RECORD_FIELDS.some((name) => name === field);
+}
+function listLocaleViews({ cards = {} }) {
+  return Object.entries(cards).flatMap(([card, { views = {} }]) => Object.entries(views).map(([column, view]) => ({ card, column, view })));
+}
+var imagePath = ({ card, column }) => ["cards", card, "views", column, "image"];
+function openView(locale, card, column) {
+  const views = ((locale.cards ??= {})[card] ??= {}).views ?? {};
+  locale.cards[card].views = views;
+  return views[column] ??= {};
+}
+function copyImageRecord({ card, column, view }, target) {
+  const record2 = Object.fromEntries(IMAGE_RECORD_FIELDS.flatMap((field) => view[field] === void 0 ? [] : [[field, view[field]]]));
+  if (Object.keys(record2).length > 0)
+    Object.assign(openView(target, card, column), record2);
+}
 function listEntries({ source: _source, ...content }) {
-  const walk = (tree, path4) => Object.entries(tree).flatMap(([key, value]) => isTree(value) ? walk(value, [...path4, key]) : [{ path: [...path4, key], text: value }]);
+  const walk = (tree, path4) => Object.entries(tree).flatMap(([key, value]) => {
+    if (isImageRecordField([...path4, key]))
+      return [];
+    return isTree(value) ? walk(value, [...path4, key]) : [{ path: [...path4, key], text: value }];
+  });
   return walk(content, []);
 }
 function listTranslations(locale) {
@@ -20103,12 +20137,12 @@ function withTranslations(document, locales) {
   const { locales: _replaced, ...untranslated } = document;
   if (!locales)
     return untranslated;
-  const originals = [...listOriginals(untranslated).values()];
+  const originals = listOriginals(untranslated);
   const kept = LANGUAGES.flatMap((language) => {
     const locale = locales[language];
     if (!locale || language === document.meta.lang)
       return [];
-    const found = originals.flatMap(({ path: path4 }) => {
+    const found = [...originals.values()].flatMap(({ path: path4 }) => {
       const text = readText(locale, path4);
       return text === void 0 || isBlank(text) ? [] : [{ path: path4, text }];
     });
@@ -20117,6 +20151,9 @@ function withTranslations(document, locales) {
     const shown = {};
     for (const { path: path4, text } of found)
       writeText(shown, path4, text);
+    for (const image of listLocaleViews(locale))
+      if (originals.has(keyOf(imagePath(image))))
+        copyImageRecord(image, shown);
     return [[language, shown]];
   });
   return kept.length > 0 ? { ...untranslated, locales: Object.fromEntries(kept) } : untranslated;
@@ -20167,8 +20204,27 @@ function findUnknownTarget(path4, { meta: meta3, flows, stories = [], replays = 
       return null;
   }
 }
+function checkImageRecord(image, document) {
+  const { view } = image;
+  const recorded = IMAGE_RECORD_FIELDS.filter((field) => view[field] !== void 0);
+  if (recorded.length === 0)
+    return [];
+  const path4 = imagePath(image);
+  const at = (field) => [...path4.slice(0, -1), field];
+  const unknown2 = findUnknownTarget(path4, document);
+  if (unknown2)
+    return [unknown2];
+  const hasImage = !isBlank(view.image);
+  if (hasImage && view.sameAsDefault)
+    return [{ path: at("sameAsDefault"), message: "this language has its own image here, so remove one of the two" }];
+  const withoutImage = hasImage ? [] : recorded.filter((field) => field === "shot" || field === "checkedAt" && !view.sameAsDefault);
+  return withoutImage.map((field) => ({ path: at(field), message: "describes the image of this language, but there is no image" }));
+}
 function validateLocale(locale, document) {
-  const issues = listTranslations(locale).flatMap(({ path: path4 }) => findUnknownTarget(path4, document) ?? []);
+  const issues = [
+    ...listTranslations(locale).flatMap(({ path: path4 }) => findUnknownTarget(path4, document) ?? []),
+    ...listLocaleViews(locale).flatMap((image) => checkImageRecord(image, document))
+  ];
   return [...new Map(issues.map(({ path: path4, message }) => [keyOf(path4), { path: describeTextPath(path4), message }])).values()];
 }
 function describeDefaultLanguage(language) {
@@ -20203,6 +20259,8 @@ function mergeLocaleFiles(files) {
       owners.set(key, file2);
       writeText(merged, path4, text);
     }
+    for (const image of listLocaleViews(content))
+      copyImageRecord(image, merged);
     if (content.source)
       merged.source = { ...merged.source, ...content.source };
   }

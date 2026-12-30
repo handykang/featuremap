@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { FeatureMapValidationError, type Card } from '@featuremap/schema'
+import { fingerprintOf } from '../src/capture/fingerprint.js'
 import { prTableCommand } from '../src/commands/pr-table.js'
 import { UsageError } from '../src/io.js'
 import type { TableBrowser } from '../src/pr-table/browser.js'
@@ -12,8 +14,11 @@ const IMAGE_URL = 'https://github.com/acme/shop/blob/pr-screenshots/cart/{file}?
 
 const card = (id: string, title = id): Card => ({ id, title, views: { web: { path: `/${id}`, image: `shots/${id}.png` } } })
 
+const decode = (image: string | Buffer) => ({ width: 1, pixels: createHash('sha256').update(image).digest('base64') })
+
 const fakeBrowser: TableBrowser = {
   isSameScreen: async (before, after) => before.toString().trimEnd() === after.toString().trimEnd(),
+  decode: async (image) => decode(image),
   toPng: async (image) => image,
   drawSheet: async (html) => Buffer.from(html),
   close: async () => undefined,
@@ -30,6 +35,34 @@ const makeShop = (cards = [card('home'), card('cart'), card('old')], meta = {}) 
     'featuremap.json': singleFileMap(cards, meta),
     ...Object.fromEntries(cards.map(({ id }) => [`shots/${id}.png`, `old ${id}`])),
   })
+
+const lossyWebp = (text: string) => {
+  const size = Buffer.alloc(4)
+  size.writeUInt32LE(text.length)
+  return Buffer.concat([Buffer.from('RIFF\0\0\0\0WEBPVP8 '), size, Buffer.from(text)])
+}
+const pixelsOf = (image: string) => fingerprintOf(decode(image))
+const webpCard = (fingerprint: string): Card => ({ id: 'cart', title: 'cart', views: { web: { image: 'shots/cart.webp', shot: { fingerprint } } } })
+
+describe('featuremap pr-table and compressed images', () => {
+  it.each([
+    ['leaves out a screen that was only compressed', pixelsOf('old cart'), false],
+    ['lists a screen that changed and was compressed', pixelsOf('new cart'), true],
+  ])('%s', async (_name, fingerprint, isListed) => {
+    const { root, write } = await makeShop([card('cart')])
+    await write('featuremap.json', singleFileMap([webpCard(fingerprint)]))
+    await write('shots/cart.webp', lossyWebp('small.'))
+
+    expect((await prTable(root)).stdout.includes('**cart** · Changed')).toBe(isListed)
+  })
+
+  it('lists a compressed image that someone replaced without touching its record', async () => {
+    const { root, write } = await makeGitWorkspace({ 'featuremap.json': singleFileMap([webpCard(pixelsOf('cart'))]), 'shots/cart.webp': lossyWebp('small.') })
+    await write('shots/cart.webp', lossyWebp('others'))
+
+    expect((await prTable(root)).stdout).toContain('**cart** · Changed')
+  })
+})
 
 describe('featuremap pr-table', () => {
   it('compares every changed, new and removed screen with the point where the branch began', async () => {

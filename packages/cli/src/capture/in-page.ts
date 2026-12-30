@@ -79,15 +79,16 @@ export function isAnyOnScreen(elements: Element[]): boolean {
   })
 }
 
-export async function convertInPage({ base64, type }: { base64: string; type: 'image/png' | 'image/webp' }): Promise<string> {
+export async function encodeInPage({ base64, type, qualities }: { base64: string; type: string; qualities: number[] }): Promise<string | null> {
   const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0))
   const bitmap = await createImageBitmap(new Blob([bytes]))
   const canvas = document.createElement('canvas')
   canvas.width = bitmap.width
   canvas.height = bitmap.height
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
-  const dataUrl = canvas.toDataURL(type, 1)
-  return dataUrl.slice(dataUrl.indexOf(',') + 1)
+  const encoded = qualities.map((quality) => canvas.toDataURL(type, quality)).filter((dataUrl) => dataUrl.startsWith(`data:${type};`))
+  const smallest = encoded.reduce<string | null>((best, dataUrl) => (best === null || dataUrl.length < best.length ? dataUrl : best), null)
+  return smallest && smallest.slice(smallest.indexOf(',') + 1)
 }
 
 export function hideWithStyle(selectors: string[]): void {

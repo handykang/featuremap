@@ -115,8 +115,8 @@ describe.concurrent('capture in a real browser', () => {
     await capture()
     const second = await readShots()
 
-    expect(second['lively-web-2.png']).toBe(first['lively-web.png'])
-    expect(second['lively-phone-2.png']).toBe(first['lively-phone.png'])
+    expect(second['lively-web-2.webp']).toBe(first['lively-web.webp'])
+    expect(second['lively-phone-2.webp']).toBe(first['lively-phone.webp'])
     expect((await capture()).statuses).toEqual(['unchanged', 'unchanged'])
   })
 
@@ -198,7 +198,7 @@ describe.concurrent('capture in a real browser', () => {
     await capture('--column', 'web')
 
     const shots = await readShots()
-    expect(shots['picked-web.png']).not.toBe(shots['plain-web.png'])
+    expect(shots['picked-web.webp']).not.toBe(shots['plain-web.webp'])
   })
 
   it('waits for data that arrives after the page', async () => {
@@ -229,7 +229,7 @@ describe.concurrent('capture in a real browser', () => {
     expect((await capture('--column', 'web')).statuses).toEqual(['saved', 'saved', 'saved'])
 
     const shots = await readShots()
-    expect(shots['half-web.png']).toBe(shots['loaded-web.png'])
+    expect(shots['half-web.webp']).toBe(shots['loaded-web.webp'])
   })
 
   it('opens the page with the userAgent of the config', async () => {
@@ -267,8 +267,8 @@ describe.concurrent('capture in a real browser', () => {
   it('leaves a compressed image alone until the screen changes', async () => {
     const { writeMap, writeConfig, capture, readShots, replaceImage } = await makeWorkspace()
     await writeMap([
-      { id: 'webp', path: '/slow' },
-      { id: 'avif', path: '/colors' },
+      { id: 'webp', path: '/slow', image: 'shots/webp-web.png' },
+      { id: 'avif', path: '/colors', image: 'shots/avif-web.png' },
     ])
     await capture('--column', 'web')
     const taken = await readShots()
@@ -281,7 +281,7 @@ describe.concurrent('capture in a real browser', () => {
     const { results } = await capture('--column', 'web', '--config', await writeConfig('other.mjs', otherScreen))
     expect(results).toMatchObject([
       { status: 'saved', image: 'shots/webp-web.webp' },
-      { status: 'saved', image: 'shots/avif-web-2.png', unusedImage: 'shots/colors.avif' },
+      { status: 'saved', image: 'shots/avif-web.webp', unusedImage: 'shots/colors.avif' },
     ])
   })
 

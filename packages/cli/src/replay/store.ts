@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { REPLAYS_DIR_NAME, type Replay, type ResolvedTarget } from '@featuremap/schema'
 import { withMapLock } from '../capture/map-lock.js'
-import { stringifyLike, writeAtomically } from '../capture/store.js'
+import { stringifyLike, writeAtomically } from '../json-files.js'
 import type { RecordingPlan } from './plan.js'
 import type { Recording } from './recorder.js'
 

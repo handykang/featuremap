@@ -34,11 +34,17 @@ export interface LanguageStatus {
 
 export type TranslationStatus = Partial<Record<Language, LanguageStatus>>
 
-export function listTextsToTranslate(document: FeatureMapDocument): OriginalText[] {
-  return [...listOriginals(document).values()].filter(({ kind }) => kind === 'text')
+function isListOfFunctionNames({ path, text }: OriginalText): boolean {
+  return path.at(-1) === 'guards' && [text].flat().every((guard) => /^[\w$.:/()-]*$/.test(guard as string))
 }
 
-function measureLanguage(files: readonly LocaleFile[], texts: readonly OriginalText[], language: Language): LanguageStatus {
+export function listTextsToTranslate(document: FeatureMapDocument, files: readonly LocaleFile[]): OriginalText[] {
+  const isStarted = ({ path }: OriginalText) => files.some(({ content }) => !isBlank(readText(content, path)))
+  return [...listOriginals(document).values()].filter((original) => original.kind === 'text' && (!isListOfFunctionNames(original) || isStarted(original)))
+}
+
+function measureLanguage(document: FeatureMapDocument, files: readonly LocaleFile[], language: Language): LanguageStatus {
+  const texts = listTextsToTranslate(document, files)
   const { locales } = mergeLocaleFiles(files)
   const locale = locales[language] ?? {}
   const records = locale.source ?? {}
@@ -69,11 +75,10 @@ function measureLanguage(files: readonly LocaleFile[], texts: readonly OriginalT
 
 export function measureTranslations(document: FeatureMapDocument, files: readonly LocaleFile[]): TranslationStatus | undefined {
   if (files.length === 0) return undefined
-  const texts = listTextsToTranslate(document)
   return Object.fromEntries(
     LANGUAGES.flatMap((language) => {
       const own = files.filter((file) => file.language === language)
-      return own.length > 0 ? [[language, measureLanguage(own, texts, language)]] : []
+      return own.length > 0 ? [[language, measureLanguage(document, own, language)]] : []
     }),
   )
 }
@@ -109,6 +114,18 @@ export function describeTranslationWarnings(status: TranslationStatus): string {
         describeNotes(`${language}: these have no translation, so the default language is shown:`, missing),
     )
     .join('')
+}
+
+export function describeDefaultImages(document: FeatureMapDocument, files: readonly LocaleFile[], language: Language): string {
+  const { cards = {} } = mergeLocaleFiles(files).locales[language] ?? {}
+  const isDefaultShown = ({ path: [, card = '', , column = ''] }: OriginalText) => {
+    const view = cards[card]?.views?.[column]
+    return isBlank(view?.image) && !view?.sameAsDefault
+  }
+  const images = [...listOriginals(document).values()].filter(({ kind }) => kind === 'image')
+  const shown = images.filter(isDefaultShown).length
+  if (shown === 0) return ''
+  return `  ${shown} of ${images.length} images are still the ${document.meta.lang} ones. To show ${language} screenshots, run featuremap capture <path> --lang ${language}, or write "views": { "<column>": { "image": "…" } } on a card\n`
 }
 
 export function parseLanguage(value: string, command: string): Language {

@@ -1,4 +1,4 @@
-import { listCardLinks, type FeatureMapDocument } from '@featuremap/schema'
+import { listCardLinks, type FeatureMapDocument, type Language } from '@featuremap/schema'
 import { ownValue, resolveSettings, type CaptureConfig, type ReplayPlan, type ResolvedSettings } from '../capture/config.js'
 import { assertKnown, joinUrl } from '../capture/plan.js'
 import { UsageError } from '../io.js'
@@ -9,6 +9,7 @@ export interface RecordingPlan {
   url: string
   baseUrl: string
   column: string
+  language: Language
   settings: ResolvedSettings
 }
 
@@ -45,6 +46,7 @@ export function planRecordings(
         url: joinUrl(baseUrl, replay.path ?? '/'),
         baseUrl,
         column: column.key,
+        language: document.meta.lang,
         settings: resolveSettings(config, document.meta, column, replay),
       }
     })

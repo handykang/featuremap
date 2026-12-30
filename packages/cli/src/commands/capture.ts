@@ -1,27 +1,50 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { loadFeatureMap, resolveTarget, type FeatureMapDocument, type ResolvedTarget } from '@featuremap/schema'
-import { openPlaywrightBrowser, type CaptureBrowser, type OpenCaptureBrowser, type ShotOutcome } from '../capture/browser.js'
+import {
+  loadFeatureMap,
+  loadMapSource,
+  resolveTarget,
+  toFeatureMap,
+  type FeatureMapDocument,
+  type Language,
+  type MapSource,
+  type ResolvedTarget,
+} from '@featuremap/schema'
+import { openBrowserFor, type CaptureBrowser, type OpenCaptureBrowser, type ShotOutcome } from '../capture/browser.js'
 import { loadCaptureConfig, parseShotLabels } from '../capture/config.js'
 import { fingerprintOf, isCompressedCopy, type DecodedImage } from '../capture/fingerprint.js'
-import { imageFormatOf, isLossy } from '../capture/image-format.js'
+import { formatForFile, isLossy } from '../capture/image-format.js'
 import { withMapLock } from '../capture/map-lock.js'
 import { planCaptures, type CaptureShot, type CaptureSkip, type CaptureTarget } from '../capture/plan.js'
 import { keepOriginal, readOriginal } from '../capture/originals.js'
 import { readAhead } from '../capture/read-ahead.js'
 import { findSmallDifference, hasSamePixels, type PixelDifference } from '../capture/same-pixels.js'
-import { chooseImagePath, findUnusedImage, markChecked, readCurrentImage, saveShot, type Shot } from '../capture/store.js'
+import {
+  chooseImagePath,
+  findUnusedImage,
+  placeOfImage,
+  placeOfTranslatedImage,
+  readCurrentImage,
+  updateView,
+  writeImage,
+  type ImagePlace,
+  type Shot,
+} from '../capture/store.js'
+import { findTranslatedView, saveTranslatedImage, type TranslatedImage } from '../capture/translated-view.js'
 import { AFFECTED_OPTIONS, describeBlindSpots, reportAffectedCards } from '../git/affected.js'
 import { assertHttpUrl, formatDate, requirePath, UsageError, type CliIo } from '../io.js'
+import { parseLanguage } from '../translations.js'
 
 type Kept =
   | { status: 'saved'; image: string; unusedImage?: string }
-  | { status: 'unchanged'; image: string; ignored?: PixelDifference }
+  | { status: 'unchanged'; image: string; ignored?: PixelDifference; sameAsDefault?: true; unusedImage?: string }
 
-export type CaptureResult = { card: string; column: string } & (
+type Skipped = { status: 'skipped'; reason: string }
+
+export type CaptureResult = { card: string; column: string; language?: Language } & (
   | Kept
-  | { status: 'skipped'; reason: string }
+  | Skipped
   | { status: 'failed'; reason: string }
 )
 
@@ -33,12 +56,13 @@ function describeDifference({ pixels, share, largestStep }: PixelDifference): st
 }
 
 function describe(result: CaptureResult): string {
-  const name = `${result.card} · ${result.column}`
+  const name = [result.card, result.column, ...(result.language ? [result.language] : [])].join(' · ')
+  const unused = 'unusedImage' in result && result.unusedImage ? ` (${result.unusedImage} is no longer used)` : ''
   switch (result.status) {
     case 'saved':
-      return `✓ ${name}: saved ${result.image}${result.unusedImage ? ` (${result.unusedImage} is no longer used)` : ''}`
+      return `✓ ${name}: saved ${result.image}${unused}`
     case 'unchanged':
-      return `= ${name}: unchanged${result.ignored ? `, ignored ${describeDifference(result.ignored)}` : ''}`
+      return `= ${name}: ${result.sameAsDefault ? 'same as the default image' : 'unchanged'}${result.ignored ? `, ignored ${describeDifference(result.ignored)}` : ''}${unused}`
     case 'skipped':
       return `- ${name}: skipped, ${result.reason}`
     case 'failed':
@@ -60,14 +84,19 @@ async function keepAttempt(
   browser: CaptureBrowser,
   checkedAt: string,
 ): Promise<CaptureResult> {
-  const identity = { card: item.cardId, column: item.column }
+  const identity = { card: item.cardId, column: item.column, ...(item.isTranslation ? { language: item.language } : {}) }
   if ('skipped' in attempted) return { ...identity, status: 'skipped', reason: attempted.skipped }
   const { shot, outcome } = attempted
   if (!outcome.ok) return { ...identity, status: 'failed', reason: outcome.reason }
 
   try {
     const resolved = await resolveTarget(target)
-    const kept = await withMapLock(resolved.entry, () => keepShot(resolved, target, shot, outcome, browser, checkedAt))
+    const kept = await withMapLock(resolved.entry, async () => {
+      const source = await loadMapSource(target)
+      const map: OpenMap = { resolved, source, document: toFeatureMap(source), browser }
+      const keep = shot.isTranslation ? keepTranslated : keepDefault
+      return keep(map, { planned: shot, taken: outcome, checkedAt })
+    })
     return { ...identity, ...kept }
   } catch (error) {
     return { ...identity, status: 'failed', reason: `could not save: ${error instanceof Error ? error.message : String(error)}` }
@@ -124,33 +153,55 @@ async function readChange(
   if (previous?.fingerprint === fingerprint) {
     const isCopy = isCompressedCopy({ ...previous, decoded: await browser.decode(previous.bytes) }, { decoded, fingerprint })
     if (!isCopy) return changed
-    if (maxDiffPixels > 0) await keepOriginal(map, document, fingerprint, png)
+    if ((await readOriginal(map, fingerprint)) === null) await keepOriginal(map, document, fingerprint, png)
     return { isChanged: false }
   }
-  if (!previous || maxDiffPixels === 0) return changed
+  if (!previous || (maxDiffPixels === 0 && !isLossy(previous.bytes))) return changed
   const same = await compareWithinTolerance(browser, map, previous, decoded, maxDiffPixels)
   return same ? { isChanged: false, ...same } : changed
 }
 
-async function keepShot(
-  resolved: ResolvedTarget,
-  target: string,
-  planned: CaptureShot,
-  { png, isMasked }: Taken,
-  browser: CaptureBrowser,
-  checkedAt: string,
+interface ShownImage {
+  image?: string | undefined
+  checkedAt?: string | undefined
+  shot?: Shot | undefined
+}
+
+async function readSavedImage(root: string, view: ShownImage | null | undefined): Promise<SavedImage | null> {
+  const bytes = await readCurrentImage(root, view?.image)
+  return bytes && { bytes, fingerprint: view?.shot?.fingerprint }
+}
+
+interface TakenShot {
+  planned: CaptureShot
+  taken: Taken
+  checkedAt: string
+}
+
+interface OpenMap {
+  resolved: ResolvedTarget
+  source: MapSource
+  document: FeatureMapDocument
+  browser: CaptureBrowser
+}
+
+interface SaveChanged {
+  view: ShownImage | null | undefined
+  place: ImagePlace
+  save: (view: { image?: string; checkedAt: string; shot?: Shot }) => Promise<void>
+}
+
+async function keepIfChanged(
+  { resolved, document, browser }: OpenMap,
+  { planned, taken: { png, isMasked }, checkedAt }: TakenShot,
+  { view, place, save }: SaveChanged,
 ): Promise<Kept> {
-  const document = await loadFeatureMap(target)
-  const view = findView(document, planned)
-  const item = { ...planned, image: view?.image }
-  const image = await chooseImagePath(resolved.root, document, item)
-  const previous = await readCurrentImage(resolved.root, item)
   const { maxDiffPixels } = planned.settings
-  const saved = previous && { bytes: previous, fingerprint: view?.shot?.fingerprint }
-  const change = await readChange(browser, resolved, document, png, saved, maxDiffPixels)
+  const image = await chooseImagePath(resolved.root, document, place)
+  const change = await readChange(browser, resolved, document, png, await readSavedImage(resolved.root, view), maxDiffPixels)
   if (!change.isChanged) {
-    if (!view?.checkedAt) await markChecked(resolved, item, checkedAt)
-    return { status: 'unchanged', image: item.image ?? image, ...(change.ignored ? { ignored: change.ignored } : {}) }
+    if (!view?.checkedAt) await save({ ...(view?.image === undefined ? {} : { image: view.image }), ...(view?.shot ? { shot: view.shot } : {}), checkedAt })
+    return { status: 'unchanged', image: view?.image ?? image, ...(change.ignored ? { ignored: change.ignored } : {}) }
   }
   const { environment, build } = planned
   const shot: Shot = {
@@ -162,11 +213,40 @@ async function keepShot(
     masked: isMasked,
     fingerprint: change.fingerprint,
   }
-  const bytes = await browser.encode(png, imageFormatOf(image) ?? 'image/png')
-  const unusedImage = await findUnusedImage(resolved.root, document, item.image, image)
-  if (maxDiffPixels > 0) await keepOriginal(resolved, document, change.fingerprint, png)
-  await saveShot(resolved, item, { image, bytes, checkedAt, shot })
+  const bytes = await browser.encode(png, formatForFile(image, place.format))
+  if (!bytes) throw new Error(`the screen is too large for ${path.extname(image)}. Set imageFormat: 'png' in the capture config, and a .png path if the card has one`)
+  const unusedImage = await findUnusedImage(resolved.root, document, view?.image, image)
+  if (maxDiffPixels > 0 || isLossy(bytes)) await keepOriginal(resolved, document, change.fingerprint, png)
+  await writeImage(resolved.root, image, bytes)
+  await save({ image, checkedAt, shot })
   return { status: 'saved', image, ...(unusedImage ? { unusedImage } : {}) }
+}
+
+function keepDefault(map: OpenMap, shot: TakenShot): Promise<Kept> {
+  const { planned } = shot
+  const view = findView(map.document, planned)
+  const place = placeOfImage(planned, view?.image, planned.settings.imageFormat)
+  return keepIfChanged(map, shot, { view, place, save: (saved) => updateView(map.resolved, planned, saved) })
+}
+
+async function keepTranslated(map: OpenMap, shot: TakenShot): Promise<Kept | Skipped> {
+  const { resolved, source, document, browser } = map
+  const { planned, taken, checkedAt } = shot
+  const defaultView = findView(document, planned)
+  const { lang } = document.meta
+  if (!defaultView?.image) return { status: 'skipped', reason: `the card has no ${lang} image in this column yet. Capture ${lang} first` }
+  const view = findTranslatedView(source, planned)
+  const save = (saved: TranslatedImage) => saveTranslatedImage(resolved, source, planned, saved)
+
+  const defaultImage = await readSavedImage(resolved.root, defaultView)
+  const isSameAsDefault = defaultImage !== null && !(await readChange(browser, resolved, document, taken.png, defaultImage, 0)).isChanged
+  if (isSameAsDefault) {
+    const unusedImage = await findUnusedImage(resolved.root, document, view?.image, undefined)
+    if (view?.image || !view?.sameAsDefault) await save({ sameAsDefault: true, checkedAt })
+    return { status: 'unchanged', image: defaultView.image, sameAsDefault: true, ...(unusedImage ? { unusedImage } : {}) }
+  }
+  const place = placeOfTranslatedImage(planned, { own: view?.image, default: defaultView.image }, lang, planned.settings.imageFormat)
+  return keepIfChanged(map, shot, { view, place, save })
 }
 
 async function captureAll(
@@ -199,7 +279,7 @@ function parseConcurrency(value: string): number {
 export async function captureCommand(
   args: string[],
   io: CliIo,
-  openBrowser: OpenCaptureBrowser = openPlaywrightBrowser,
+  openBrowser: OpenCaptureBrowser = openBrowserFor('capture'),
 ): Promise<number> {
   const { values, positionals } = parseArgs({
     args,
@@ -208,6 +288,7 @@ export async function captureCommand(
       card: { type: 'string', multiple: true, default: [] },
       flow: { type: 'string', multiple: true, default: [] },
       column: { type: 'string', multiple: true, default: [] },
+      lang: { type: 'string', multiple: true, default: [] },
       'base-url': { type: 'string' },
       environment: { type: 'string' },
       build: { type: 'string' },
@@ -231,7 +312,7 @@ export async function captureCommand(
   const resolved = await resolveTarget(target)
   const { root } = resolved
   const config = await loadCaptureConfig(root, values.config && path.resolve(io.cwd, values.config))
-  const selection = { cards: values.card, flows: values.flow, columns: values.column }
+  const selection = { cards: values.card, flows: values.flow, columns: values.column, languages: values.lang.map((value) => parseLanguage(value, 'capture')) }
   const affected = values.affected
     ? await reportAffectedCards(document, resolved, values, { command: 'capture', cwd: io.cwd, settings: config.affected })
     : undefined

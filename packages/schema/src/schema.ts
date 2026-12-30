@@ -241,6 +241,17 @@ export const StorySchema = z
 
 const TranslationSchema = z.string()
 
+const LocaleViewSchema = z
+  .object({
+    image: z.string().optional(),
+    sameAsDefault: z.literal(true).optional(),
+    checkedAt: DateSchema.optional(),
+    shot: ShotSchema.optional(),
+    note: TranslationSchema.optional(),
+    text: TranslationSchema.optional(),
+  })
+  .strict()
+
 export const TEXT_CONDITION_FIELDS = ['when', 'where', 'what', 'why', 'how', 'ifBlocked'] as const
 
 export const OriginalSchema = z
@@ -285,12 +296,8 @@ export const LocaleSchema = z
             note: TranslationSchema.optional(),
             keywords: z.array(z.string()).optional(),
             conditions: z.partialRecord(z.enum(TEXT_CONDITION_FIELDS), TranslationSchema).optional(),
-            views: z
-              .record(
-                KeySchema,
-                z.object({ image: z.string().optional(), note: TranslationSchema.optional(), text: TranslationSchema.optional() }).strict(),
-              )
-              .optional(),
+            agent: z.object({ guards: z.array(z.string()).optional() }).strict().optional(),
+            views: z.record(KeySchema, LocaleViewSchema).optional(),
           })
           .strict(),
       )
@@ -368,6 +375,7 @@ export type Replay = z.infer<typeof ReplaySchema>
 export type StoryStep = z.infer<typeof StoryStepSchema>
 export type Story = z.infer<typeof StorySchema>
 export type Original = z.infer<typeof OriginalSchema>
+export type LocaleView = z.infer<typeof LocaleViewSchema>
 export type Locale = z.infer<typeof LocaleSchema>
 export type Locales = z.infer<typeof LocalesSchema>
 export type Language = z.infer<typeof LangSchema>

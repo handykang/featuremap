@@ -11,11 +11,16 @@ These are the versions of the tool: the CLI, the viewer and the library share on
 Maps that do not reuse a flow need no edits and look the same.
 
 - **Upgrade every copy of featuremap before you add `uses`.** 0.6.0 and earlier reject a map that has it. This includes the pull request comment action.
+- **The same goes for `capture --lang` and translated `guards`.** 0.6.0 and earlier reject the new fields in a translation.
+- **New screenshots are WebP.** An image that has a path keeps its extension. The GitHub mobile app may not show WebP; set `imageFormat: 'png'` in the capture config to keep PNG.
 
 ### Added
 
 - Reuse a flow inside another flow with `uses`, instead of copying its cards. The map shows it as a framed group of smaller cards, and an edit to the source flow shows at every place. See [Reuse a flow inside another flow](README.md#reuse-a-flow-inside-another-flow).
 - `build --flow <id>` also includes the flows that the chosen flow reuses, and prints their names.
+- `capture` saves new screenshots as small WebP files with sharp text, and `webp` converts the images a map already has. See [Make the images smaller](README.md#make-the-images-smaller).
+- `capture --lang` takes the screens of each language. `validate --coverage` counts the images each language still lacks and lists its missing image files. See [Take the screens of each language](README.md#take-the-screens-of-each-language).
+- `agent.guards` can be translated.
 
 ## 0.6.0 (2026-12-30)
 

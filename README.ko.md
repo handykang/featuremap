@@ -200,7 +200,8 @@ featuremap add-run  <path> --checks <file> --scenario <id> --result passed|faile
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> [--out <dir>] [--flow <id>]... [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> --single-file [--out <file.html>] [--flow <id>]... [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
-featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--lang <language>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
+featuremap webp     <path> [--dry-run] [--lossless] [--delete-originals] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
@@ -222,6 +223,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. `--checks` 를 붙이면 [화면마다 해 본 동작](#뷰어에서-기록-보기)도 보여 줍니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다. `--flow <id>` 를 붙이면 고른 흐름만 만듭니다. `--single-file` 은 폴더 대신 HTML 파일 하나를 만듭니다. [지도를 파일 하나로 보내기](#지도를-파일-하나로-보내기)를 보세요.
 - **add-run**: 방금 화면에서 해 본 결과를 확인 기록 파일에 더합니다. [기록 더하기](#기록-더하기)를 보세요.
 - **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
+- **webp**: 지도의 그림을 용량이 작은 WebP 로 바꿉니다. [그림 용량 줄이기](#그림-용량-줄이기)를 보세요.
 - **affected**, **pr-table**: 브랜치가 바꾼 화면을 찾아 PR 에 넣을 표를 만듭니다. [PR 을 열기 전에](#pr-을-열기-전에)를 보세요.
 - **record**, **video**: 흐름을 지도 위에서 재생합니다. [흐름 재생하기](#흐름-재생하기)를 보세요.
 - 어느 명령이든 `head` 로 넘기거나 출력을 일찍 닫아도 됩니다. 오류 없이 하던 일을 마치고 종료 코드도 그대로입니다.
@@ -312,8 +314,9 @@ featuremap validate featuremap               # 번역한 개수와 빠진 항목
 ```
 
 - 연결선에는 id 가 없어서 양쪽 카드와 원문으로 번역을 찾습니다. 그룹과 재생 단계도 원문으로 찾습니다.
-- `views.<컬럼>.image` 에는 그 언어로 찍은 화면을 적을 수 있습니다. 없으면 기본 이미지가 나옵니다.
-- id, 위치, `agent`, `lifecycle`, 날짜는 번역하지 않습니다. 번역 파일에 적으면 오류입니다. 지도에 없는 카드나 흐름을 적어도 오류입니다.
+- `views.<컬럼>.image` 에는 그 언어로 찍은 화면을 적을 수 있고, `checkedAt` 과 `shot` 도 따로 남길 수 있습니다. 없으면 기본 이미지가 나옵니다. `"sameAsDefault": true` 는 기본 이미지와 같아서 따로 둘 필요가 없다는 뜻입니다. [`capture --lang`](#언어마다-화면-찍기) 이 모두 대신 적어 줍니다.
+- `agent.guards` 는 번역할 수 있습니다. 원문과 같은 개수로 목록 전체를 적으세요. `requireMember` 같은 함수 이름만 있으면 번역하지 않아도 됩니다.
+- id, 위치, `routes`, `codeRefs`, `testRefs`, `lifecycle` 은 번역하지 않습니다. 번역 파일에 적으면 오류입니다. 지도에 없는 카드나 흐름을 적어도 오류입니다.
 - 파일 하나로 된 지도는 같은 내용을 `locales.<언어>` 아래에 둡니다.
 
 **원문을 고쳤을 때 할 일**
@@ -434,6 +437,8 @@ export default {
 | `baseUrl`, `viewport`, `deviceScaleFactor`, `isMobile`, `locale`, `timezone`, `theme` | 화면을 여는 방법. `locale` 과 `timezone` 의 기본값은 `meta.lang` 을 따릅니다. |
 | `userAgent` | 화면과 서버가 보는 브라우저 이름. 적지 않으면 Chromium 의 이름을 씁니다. 화면 크기나 터치는 바뀌지 않으니 `viewport` 와 `isMobile` 로 정하세요. |
 | `now` | 화면이 보는 현재 시각. 기본값 `2026-01-01T03:00:00Z` |
+| `imageFormat` | 새 그림의 형식. `'webp'`(기본값, 작은 용량), `'webp-lossless'`(무손실), `'png'`. 이미 적힌 경로는 확장자를 그대로 따릅니다. [그림 용량 줄이기](#그림-용량-줄이기)를 보세요. |
+| `languages` | 언어별 설정. `languages.<언어>` 로 적고 카드마다 적을 수도 있습니다. [언어마다 화면 찍기](#언어마다-화면-찍기)를 보세요. |
 | `environment`, `build` | `shot` 에 적을 값. [스크린샷의 출처](#스크린샷의-출처)를 보세요. `environment` 는 전체나 열마다, `build` 는 설정 맨 위에만 적습니다. |
 | `beforeOpen`, `afterOpen` | 주소를 열기 전후의 준비 단계. Playwright 의 `page`, `context` 로 API 흉내, 로그인, 파일 고르기를 합니다. |
 | `waitFor` | 먼저 보여야 하는 요소 |
@@ -451,7 +456,31 @@ export default {
 
 전체, `columns.<key>`, `cards.<id>` 에 적을 수 있고 더 자세한 쪽이 이깁니다. 준비 단계와 `mask`, `hide` 는 더해집니다. `cards.<id>` 에는 `path` 와 `skip` 도 쓸 수 있습니다. 다른 사이트 주소는 맵이 아니라 여기에 적었을 때만 엽니다.
 
-CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now` 부터 시작합니다. 초까지 보여 주는 화면은 `mask` 로 가리세요. 글꼴은 운영체제마다 달라서 같은 종류의 컴퓨터에서 찍어야 합니다. 새 이미지는 카드의 `image` 에 적은 경로에 `.png` 나 `.webp`(무손실)로 저장하고, 다른 확장자면 오류를 냅니다. 경로를 적지 않으면 `shots/` 에 저장하며, 지도의 그림이 모두 WebP 면 WebP, 아니면 PNG 입니다. GitHub 모바일 앱에서는 WebP 가 안 보일 수 있습니다. 링크된 폴더를 거치더라도 저장소 밖으로 나가는 경로에는 쓰지 않습니다. 잘려서 보이지 않는 지연 로딩 그림은 기다리지 않습니다. 설정 파일은 코드로 실행되니 믿을 수 없는 브랜치에서는 이 명령을 돌리지 마세요.
+CSS 애니메이션, `Math.random`, 글자 커서는 고정되고 시계는 `now` 부터 시작합니다. 초까지 보여 주는 화면은 `mask` 로 가리세요. 글꼴은 운영체제마다 달라서 같은 종류의 컴퓨터에서 찍어야 합니다. 새 이미지는 카드의 `image` 에 적은 경로에 `.png` 나 `.webp` 로 저장하고, 다른 확장자면 오류를 냅니다. 경로를 적지 않으면 `shots/` 에 WebP 로 저장합니다. GitHub 모바일 앱에서는 WebP 가 안 보일 수 있으니, 거기서 [PR 댓글](#pr-에-바뀐-화면-댓글-달기)을 본다면 `imageFormat: 'png'` 로 두세요. `pr-table` 은 언제나 PNG 를 만듭니다. 링크된 폴더를 거치더라도 저장소 밖으로 나가는 경로에는 쓰지 않습니다. 잘려서 보이지 않는 지연 로딩 그림은 기다리지 않습니다. 설정 파일은 코드로 실행되니 믿을 수 없는 브랜치에서는 이 명령을 돌리지 마세요.
+
+### 언어마다 화면 찍기
+
+```sh
+featuremap capture featuremap --lang ko --lang en --lang ja
+```
+
+언어마다 그 언어의 브라우저로 화면을 엽니다. 그림은 `shots/<언어>/` 에 저장하고, 경로와 `checkedAt`, `shot` 은 번역 파일에 적습니다. 기본 이미지와 똑같은 화면은 파일을 만들지 않고 `"sameAsDefault": true` 만 적습니다. 기본 언어를 먼저 찍으며, 기본 이미지가 없는 카드는 다른 언어에서 건너뜁니다. `--lang` 이 없으면 기본 언어만 찍습니다.
+
+사이트가 브라우저 언어를 따르지 않으면 바꾸는 방법을 적습니다.
+
+```js
+export default {
+  languages: {
+    en: { path: (path) => `/en${path}` },
+    ja: { baseUrl: 'https://ja.shop.example', beforeOpen: ({ context }) => context.addCookies([{ name: 'lang', value: 'ja', url: 'https://ja.shop.example' }]) },
+  },
+  cards: {
+    settings: { languages: { en: { path: '/en/preferences' }, ja: { skip: '아직 번역 전' } } },
+  },
+}
+```
+
+언어 자리에는 `afterOpen`, `waitFor`, `mask` 처럼 열이나 카드에 쓰는 설정을 똑같이 적습니다. 전체, 열, 언어, 카드, 카드의 언어 순서로 적용해 뒤쪽이 이기고, 준비 단계는 더해집니다. `baseUrl` 만은 열에 적은 것이 언어보다 먼저입니다. 그 열은 다른 앱이기 때문입니다. `path` 는 `languages` 아래에서는 함수, 카드 아래에서는 주소입니다.
 
 ### 흔들리는 픽셀 몇 개 넘기기
 
@@ -471,7 +500,7 @@ export default {
 
 - **작게 잡으세요.** 글자 하나가 바뀌어도 몇십 픽셀뿐일 수 있어서, 수를 크게 잡으면 진짜 변화가 가려집니다. 넘긴 차이는 모두 출력하고 `--json` 의 `ignored` 에도 넣습니다. 움직이는 부분을 알면 `mask` 를 먼저 쓰세요.
 - 언제나 저장된 그림과 비교하므로 작은 차이가 쌓이지 않습니다.
-- **AVIF, JPG, 손실 WebP 도 같은 기준입니다.** 압축하면 많은 픽셀이 달라져서 바로 비교할 수 없습니다. 그래서 `maxDiffPixels` 를 쓰는 동안 `capture` 가 압축하기 전 스크린샷을 지도 옆 `.featuremap-cache/` 에 둡니다. 이 폴더는 Git 에 올라가지 않고 내 컴퓨터에만 있으며 지워도 됩니다. 다른 컴퓨터처럼 원본이 없으면, 지문이 같지 않은 압축 이미지는 다시 찍습니다.
+- **AVIF, JPG, 손실 WebP 도 같은 기준입니다.** 압축하면 많은 픽셀이 달라져서 바로 비교할 수 없습니다. 그래서 `capture` 가 압축하기 전 스크린샷을 지도 옆 `.featuremap-cache/` 에 둡니다. 이 폴더는 Git 에 올라가지 않고 내 컴퓨터에만 있으며 지워도 됩니다. 다른 컴퓨터처럼 원본이 없으면, 지문이 같지 않은 압축 이미지는 다시 찍습니다.
 
 ### 스크린샷의 출처
 
@@ -487,9 +516,31 @@ export default {
 
 **다시 찍기 전에 [PR 댓글 액션](#pr-에-바뀐-화면-댓글-달기)과 다른 곳에 설치한 featuremap 을 먼저 올리세요.** `shot` 을 모르는 버전은 지도 전체를 거부합니다.
 
-**용량 줄이기:** `capture` 가 저장한 이미지를 손실 WebP, AVIF, JPG 로 바꾸고 지도의 `image` 경로만 고치세요. `shot` 은 그대로 둡니다. 화면의 지문이 같으면 `capture` 가 바뀌지 않은 화면으로 봅니다. 지문이 없는 예전 이미지는 처음 한 번 다시 저장합니다. 화면이 정말 바뀌면 WebP 는 무손실 WebP 로, AVIF 와 JPG 는 새 PNG 로 저장합니다. 더는 쓰지 않는 예전 파일은 이름을 알려 주고 지우지는 않습니다.
-
 **이미지를 직접 다른 그림으로 바꿨다면 `shot` 을 지우세요.** 남겨 두면 손실 이미지는 예전 지문 때문에 바뀌지 않은 화면으로 볼 수 있습니다.
+
+### 그림 용량 줄이기
+
+새로 찍은 화면은 처음부터 WebP 입니다. `capture` 는 무손실과 화질 0.9 를 둘 다 만들어 더 작은 쪽을 저장합니다. 작은 글자는 또렷하고, 색이 있는 가는 글자는 색이 조금 옅어 보일 수 있습니다. 바뀌지 않은 화면은 다시 압축하지 않습니다. 픽셀을 그대로 지키려면 `imageFormat: 'webp-lossless'` 를 쓰세요.
+
+지도에 이미 있는 PNG, JPG, 무손실 WebP 는 명령 하나로 바꿉니다. 손으로 넣은 그림도 됩니다.
+
+```sh
+featuremap webp featuremap --dry-run             # 얼마나 줄어드는지만 보여 줌
+featuremap webp featuremap                       # WebP 를 만들고 모든 경로를 고침
+featuremap webp featuremap --delete-originals    # 아무 데서도 쓰지 않는 원본도 지움
+```
+
+```
+✓ shots/home.png → shots/home.webp: 246 KB → 62 KB, 75% smaller, 3 places
+- shots/logo.png: left as it is, WebP would not be smaller
+1 converted: 246 KB → 62 KB, 75% smaller
+```
+
+- `capture` 가 쓰는 브라우저만 있으면 됩니다. `--lossless` 를 붙이면 불투명한 그림의 픽셀을 그대로 지킵니다. 반투명한 색은 몇 단계 달라질 수 있습니다.
+- 카드, 번역, 예전 버전의 경로를 함께 고칩니다. 움직이는 그림과 다른 사이트의 그림은 그대로 둡니다.
+- 원본은 `--delete-originals` 를 붙일 때만 지웁니다. 변환한 뒤 나중에 붙여도 되고, Git 저장소여야 합니다. 지도가 쓰는 파일, 저장소의 다른 파일에 이름이 나오는 파일, 변환 뒤에 바뀐 파일은 이유를 알려 주고 남깁니다.
+- 다음 `capture` 는 변환한 화면을 알아보고 건드리지 않습니다. `pr-table` 도 변환만 한 화면은 표에 넣지 않습니다.
+- 직접 만든 AVIF 나 JPG 도 쓸 수 있습니다. `image` 경로만 고치고 `shot` 은 그대로 두세요. 화면이 바뀌면 `capture` 가 새 WebP 를 저장하고 예전 파일 이름을 알려 줍니다.
 
 ## 촬영률
 
@@ -513,9 +564,10 @@ screens not captured: 2
 - **화면**은 안내 카드(`kind: "guide"`)와 모든 컬럼이 `null` 인 카드를 뺀 카드입니다. 어느 컬럼이든 이미지가 하나 있고 그 파일이 실제로 있으면 촬영한 화면입니다.
 - 컬럼은 `views` 에 그 컬럼을 `null` 이 아닌 값으로 적은 카드만 셉니다. `Web 1/2` 는 적은 두 곳 중 한 곳에 이미지가 있다는 뜻입니다. 적지 않은 카드는 JSON 의 `unset` 에 나옵니다. 안내 카드는 이미지를 적었을 때만 여기에 셉니다.
 - 외부 주소의 이미지는 촬영한 것으로 셉니다. 내려받아 확인하지는 않습니다.
+- **언어:** 언어별 그림을 쓰기 시작하면 `ja images: 5/8 · 2 the same as the default` 처럼 언어마다 세고, 아직 기본 이미지가 나오는 화면을 알려 줍니다. 그 언어의 그림이 있는 컬럼만 셉니다. 글만 번역한 지도에는 아무것도 나오지 않습니다.
 - 촬영률이 낮아도 오류가 아니므로 종료 코드는 0 입니다.
 
-`--json` 을 함께 쓰면 `coverage` 가 더해집니다: `cards`, `columns`, `images`(`files` 는 경로 기준, `distinct` 는 내용 기준, `reused`, `missingFiles`), `verification`(`shot.verification` 의 값), `missing`. `rate` 는 0~1 이고 화면이 없으면 `null` 입니다.
+`--json` 을 함께 쓰면 `coverage` 가 더해집니다: `cards`, `columns`, `images`(`files` 는 경로 기준, `distinct` 는 내용 기준, `reused`, `missingFiles`), `verification`(`shot.verification` 의 값), `missing`, 언어별 그림이 있으면 `languages`. `rate` 는 0~1 이고 화면이 없으면 `null` 입니다.
 
 ### 카드가 없는 화면 찾기
 

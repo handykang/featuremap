@@ -9,6 +9,8 @@ import {
   type ResolvedTarget,
 } from '@featuremap/schema'
 import { isLocalImage, resolveAssetPath } from '../bundle.js'
+import { fingerprintOf, type DecodedImage } from '../capture/fingerprint.js'
+import { isLossy } from '../capture/image-format.js'
 import type { IsSameScreen } from '../capture/same-screen.js'
 import { listFilesAt, readFileAt, type Repository } from '../git/repository.js'
 
@@ -18,6 +20,7 @@ export interface ChangedScreen {
   column: Column
   before: Buffer | null
   after: Buffer | null
+  fingerprints: { before: string | undefined; after: string | undefined }
 }
 
 type ReadImage = (reference: string) => Promise<Buffer | null>
@@ -73,8 +76,8 @@ function listScreens(state: MapState | null) {
   const screens = (state?.document.flows ?? []).flatMap(({ cards }) =>
     cards.flatMap(({ id, title, views }) =>
       state!.document.meta.columns.flatMap((column) => {
-        const image = views?.[column.key]?.image
-        return image && isLocalImage(image) ? [{ key: JSON.stringify([id, column.key]), cardId: id, title, column, image }] : []
+        const { image, shot } = views?.[column.key] ?? {}
+        return image && isLocalImage(image) ? [{ key: JSON.stringify([id, column.key]), cardId: id, title, column, image, fingerprint: shot?.fingerprint }] : []
       }),
     ),
   )
@@ -92,16 +95,28 @@ export async function findChangedScreens(past: MapState | null, current: MapStat
     const oldImage = old ? await past!.readImage(old.image) : null
     const latestImage = latest ? await current.readImage(latest.image) : null
     const isSame = oldImage === latestImage || (oldImage !== null && latestImage !== null && oldImage.equals(latestImage))
-    if (!isSame) changed.push({ cardId, title, column, before: oldImage, after: latestImage })
+    const fingerprints = { before: old?.fingerprint, after: latest?.fingerprint }
+    if (!isSame) changed.push({ cardId, title, column, before: oldImage, after: latestImage, fingerprints })
   }
   return changed
 }
 
-export async function leaveOutSameScreens(changed: readonly ChangedScreen[], isSameScreen: IsSameScreen): Promise<ChangedScreen[]> {
+type Decode = (image: Buffer) => Promise<DecodedImage | null>
+
+async function wasOnlyCompressed({ before, after, fingerprints }: ChangedScreen, decode: Decode): Promise<boolean> {
+  if (!before || !after || (!isLossy(before) && !isLossy(after))) return false
+  const [decodedBefore, decodedAfter] = [await decode(before), await decode(after)]
+  if (!decodedBefore || !decodedAfter) return false
+  const hasSameSize = decodedBefore.width === decodedAfter.width && decodedBefore.pixels.length === decodedAfter.pixels.length
+  const wasMadeFrom = (compressed: Buffer, recorded: string | undefined, original: DecodedImage) => isLossy(compressed) && recorded === fingerprintOf(original)
+  return hasSameSize && (wasMadeFrom(after, fingerprints.after, decodedBefore) || wasMadeFrom(before, fingerprints.before, decodedAfter))
+}
+
+export async function leaveOutSameScreens(changed: readonly ChangedScreen[], isSameScreen: IsSameScreen, decode: Decode): Promise<ChangedScreen[]> {
   const kept: ChangedScreen[] = []
   for (const screen of changed) {
     const { before, after } = screen
-    const isSame = before !== null && after !== null && (await isSameScreen(before, after))
+    const isSame = before !== null && after !== null && ((await isSameScreen(before, after)) || (await wasOnlyCompressed(screen, decode)))
     if (!isSame) kept.push(screen)
   }
   return kept

@@ -201,7 +201,8 @@ featuremap add-run  <path> --checks <file> --scenario <id> --result passed|faile
 featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> [--out <dir>] [--flow <id>]... [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> --single-file [--out <file.html>] [--flow <id>]... [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
-featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
+featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--lang <language>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
+featuremap webp     <path> [--dry-run] [--lossless] [--delete-originals] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
 featuremap record   <path> [--base-url <url>] [--replay <id>]... [--config <file>]
@@ -224,6 +225,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). With `--checks` it also shows [what was tried on each screen](#see-the-records-in-the-viewer). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build. `--flow <id>` builds only the flows you name. `--single-file` makes one HTML file instead; see [Send the map as one file](#send-the-map-as-one-file).
 - **add-run** writes down what you just tried on a screen. See [Add a run](#add-a-run).
 - **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
+- **webp** turns the images of a map into small WebP files. See [Make the images smaller](#make-the-images-smaller).
 - **affected** and **pr-table** find the screens a branch changes and put them in the pull request. See [Before you open a pull request](#before-you-open-a-pull-request).
 - **record** and **video** replay a flow on the map. See [Replay a flow](#replay-a-flow).
 - Any command can be piped into `head`, or have its output closed early. It finishes its work without an error and keeps its exit code.
@@ -321,8 +323,9 @@ Fill in the empty strings. Each file keeps the original texts under `source`, so
 ```
 
 - Lines have no id, so a translation of a line is found by its two cards and its original text. Groups and the steps of a replay are found by their original text too.
-- `views.<column>.image` is optional: a screenshot in that language. Without it the default image is shown.
-- Ids, positions, `agent`, `lifecycle` and dates are not translated. Writing them in a translation file is an error, and so is a card or flow that is not in the map.
+- `views.<column>.image` is optional: a screenshot in that language, with its own `checkedAt` and `shot`. Without it the default image is shown. `"sameAsDefault": true` says that this language needs no image of its own. [`capture --lang`](#take-the-screens-of-each-language) writes all of these for you.
+- `agent.guards` can be translated, as one list with the same number of rules. A list of function names such as `requireMember` needs no translation.
+- Ids, positions, `routes`, `codeRefs`, `testRefs` and `lifecycle` are not translated. Writing them in a translation file is an error, and so is a card or flow that is not in the map.
 - A map in one file keeps the same content under `locales.<language>`.
 
 **When you change an original text**
@@ -443,6 +446,8 @@ export default {
 | `baseUrl`, `viewport`, `deviceScaleFactor`, `isMobile`, `locale`, `timezone`, `theme` | How the page is opened. `locale` and `timezone` default to `meta.lang`. |
 | `userAgent` | The browser name that the page and the server see. Left out, Chromium's own is used. Changing it does not change the size or touch; use `viewport` and `isMobile` for that. |
 | `now` | The time the page sees. Default `2026-01-01T03:00:00Z`. |
+| `imageFormat` | The format of a new image: `'webp'` (default, small), `'webp-lossless'` or `'png'`. A path you already wrote keeps its extension. See [Make the images smaller](#make-the-images-smaller). |
+| `languages` | Settings for one language: `languages.<language>`, also per card. See [Take the screens of each language](#take-the-screens-of-each-language). |
 | `environment`, `build` | What to write in `shot`. See [Where a screenshot came from](#where-a-screenshot-came-from). `environment` for everything or per column, `build` only for the whole config. |
 | `beforeOpen`, `afterOpen` | Steps before and after the address opens, with Playwright's `page` and `context`: mock an API, sign in, pick a file. |
 | `waitFor` | A selector that must be visible first. |
@@ -460,7 +465,31 @@ You can run several `capture` commands on one map at the same time; they take tu
 
 Set them for everything, per `columns.<key>` or per `cards.<id>`; the most specific wins, while steps, `mask` and `hide` add up. `cards.<id>` also takes `path` and `skip`. An address on another site opens only when it is written here, not in the map.
 
-CSS animations, `Math.random` and the text cursor are held still, and the clock starts at `now`. If a page prints seconds, `mask` them. Fonts differ between operating systems, so retake on the same kind of machine. A new image is saved at the `image` path you wrote on the card, as `.png` or `.webp` (lossless); another extension is an error. Without a path it goes to `shots/`, as WebP when every image of the map is WebP and as PNG otherwise. The GitHub mobile app may not show WebP. A path that leads outside the repository, also through a linked folder, is never written. Images that are loaded lazily and cut off from view are not waited for. The config file runs as code, so do not run this command on a branch you do not trust.
+CSS animations, `Math.random` and the text cursor are held still, and the clock starts at `now`. If a page prints seconds, `mask` them. Fonts differ between operating systems, so retake on the same kind of machine. A new image is saved at the `image` path you wrote on the card, as `.png` or `.webp`; another extension is an error. Without a path it goes to `shots/` as WebP. The GitHub mobile app may not show WebP; set `imageFormat: 'png'` if you read the [pull request comments](#comment-changed-screens-on-a-pull-request) there. `pr-table` always writes PNG. A path that leads outside the repository, also through a linked folder, is never written. Images that are loaded lazily and cut off from view are not waited for. The config file runs as code, so do not run this command on a branch you do not trust.
+
+### Take the screens of each language
+
+```sh
+featuremap capture featuremap --lang ko --lang en --lang ja
+```
+
+Each language opens in a browser of that language, and the image goes to `shots/<language>/` and into the translation file, with its own `checkedAt` and `shot`. A screen that looks the same as the default image gets no file, only `"sameAsDefault": true`. The default language is taken first; a card without a default image is skipped in the others. Without `--lang` only the default language is taken.
+
+If your site does not follow the language of the browser, say how to switch:
+
+```js
+export default {
+  languages: {
+    en: { path: (path) => `/en${path}` },
+    ja: { baseUrl: 'https://ja.shop.example', beforeOpen: ({ context }) => context.addCookies([{ name: 'lang', value: 'ja', url: 'https://ja.shop.example' }]) },
+  },
+  cards: {
+    settings: { languages: { en: { path: '/en/preferences' }, ja: { skip: 'not translated yet' } } },
+  },
+}
+```
+
+A language takes the same settings as a column or a card, such as `afterOpen`, `waitFor` and `mask`. The order is: everything, column, language, card, card in that language; the last one wins and steps add up. Only a `baseUrl` of a column goes before the one of a language, because that column is another app. `path` is a function under `languages` and an address under a card.
 
 ### Ignore a few unstable pixels
 
@@ -480,7 +509,7 @@ export default {
 
 - **Keep it small.** One changed letter can be only a few dozen pixels, so a high number hides real changes. Every ignored difference is printed, and `--json` has it as `ignored`. Try `mask` first when you know which part moves.
 - The new screen is always compared with the saved one, so small differences do not add up over time.
-- **AVIF, JPG and lossy WebP follow the same limit.** Compression changes many pixels, so they are not compared directly: while `maxDiffPixels` is set, `capture` keeps the uncompressed screenshots in `.featuremap-cache/` next to the map. Git ignores that folder, it stays on your computer, and you can delete it. Without the original, for example on another computer, a compressed image is taken again unless its fingerprint is the same.
+- **AVIF, JPG and lossy WebP follow the same limit.** Compression changes many pixels, so they are not compared directly: `capture` keeps the uncompressed screenshots in `.featuremap-cache/` next to the map. Git ignores that folder, it stays on your computer, and you can delete it. Without the original, for example on another computer, a compressed image is taken again unless its fingerprint is the same.
 
 ### Where a screenshot came from
 
@@ -496,9 +525,31 @@ Every new image gets a fresh `views.<column>.shot`. It replaces the old one as a
 
 **Update the [pull request comment action](#comment-changed-screens-on-a-pull-request) and other copies of featuremap before you retake.** Versions that do not know `shot` reject the whole map.
 
-**Smaller images:** convert an image that `capture` saved to lossy WebP, AVIF or JPG, change its `image` path in the map and leave `shot` alone. While the screen has the same fingerprint, `capture` reports it as unchanged. An older image without a fingerprint is saved once more first. When the screen does change, WebP is replaced by a lossless WebP, and AVIF or JPG by a new PNG; `capture` names the old file it no longer uses but does not delete it.
-
 **If you replace an image by hand with another picture, delete its `shot`.** Otherwise the old fingerprint can make `capture` treat a lossy image as unchanged.
+
+### Make the images smaller
+
+New screenshots are WebP already. `capture` makes a lossless one and one of quality 0.9, and keeps the smaller. Small text stays sharp; thin colored text can look slightly duller. An unchanged screen is never compressed again. For every pixel as it was, set `imageFormat: 'webp-lossless'`.
+
+For the PNG, JPG and lossless WebP files a map already has, also those you added by hand:
+
+```sh
+featuremap webp featuremap --dry-run             # shows what would get smaller, writes nothing
+featuremap webp featuremap                       # writes the WebP files and changes every path to them
+featuremap webp featuremap --delete-originals    # also deletes the replaced files that nothing uses
+```
+
+```
+✓ shots/home.png → shots/home.webp: 246 KB → 62 KB, 75% smaller, 3 places
+- shots/logo.png: left as it is, WebP would not be smaller
+1 converted: 246 KB → 62 KB, 75% smaller
+```
+
+- It needs only the browser that `capture` uses. `--lossless` keeps every pixel of an opaque image; half-transparent colors may shift by a few steps.
+- Paths change in the cards, the translations and the earlier versions together. Animated images and images on another site stay as they are.
+- The replaced files stay until you pass `--delete-originals`, also in a later run. That needs a Git repository. A file is kept, with the reason, when the map uses it, another file in the repository mentions its name, or it changed after the conversion.
+- The next `capture` knows the converted screens and leaves them alone. `pr-table` does not list a screen that was only converted.
+- AVIF or JPG that you made yourself also works: change the `image` path and leave `shot` alone. When the screen changes, `capture` saves a new WebP and names the old file.
 
 ## Screenshot coverage
 
@@ -522,9 +573,10 @@ screens not captured: 2
 - A **screen** is any card except a guide card (`kind: "guide"`) and a card with `null` in every column. One image in any column makes it captured, if the file is there.
 - A column counts the cards whose `views` have an entry for it that is not `null`: `Web 1/2` means one of two entries has an image. Cards without an entry are `unset` in the JSON. A guide card counts here only when it has an image.
 - An image at an external address counts as captured. It is not downloaded.
+- **Languages:** once a language has its own images, a line such as `ja images: 5/8 · 2 the same as the default` counts them and the screens that still show the default image are listed. Only the columns with an image in that language count. A map with translated texts only says nothing.
 - Low coverage is not an error, so the exit code stays 0.
 
-`--json` adds `coverage`: `cards`, `columns`, `images` (`files` by path, `distinct` by content, `reused`, `missingFiles`), `verification` (from `shot.verification`) and `missing`. `rate` goes from 0 to 1, or is `null` when there are no screens.
+`--json` adds `coverage`: `cards`, `columns`, `images` (`files` by path, `distinct` by content, `reused`, `missingFiles`), `verification` (from `shot.verification`), `missing` and, with images per language, `languages`. `rate` goes from 0 to 1, or is `null` when there are no screens.
 
 ### Screens without a card
 
