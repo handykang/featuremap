@@ -53,11 +53,37 @@ async function pickSeveral({ page }) {
   await page.locator('[data-item="payment"]').click()
 }
 
+async function showInOrder({ page, scene = 1 }) {
+  await page.getByRole('tab', { name: '순서대로' }).click()
+  await page.locator('canvas[data-film-state="ready"]').waitFor()
+  const pause = page.getByRole('button', { name: '일시정지' })
+  if (await pause.isVisible()) await pause.click()
+  await page.getByRole('button', { name: new RegExp(`^${scene}번째 화면`) }).click()
+  await page.getByText(/GIF 약/).waitFor()
+}
+
+async function chooseFilmArea({ page }) {
+  await showInOrder({ page, scene: 4 })
+  await page.getByRole('button', { name: '영역 고치기' }).click()
+  for (let step = 0; step < 15; step += 1) await page.keyboard.press('Shift+ArrowLeft')
+  for (let step = 0; step < 15; step += 1) await page.keyboard.press('Shift+ArrowUp')
+}
+
+async function showInOrderInTheDark({ page }) {
+  await page.getByRole('button', { name: '미리보기 닫기' }).click()
+  await page.getByRole('button', { name: '어두운 테마로 바꾸기' }).click()
+  await page.getByRole('button', { name: '스토리라인 미리보기' }).click()
+  await showInOrder({ page })
+}
+
 export default {
   launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL },
   waitFor: '[data-featuremap-viewer]',
   columns: { desktop: { viewport: { width: 1440, height: 900 } } },
   cards: {
+    'story-film': { afterOpen: showInOrder },
+    'story-film-area': { afterOpen: chooseFilmArea },
+    'story-film-dark': { afterOpen: showInOrderInTheDark },
     'move-handle': { afterOpen: showHandle },
     'move-dragging': { afterOpen: moveRight },
     'move-several': { afterOpen: pickSeveral },

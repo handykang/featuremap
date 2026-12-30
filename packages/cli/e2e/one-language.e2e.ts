@@ -208,7 +208,7 @@ async function open({ language, screen, isReader, isTranslated }: Visit, onTestF
   return { page, words, visit }
 }
 
-const PROPER_NAMES = /\b(?:featuremap|JSON|json|PNG|MD|Git|Figma|Markdown|Apple|Google|Esc|Home|End|UTC|GMT)\b/g
+const PROPER_NAMES = /(?<![A-Za-z])(?:featuremap|JSON|json|PNG|GIF|MP|Shift|MD|Git|Figma|Markdown|Apple|Google|Esc|Home|End|UTC|GMT|MB)(?![A-Za-z])/g
 const FIELD_NAMES_AND_MAP_SOURCE = /^(?:routes|codeRefs|guards|testRefs|".*)$/
 const PLACES_AND_FILES = /\S*[/@]\S*|\S+\.json\b|\bv\d[\d.]*|#SF-\d+/g
 
@@ -233,9 +233,9 @@ async function hoverEverything(page: Page) {
 const LANGUAGES = ['ko', 'en', 'ja'] as const
 
 const LABEL = {
-  ko: { search: '검색', sidebar: '사이드바 열기', markdown: '마크다운 복사', raw: '원본 JSON', earlier: /버전 1의 결과/, storyJson: '지도에 저장할 JSON 복사', tour: '순서대로 보기' },
-  en: { search: 'Search', sidebar: 'Open sidebar', markdown: 'Copy Markdown', raw: 'Raw JSON', earlier: /Result of version 1/, storyJson: 'Copy as JSON to save in the map', tour: 'Take the tour' },
-  ja: { search: '検索', sidebar: 'サイドバーを開く', markdown: 'Markdownをコピー', raw: '元のJSON', earlier: /バージョン 1 の結果/, storyJson: 'マップに保存するJSONをコピー', tour: '順番に見る' },
+  ko: { search: '검색', sidebar: '사이드바 열기', markdown: '마크다운 복사', raw: '원본 JSON', earlier: /버전 1의 결과/, storyJson: '지도에 저장할 JSON 복사', inOrder: '순서대로', editArea: '영역 고치기', tour: '순서대로 보기' },
+  en: { search: 'Search', sidebar: 'Open sidebar', markdown: 'Copy Markdown', raw: 'Raw JSON', earlier: /Result of version 1/, storyJson: 'Copy as JSON to save in the map', inOrder: 'In order', editArea: 'Adjust area', tour: 'Take the tour' },
+  ja: { search: '検索', sidebar: 'サイドバーを開く', markdown: 'Markdownをコピー', raw: '元のJSON', earlier: /バージョン 1 の結果/, storyJson: 'マップに保存するJSONをコピー', inOrder: '順番に', editArea: '範囲を直す', tour: '順番に見る' },
 }
 
 const SCREENS = LANGUAGES.flatMap((language) =>
@@ -262,6 +262,21 @@ it.concurrent.for(SCREENS)('keeps the $width viewer in one language: $language',
     await page.keyboard.type('zzz')
   })
   await visit('?story=full&story=cart', () => press(label.storyJson))
+
+  expect(listForeign(words, language)).toEqual([])
+})
+
+it.concurrent.for(LANGUAGES)('keeps a storyline shown in order in one language: %s', async (language, { expect, onTestFinished }) => {
+  const { page, words, visit } = await open({ language, screen: DESKTOP }, onTestFinished)
+  const label = LABEL[language]
+  await visit('?story=full&story=cart&storyview=1&diff=1.0.0', async () => {
+    await page.getByRole('tab', { name: label.inOrder }).click()
+    await page.getByText(/GIF .*MB/).waitFor()
+  })
+  await visit('?story=full&story=cart&storyview=1', async () => {
+    await page.getByRole('tab', { name: label.inOrder }).click()
+    await page.getByRole('button', { name: label.editArea }).click()
+  })
 
   expect(listForeign(words, language)).toEqual([])
 })

@@ -3,11 +3,11 @@ import { layoutStory, type StoryLayoutInput } from '../../model/story-layout'
 import {
   createMeasure,
   drawStory,
-  loadReadableImage,
+  loadPanelImages,
   loadStoryFonts,
   readStoryTheme,
   sizeOfImage,
-  type LoadedImages,
+  type ImageCache,
 } from '../story-image'
 
 export interface StoryCanvasInput extends Omit<StoryLayoutInput, 'imageSizes' | 'measure'> {
@@ -20,26 +20,6 @@ export type StoryCanvasState =
   | { status: 'ready'; width: number; unreadableCount: number }
   | { status: 'failed' }
 
-type ImageCache = Map<string, Promise<HTMLImageElement | null>>
-
-async function loadPanelImages(
-  { panels, resolveImageUrl }: StoryCanvasInput,
-  cache: ImageCache,
-): Promise<{ images: LoadedImages; unreadableCount: number }> {
-  const paths = [...new Set(panels.flatMap(({ frames }) => frames.flatMap(({ image }) => image ?? [])))]
-  const images = new Map<string, HTMLImageElement>()
-  await Promise.all(
-    paths.map(async (path) => {
-      const url = resolveImageUrl ? resolveImageUrl(path) : path
-      const loading = cache.get(url) ?? loadReadableImage(url)
-      cache.set(url, loading)
-      const image = await loading
-      if (image) images.set(path, image)
-    }),
-  )
-  return { images, unreadableCount: paths.length - images.size }
-}
-
 export function useStoryCanvas(input: StoryCanvasInput): {
   canvasRef: RefObject<HTMLCanvasElement | null>
   state: StoryCanvasState
@@ -51,7 +31,7 @@ export function useStoryCanvas(input: StoryCanvasInput): {
   useEffect(() => {
     let isStale = false
     const draw = async () => {
-      const { images, unreadableCount } = await loadPanelImages(input, imageCache)
+      const { images, unreadableCount } = await loadPanelImages(input.panels, input.resolveImageUrl, imageCache)
       const canvas = canvasRef.current
       const context = canvas?.getContext('2d')
       if (isStale) return

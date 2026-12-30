@@ -387,3 +387,24 @@ it.concurrent('has no handle while cards are picked for a storyline', async ({ e
   expect(await page.locator('[data-gather-bar]').count()).toBe(0)
   expect(await page.locator('[data-story-number="1"]').count()).toBeGreaterThan(0)
 })
+
+it.concurrent('picks moved cards for a storyline and saves it, without moving them again', async ({ expect, onTestFinished }) => {
+  const page = await open('shop', DESKTOP, onTestFinished, '?flow=order')
+  await dragOnto(page, await showGrip(page, 'cart', '장바구니'), itemOf(page, 'cart'), itemOf(page, 'payment'))
+  await expect.poll(() => page.locator('[data-moved-mark]').count()).toBe(2)
+  const moved = await placesOf(page)
+
+  await page.keyboard.press('s')
+  await itemOf(page, 'cart').click()
+  await itemOf(page, 'payment').click()
+  await page.getByRole('button', { name: '미리보기', exact: true }).click()
+  await page.getByRole('tab', { name: '순서대로' }).click()
+  await page.locator('canvas[data-film-state="ready"]').waitFor()
+  const scenes = await page.getByRole('button', { name: /번째 화면/ }).evaluateAll((bars) => bars.map((bar) => bar.getAttribute('aria-label')))
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'GIF 저장' }).click()])
+  await page.getByRole('button', { name: '미리보기 닫기' }).click()
+
+  expect(scenes).toEqual([expect.stringContaining('장바구니'), expect.stringContaining('결제')])
+  expect(download.suggestedFilename()).toMatch(/storyline\.gif$/)
+  expect(await placesOf(page)).toEqual(moved)
+})

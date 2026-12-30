@@ -1,9 +1,10 @@
 import type { Meta } from '@featuremap/schema/browser'
-import { Copy, Download, FileText, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Copy, Download, FileText, X } from 'lucide-react'
+import { Suspense, lazy, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { DELIVERY_TEXT, copyPngOrSave, copyTextOrSave, isImageOpenToEveryone, savePng, type Delivery } from '../lib/deliver'
 import { useStoryCanvas, type StoryCanvasInput } from '../lib/hooks/use-story-canvas'
 import { canvasToPng } from '../lib/story-image'
+import type { ChosenAreas } from '../lib/hooks/use-story-film'
 import { useCoverChoice } from '../lib/cover'
 import { useTheme } from '../lib/theme'
 import { MapText } from '../lib/map-text'
@@ -23,9 +24,11 @@ import {
 } from '../model/storyline'
 import type { VersionViewModel } from '../model/versions'
 import { Drawer } from '../ui/drawer'
-import { Switch } from '../ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
 import { resolveFrame } from './ScreenSurfacePreview'
+import { ExportButton, Option } from './StoryControls'
+
+const StoryFilm = lazy(() => import('./StoryFilm'))
 
 const FALLBACK_ASPECT = { desktop: 1.6, tablet: 0.75, mobile: 0.46 } as const
 const MARKDOWN_SIZE = {
@@ -58,6 +61,8 @@ export function StoryPreview({ open, onOpenChange, ...content }: StoryPreviewPro
     </Drawer>
   )
 }
+
+type StoryLayoutChoice = 'side' | 'sequence'
 
 const tabOf = (columnKey: string | null | undefined) => (columnKey ? `column:${columnKey}` : 'auto')
 
@@ -126,7 +131,8 @@ function StoryPreviewContent({
   const [chosenTab, setChosenTab] = useState(() => tabOf(canvasColumnKey))
   const [isShowingChanges, setIsShowingChanges] = useState(true)
   const [isShowingBefore, setIsShowingBefore] = useState(false)
-  const [message, setMessage] = useState('')
+  const [layout, setLayout] = useState<StoryLayoutChoice>('side')
+  const [chosenAreas, setChosenAreas] = useState<ChosenAreas>(() => new Map())
 
   const columnKey = columns.find(({ key }) => tabOf(key) === chosenTab)?.key ?? null
   const column = steps[0] && pickCover(steps[0].card, meta, { columnKey }).column
@@ -146,17 +152,94 @@ function StoryPreviewContent({
       ),
     [steps, viewModel, meta, columnKey, isShowingChanges, isShowingBefore, targetVersion, baseVersion, t],
   )
+  const fileName = `${heading.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-v${targetVersion}-storyline`
+  const story = { heading, versionLabel, panels, fileName, mode: resolvedTheme, resolveImageUrl }
+
+  return (
+    <>
+      <header className="flex shrink-0 items-start gap-x-4 gap-y-2 border-b border-border px-5 py-3 max-sm:flex-wrap">
+        <h2 className="min-w-0 py-1 text-[16px] font-bold tracking-tight max-sm:flex-1 sm:max-w-2/5"><MapText>{title ?? t('storyline')}</MapText></h2>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 max-sm:order-last max-sm:basis-full sm:flex-1">
+          <Tabs value={layout} onValueChange={setLayout} variant="segment">
+            <TabsList aria-label={t('storyLayout')} className="h-8 rounded-lg bg-muted p-0.5">
+              <TabsTrigger value="side" className="h-7 rounded-md px-2.5 text-xs font-medium">
+                {t('sideBySide')}
+              </TabsTrigger>
+              <TabsTrigger value="sequence" className="h-7 rounded-md px-2.5 text-xs font-medium">
+                {t('inSequence')}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {columns.length > 1 && (
+            <Tabs value={tabOf(columnKey)} onValueChange={setChosenTab} variant="segment">
+              <TabsList aria-label={t('screen')} className="h-8 rounded-lg bg-muted p-0.5">
+                {[{ key: null, label: t('autoColumn') }, ...columns].map(({ key, label }) => (
+                  <TabsTrigger key={tabOf(key)} value={tabOf(key)} className="h-7 rounded-md px-2.5 text-xs font-medium">
+                    <MapText>{label}</MapText>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          )}
+          {hasChanges && (
+            <>
+              <Option label={t('changes')} isOn={isShowingChanges} onChange={setIsShowingChanges} />
+              <Option label={t('beforeAndAfter')} isOn={isShowingBefore} onChange={setIsShowingBefore} />
+            </>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-label={t('closePreview')}
+          onClick={onClose}
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-4" />
+        </button>
+      </header>
+
+      {layout === 'sequence' ? (
+        <Suspense fallback={<div className="flex-1 bg-muted/50" />}>
+          <StoryFilm
+            {...story}
+            fallbackAspect={FALLBACK_ASPECT[frame]}
+            description={describePanels(panels)}
+            chosenAreas={chosenAreas}
+            onChooseAreas={setChosenAreas}
+          />
+        </Suspense>
+      ) : (
+        <StorySheet {...story} frame={frame} storyUrl={storyUrl} />
+      )}
+    </>
+  )
+}
+
+interface StorySheetProps {
+  heading: string
+  versionLabel: string
+  panels: StoryPanel[]
+  frame: keyof typeof FALLBACK_ASPECT
+  fileName: string
+  mode: 'light' | 'dark'
+  storyUrl: string | null
+  resolveImageUrl?: (path: string) => string
+}
+
+function StorySheet({ heading, versionLabel, panels, frame, fileName, mode, storyUrl, resolveImageUrl }: StorySheetProps) {
+  const t = useViewerText()
+  const [message, setMessage] = useState('')
   const canvasInput = useMemo<StoryCanvasInput>(
     () => ({
       heading,
       versionLabel,
       panels,
       fallbackAspect: FALLBACK_ASPECT[frame],
-      mode: resolvedTheme,
+      mode,
       resolveImageUrl,
       label: t,
     }),
-    [heading, versionLabel, panels, frame, resolvedTheme, resolveImageUrl, t],
+    [heading, versionLabel, panels, frame, mode, resolveImageUrl, t],
   )
   const { canvasRef, state } = useStoryCanvas(canvasInput)
 
@@ -165,7 +248,6 @@ function StoryPreviewContent({
   const imageUrls = panels.flatMap(({ frames }) => frames.flatMap(({ image }) => (image ? [imageUrl(image)] : [])))
   const markdownAccess = useMarkdownAccess(imageUrls)
 
-  const fileName = `${heading.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-v${targetVersion}-storyline`
   const readPng = () =>
     canvasRef.current ? canvasToPng(canvasRef.current) : Promise.reject(new Error('Nothing is drawn yet'))
   const report = async (delivery: Promise<Delivery>) => setMessage(t(DELIVERY_TEXT[await delivery]))
@@ -196,35 +278,6 @@ function StoryPreviewContent({
 
   return (
     <>
-      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
-        <h2 className="text-[16px] font-bold tracking-tight"><MapText>{title ?? t('storyline')}</MapText></h2>
-        {columns.length > 1 && (
-          <Tabs value={tabOf(columnKey)} onValueChange={setChosenTab} variant="segment">
-            <TabsList aria-label={t('screen')} className="h-8 rounded-lg bg-muted p-0.5">
-              {[{ key: null, label: t('autoColumn') }, ...columns].map(({ key, label }) => (
-                <TabsTrigger key={tabOf(key)} value={tabOf(key)} className="h-7 rounded-md px-2.5 text-xs font-medium">
-                  <MapText>{label}</MapText>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        )}
-        {hasChanges && (
-          <>
-            <Option label={t('changes')} isOn={isShowingChanges} onChange={setIsShowingChanges} />
-            <Option label={t('beforeAndAfter')} isOn={isShowingBefore} onChange={setIsShowingBefore} />
-          </>
-        )}
-        <button
-          type="button"
-          aria-label={t('closePreview')}
-          onClick={onClose}
-          className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-4" />
-        </button>
-      </header>
-
       <div
         tabIndex={0}
         role="group"
@@ -271,50 +324,5 @@ function StoryPreviewContent({
         </p>
       </footer>
     </>
-  )
-}
-
-function Option({ label, isOn, onChange }: { label: string; isOn: boolean; onChange: (isOn: boolean) => void }) {
-  return (
-    <span className="inline-flex items-center gap-2 text-xs font-medium">
-      <Switch
-        checked={isOn}
-        onCheckedChange={onChange}
-        ariaLabel={label}
-        className="[&_button]:h-4 [&_button]:w-7 [&_button]:px-0.5 [&_button>div]:size-3"
-      />
-      <span aria-hidden>{label}</span>
-    </span>
-  )
-}
-
-function ExportButton({
-  icon: Icon,
-  label,
-  isPrimary = false,
-  isDisabled,
-  onClick,
-}: {
-  icon: LucideIcon
-  label: string
-  isPrimary?: boolean
-  isDisabled: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      disabled={isDisabled}
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-semibold outline-none transition-[background-color,opacity,scale] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.97] disabled:opacity-40',
-        isPrimary
-          ? 'bg-primary text-primary-foreground'
-          : 'border border-border bg-card text-secondary-foreground hover:bg-muted',
-      )}
-    >
-      <Icon className="size-3.5" />
-      {label}
-    </button>
   )
 }
