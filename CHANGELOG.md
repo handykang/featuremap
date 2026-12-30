@@ -8,6 +8,7 @@ These are the versions of the tool: the CLI, the viewer and the library share on
 
 ### Added
 
+- Play a storyline one screen at a time with **In order** in its preview, and save it as a GIF or an MP4 video. The part with content is enlarged, and you can choose it yourself. Nothing leaves your browser. See [Save a storyline as a GIF or a video](README.md#save-a-storyline-as-a-gif-or-a-video).
 - Move cards on the canvas by the handle above a picked card, one or several at a time. The places are kept in your browser only, never in the map file, a shared link or an export, and **Back to the original layout** undoes them. See [Move cards](README.md#move-cards).
 
 ### Changed

@@ -44,7 +44,7 @@ The same JSON feeds the viewer for humans and the CLI for agents. Nothing is cop
 | 🧠 | **Dual-Readable Schema** | One strict document: a visual card for people, `agent` context for AI. Unknown fields are errors, so typos fail fast. |
 | 📁 | **Single-File or Multi-File JSON** | `featuremap.json`, or `featuremap.config.json` + `flows/*.json` + `versions/*.json`. Both load into the same normalized document. |
 | ⏱️ | **First-Class Versioning & Visual Diff** | `featuremap snapshot` / `featuremap diff`, plus a Before/After slider and per-field 5W1H diff in the viewer. |
-| 🎞️ | **Storylines** | Pick screens in order, see them side by side, and paste them into a pull request as one PNG or a Markdown table. |
+| 🎞️ | **Storylines** | Pick screens in order, see them side by side or one after another, and paste them into a pull request as one PNG, a Markdown table, a GIF or a video. |
 | ▶️ | **Flow replay** | Record a real run of your app, watch it move from card to card on the map with every click and typed value, and export it as an mp4. |
 | 🌐 | **One Map, Several Languages** | Translate the texts into Korean, English or Japanese next to the map and switch in the viewer. The CLI tells you what is missing and what changed. |
 | 🎯 | **5W1H Entry Conditions** | `who`, `when`, `where`, `what`, `why`, `how` and `ifBlocked`. Every field is optional: empty means "not verified". |
@@ -807,6 +807,7 @@ Press `S` (or the storyline button next to **Canvas**) and click cards in the or
 - **Preview** shows the screens in a row with their number, title and the condition on each arrow. A dashed arrow means the map has no direct edge between the two cards. Each screen uses the [image its card shows](#which-image-a-card-shows). You can pick one column instead and, with Diff on, mark changes and put the old screen next to the new one.
 - **Copy PNG** puts one image on the clipboard, ready for the GitHub comment box. If the browser refuses, it is saved as a file.
 - **Copy Markdown** writes a table that points at the deployed images, plus a link that reopens the storyline.
+- **In order** plays the screens one after another, and saves them as a GIF or a video. See [Save a storyline as a GIF or a video](#save-a-storyline-as-a-gif-or-a-video).
 
 The picks live in the URL, so **Copy link** shares them too.
 
@@ -815,6 +816,16 @@ Limits:
 - Markdown needs images that anyone can open. On `localhost`, private addresses or images behind a sign-in, use the PNG. A public-looking host that only opens on a VPN cannot be detected.
 - Markdown points at the image address, not at a copy. If a later deployment replaces the file at the same address, the picture in the old pull request changes with it. The table names the version, but only the PNG is frozen. To keep Markdown stable, put the version in the file name (`login-v1.1.webp`).
 - Images on another site appear in the PNG only if that site allows it (CORS). Otherwise the card says "Image unavailable".
+
+### Save a storyline as a GIF or a video
+
+Choose **In order** at the top of the preview. Each screen is shown large with its number and title, and the condition on the arrow appears just before the next one. Press a bar below the picture to jump to a screen. If your system asks for less motion, it waits for you to press **Play**.
+
+- **Zoom to content** is on at first. It leaves out the empty background and enlarges the part with content, such as a dialog. When that part is not clear, as in a photo or a full page, the whole screen stays. **Adjust area** lets you choose the part yourself. Your choice lasts until you close the preview and is never written to the map.
+- **Save GIF** works in every browser and can be pasted into a pull request. The estimated size is shown next to the button.
+- **Save video** writes an MP4 (H.264), which chat and slide apps open. If the browser cannot encode H.264, the button is off and the GIF is suggested.
+
+Everything is made in your browser, and no picture is sent anywhere. It also works offline in a [single file](#send-the-map-as-one-file). The file shows the same as the preview, including the speed, the theme and before / after. Photos make a GIF much larger; a video is often the better choice for them.
 
 ## Saved storylines
 
