@@ -187,6 +187,17 @@ When some cards are out of view, a minimap appears at the bottom right. It folds
 
 Connections turn at right angles. Pass `edgeStyle="curved"` for curves instead.
 
+### Move cards
+
+Pick a card, or point at it with a mouse, and drag the handle above it. On a phone, press and hold a card to pick it without opening its details. Dragging the card itself moves the map.
+
+- A card goes to a cell of the grid, up to one row or column outside the flow. Cards already there take the places that were left. The lines are drawn again.
+- To move several cards of one flow, press the button next to the handle and tap the others, `Shift`+click them, or `Shift`+drag over an empty area.
+- With the keyboard: `Enter` or `Space` on the handle, then the arrow keys, `Enter` to drop and `Esc` to cancel.
+- A [reused flow](#reuse-a-flow-inside-another-flow) moves as one piece.
+
+The places are saved **only in this browser**, for each map. The map file, links, exports and the order of the list do not change. **Back to the original layout** appears next to the toolbar when something was moved; it resets the flow you are looking at, or every flow when all are shown.
+
 ## CLI reference
 
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.

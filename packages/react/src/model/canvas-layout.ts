@@ -1,8 +1,21 @@
 import type { Card, EdgeChange, Flow, FlowUse } from '@featuremap/schema/browser'
 import { drawGrid } from './board-drawing'
-import { connectItems, gridMetrics, listFlowEdges, placeOnGrid, planRoomyBoard, turnSize, type Board, type Grid } from './board-plan'
+import {
+  arrangedOrigin,
+  connectItems,
+  GRID_START,
+  gridMetrics,
+  listFlowEdges,
+  placeOnGrid,
+  planRoomyBoard,
+  turnSize,
+  type Board,
+  type CellById,
+  type Grid,
+} from './board-plan'
 import { WIDE_CARD, type CardShape } from './card-shape'
 import { placeLabels, type LabelSide } from './label-room'
+import type { LaneCells } from './lane-cells'
 import { LABEL_LINES, measureLabel, textWidth, TIGHT_LABEL_LINES } from './label-text'
 import type { Rect, Size } from './minimap'
 import { giveNamesRoom } from './name-room'
@@ -69,7 +82,10 @@ export interface CanvasLayout {
   nodes: PositionedCard[]
   uses: PositionedUse[]
   edges: PositionedEdge[]
+  cells: LaneCells[]
 }
+
+const NOTHING_ARRANGED: ReadonlyMap<string, CellById> = new Map()
 
 export function computeCanvasLayout(
   flows: Flow[],
@@ -79,22 +95,24 @@ export function computeCanvasLayout(
   direction: FlowDirection = 'sideways',
   area?: Size,
   sources: readonly Flow[] = flows,
+  arranged: ReadonlyMap<string, CellById> = NOTHING_ARRANGED,
 ): CanvasLayout {
   if (flows.length === 0) {
-    return { width: 960, height: 540, lanes: [], nodes: [], uses: [], edges: [] }
+    return { width: 960, height: 540, lanes: [], nodes: [], uses: [], edges: [], cells: [] }
   }
 
   const isDownward = direction === 'downward'
   const bundles = new Map<string, ReusedBundle>()
-  const items = flows.flatMap((flow, lane) =>
-    placeOnGrid(flow, lane, (use) => {
+  const items = flows.flatMap((flow, lane) => {
+    const measureUse = (use: FlowUse) => {
       const source = sources.find(({ id }) => id === use.flow)
       if (!source) return undefined
       const bundle = layoutReusedFlow(use, source, { sources, shape, direction, hasRoutes: edgeStyle !== 'curved' })
       bundles.set(cardKey(flow.id, use.id), bundle)
       return { source, size: turnSize(bundle, direction) }
-    }),
-  )
+    }
+    return placeOnGrid(flow, lane, measureUse, arranged.get(flow.id))
+  })
   const flowEdges = flows.flatMap((flow) => listFlowEdges(flow, edgeChangesByKey))
   const grid: Grid = {
     flows,
@@ -103,6 +121,12 @@ export function computeCanvasLayout(
     metrics: gridMetrics(shape, direction),
     direction,
     hasRoutes: edgeStyle !== 'curved',
+    arrangedOrigins: new Map(
+      flows.flatMap((flow, lane) => {
+        const cells = arranged.get(flow.id)
+        return cells ? [[lane, arrangedOrigin(flow, cells)] as const] : []
+      }),
+    ),
   }
   const roomy = planRoomyBoard(grid, LABEL_LINES)
   const usual = isDownward ? planRoomyBoard(grid, TIGHT_LABEL_LINES) : roomy
@@ -117,8 +141,8 @@ function countNames(grid: Grid, board: Board, scale: number): number {
 }
 
 function drawBoard(grid: Grid, board: Board, bundles: ReadonlyMap<string, ReusedBundle>, wantedScale?: number): CanvasLayout {
-  const { flows, items, edges } = grid
-  const { labels } = board
+  const { flows, items, edges, direction, arrangedOrigins } = grid
+  const { labels, rows } = board
   const drawing = drawGrid(grid, board)
   const lanes = flows.map(
     (flow, lane): PositionedLane => ({
@@ -141,6 +165,13 @@ function drawBoard(grid: Grid, board: Board, bundles: ReadonlyMap<string, Reused
     width: drawing.width,
     height: drawing.height,
     lanes,
+    cells: flows.map(({ id }, lane) => ({
+      flowId: id,
+      origin: arrangedOrigins?.get(lane) ?? GRID_START,
+      ...drawing.axes[lane]!,
+      isDownward: direction === 'downward',
+      isStaggered: rows.isStaggered(lane),
+    })),
     nodes: items.flatMap((item, index) =>
       item.kind === 'card'
         ? [{ flowId: item.flow.id, flowTitle: item.flow.title, card: item.card, col: item.col, ...drawing.items[index]! }]

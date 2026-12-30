@@ -36,6 +36,7 @@ export interface CanvasNavigatorProps {
   onZoomIn: () => void
   onZoomOut: () => void
   onZoomTo: (zoom: number) => void
+  children?: ReactNode
 }
 
 export function CanvasNavigator({
@@ -53,6 +54,7 @@ export function CanvasNavigator({
   onZoomIn,
   onZoomOut,
   onZoomTo,
+  children,
 }: CanvasNavigatorProps): ReactNode {
   const t = useViewerText()
   const isReader = useIsReader()
@@ -66,7 +68,7 @@ export function CanvasNavigator({
   return (
     <div
       data-canvas-ui="true"
-      className="pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center @min-[900px]:inset-x-[232px]"
+      className="pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center gap-2 @min-[900px]:inset-x-[232px]"
     >
       <div
         role="toolbar"
@@ -122,6 +124,7 @@ export function CanvasNavigator({
           <BarButton icon={Plus} label={t('zoomIn')} hint="+" onClick={onZoomIn} />
         </div>
       </div>
+      {children}
     </div>
   )
 }

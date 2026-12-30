@@ -16,6 +16,11 @@ Maps that do not reuse a flow need no edits and look the same.
 
 - Reuse a flow inside another flow with `uses`, instead of copying its cards. The map shows it as a framed group of smaller cards, and an edit to the source flow shows at every place. See [Reuse a flow inside another flow](README.md#reuse-a-flow-inside-another-flow).
 - `build --flow <id>` also includes the flows that the chosen flow reuses, and prints their names.
+- Move cards on the canvas by the handle above a picked card, one or several at a time. The places are kept in your browser only, never in the map file, a shared link or an export, and **Back to the original layout** undoes them. See [Move cards](README.md#move-cards).
+
+### Changed
+
+- Dragging a card itself now moves the map, as it already did in reader mode.
 
 ## 0.6.0 (2026-12-30)
 

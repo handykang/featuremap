@@ -18,7 +18,7 @@ const WORDS = {
 }
 const SHOTS = ['list-web.svg', 'detail-web.svg', 'pay-web.svg']
 
-const CARDS_IN_FLOWS = { 5: [5], 8: [8], 14: [14], 22: [12, 10], 47: [12, 10, 9, 8, 8] }
+const CARDS_IN_FLOWS = { 5: [5], 8: [8], 14: [14], 22: [12, 10], 47: [12, 10, 9, 8, 8], 60: [20, 12, 10, 9, 9] }
 
 function linksOf(cardCount) {
   const links = []

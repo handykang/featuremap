@@ -37,6 +37,7 @@ export interface GridMetrics {
 export interface LaneGrid {
   cols: number
   rows: number
+  isEven?: boolean
 }
 
 export interface EdgePlanInput {
@@ -65,6 +66,7 @@ export interface RowPlan {
   rowY: (lane: number, row: number) => number
   rowHeight: (lane: number, row: number) => number
   rowsHeight: (lane: number) => number
+  isStaggered: (lane: number) => boolean
   bandTracks: (band: number) => TrackPlan
 }
 
@@ -267,11 +269,11 @@ export function planRows(
     }
   }
 
-  const lanePlans = lanes.map(({ rows }, lane) => {
+  const lanePlans = lanes.map(({ rows, isEven = false }, lane) => {
     const rowStarts: number[] = []
     const channels: TracedChannel[] = []
     const own = cards.filter((card) => card.lane === lane)
-    const isInterleaved = canInterleaveRows(lane, columns.routes) && own.every(({ size }) => size === undefined)
+    const isInterleaved = !isEven && canInterleaveRows(lane, columns.routes) && own.every(({ size }) => size === undefined)
     const rowHeights = Array.from({ length: rows }, (_, row) => {
       const heights = own.filter((card) => card.row === row).map((card) => sizeOnGrid(card, metrics).height)
       return heights.length > 0 ? Math.max(...heights) : metrics.nodeHeight
@@ -279,6 +281,7 @@ export function planRows(
     const colsInRow = (row: number) =>
       new Set(own.filter((card) => card.row === row).map(({ col }) => col))
     let y = 0
+    let isStaggered = false
     for (let row = 0; row < rows; row += 1) {
       const key = channelKey(lane, row)
       const tracks = runs.plan(key)
@@ -295,10 +298,11 @@ export function planRows(
       channels.push({ gap, tracks })
       const rowHeight = at(rowHeights, row)
       const bottom = y + rowHeight + gap.size
-      if (isLast) return { rowStarts, rowHeights, channels, height: Math.max(...rowStarts) + rowHeight + gap.size }
+      if (isLast) return { rowStarts, rowHeights, channels, isStaggered, height: Math.max(...rowStarts) + rowHeight + gap.size }
       y = isInterleaved ? nextRowStart(row + 1, rowStarts, channels, colsInRow, metrics.nodeHeight) : bottom
+      isStaggered ||= y < bottom
     }
-    return { rowStarts, rowHeights, channels, height: y }
+    return { rowStarts, rowHeights, channels, isStaggered, height: y }
   })
 
   return {
@@ -306,6 +310,7 @@ export function planRows(
     rowY: (lane, row) => at(at(lanePlans, lane).rowStarts, row),
     rowHeight: (lane, row) => at(at(lanePlans, lane).rowHeights, row),
     rowsHeight: (lane) => at(lanePlans, lane).height,
+    isStaggered: (lane) => at(lanePlans, lane).isStaggered,
     bandTracks: (band) => bandRuns.plan(`${band}`),
   }
 }
