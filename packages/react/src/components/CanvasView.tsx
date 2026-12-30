@@ -16,6 +16,7 @@ import {
   dotGapOnScreen,
   findCenterSpot,
   frameFromStart,
+  showItem,
   frameRect,
   keepSpotCentered,
   zoomAt,
@@ -32,7 +33,7 @@ import {
   type PositionedCard,
 } from '../model/canvas-layout'
 import { acceptsCanvasShortcut, resolveCanvasShortcut, type CanvasShortcut } from '../model/canvas-shortcuts'
-import { chooseCardShape, enlargeImages } from '../model/card-shape'
+import { chooseCardShape, resizeImages, widthForNames, type CardShape } from '../model/card-shape'
 import { labelScaleAt } from '../model/label-size'
 import {
   hasVisibleCard,
@@ -298,8 +299,8 @@ export function CanvasView({
     [flows, meta, coverChoice, areChecksShown],
   )
   const { imagePercent } = useViewSettings()
-  const enlargedShape = useMemo(
-    () => enlargeImages(cardShape, flows.flatMap((flow) => flow.cards), meta, coverChoice, imagePercent / 100),
+  const resizedShape = useMemo(
+    () => resizeImages(cardShape, flows.flatMap((flow) => flow.cards), meta, coverChoice, imagePercent / 100),
     [cardShape, flows, meta, coverChoice, imagePercent],
   )
   const settledStage = useSettledStage(stageSize)
@@ -317,11 +318,17 @@ export function CanvasView({
     const redrawn = moving?.isRedrawn ? places.byFlow.get(moving.flowId) : undefined
     return redrawn ? new Map([...places.arranged, [redrawn.flowId, redrawn.current] as const]) : places.arranged
   }, [places.byFlow, places.arranged, moving])
-  const plan = useMemo(
-    () => planCanvas({ flows, edgeChangesByKey: visibleEdgeChanges, edgeStyle, shape: cardShape, direction, area: nameArea, sources: useSources, arranged }),
-    [flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea, useSources, arranged],
+  const planAt = useCallback(
+    (shape: CardShape) => planCanvas({ flows, edgeChangesByKey: visibleEdgeChanges, edgeStyle, shape, direction, area: nameArea, sources: useSources, arranged }),
+    [flows, visibleEdgeChanges, edgeStyle, direction, nameArea, useSources, arranged],
   )
-  const layout = useMemo(() => drawCanvas(plan, enlargedShape), [plan, enlargedShape])
+  const usualPlan = useMemo(() => planAt(cardShape), [planAt, cardShape])
+  const plannedWidth = widthForNames(cardShape, resizedShape, direction)
+  const plan = useMemo(
+    () => (plannedWidth === cardShape.width ? usualPlan : planAt({ ...cardShape, width: plannedWidth })),
+    [usualPlan, planAt, cardShape, plannedWidth],
+  )
+  const layout = useMemo(() => drawCanvas(plan, resizedShape), [plan, resizedShape])
   const cards = useMemo(
     () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),
     [layout, visibleChanges, isDiffEnabled],
@@ -406,24 +413,38 @@ export function CanvasView({
 
   const frameAll = () => frameArea(computeContentBounds(layout.lanes, layout))
 
-  const usualSizeLayout = () => (enlargedShape === cardShape ? layout : drawCanvas(plan))
+  const usualSizeLayout = () => (resizedShape === cardShape ? layout : drawCanvas(usualPlan))
 
   const areaOf = (flowId: string | null, shown: CanvasLayout): Rect =>
     shown.lanes.find((lane) => lane.flowId === flowId) ?? computeContentBounds(shown.lanes, shown)
 
-  const frameAtUsualZoom = (area: Rect, zoom: number) => frameFromStart(area, zoom, { stage: stageSize, insets })
+  const firstNodeOf = (flowId: string | null) => layout.nodes.find((node) => flowId === null || node.flowId === flowId)
+
+  const showFirst = (opened: CanvasCamera, flowId: string | null): CanvasCamera => {
+    const first = firstNodeOf(flowId)
+    return first && resizedShape !== cardShape ? showItem(opened, first, { stage: stageSize, insets }) : opened
+  }
+
+  const frameAtUsualZoom = (area: Rect, zoom: number, flowId: string | null) =>
+    showFirst(frameFromStart(area, zoom, { stage: stageSize, insets }), flowId)
 
   const frameStart = (flowId: string | null): CanvasCamera => {
     const area = areaOf(flowId, layout)
-    const first = layout.nodes.find((node) => flowId === null || node.flowId === flowId)
-    const whole = enlargedShape === cardShape ? frameArea(area) : frameAtUsualZoom(area, frameArea(areaOf(flowId, usualSizeLayout())).zoom)
+    const first = firstNodeOf(flowId)
+    const whole = resizedShape === cardShape ? frameArea(area) : frameAtUsualZoom(area, frameArea(areaOf(flowId, usualSizeLayout())).zoom, flowId)
     const isReadable = !isReader || stageSize.width >= PHONE_MAX_STAGE_WIDTH || whole.zoom >= READER_READABLE_ZOOM
     if (isReadable || !first) return whole
     const middle = (insets.top + stageSize.height - insets.bottom) / 2
+    const [atMiddle, atAreaTop, atCardTop] = [
+      middle - (first.y + first.height / 2) * PHONE_START_ZOOM,
+      insets.top - area.y * PHONE_START_ZOOM,
+      insets.top - first.y * PHONE_START_ZOOM,
+    ]
+    const y = Math.min(atMiddle, atAreaTop)
     return {
       zoom: PHONE_START_ZOOM,
       x: insets.left - first.x * PHONE_START_ZOOM,
-      y: Math.min(middle - (first.y + first.height / 2) * PHONE_START_ZOOM, insets.top - area.y * PHONE_START_ZOOM),
+      y: resizedShape === cardShape ? y : Math.max(atCardTop, y),
     }
   }
 
@@ -434,8 +455,8 @@ export function CanvasView({
     const bounds = computeContentBounds(layout.lanes, layout)
     const usualBounds = areaOf(null, usualSizeLayout())
     const { kind, zoom } = chooseOpeningView(usualBounds, areaInside(stageSize, insets), cardShape.width, direction)
-    if (kind === 'whole') return enlargedShape === cardShape ? frameAll() : frameAtUsualZoom(bounds, zoom)
-    return { zoom, x: insets.left - bounds.x * zoom, y: insets.top - bounds.y * zoom }
+    if (kind === 'whole') return resizedShape === cardShape ? frameAll() : frameAtUsualZoom(bounds, zoom, null)
+    return showFirst({ zoom, x: insets.left - bounds.x * zoom, y: insets.top - bounds.y * zoom }, null)
   }
 
   const pickCard = (index: number) => {

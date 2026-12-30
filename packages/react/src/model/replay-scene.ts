@@ -43,6 +43,7 @@ export const SCREEN_GAP = 16
 const CARD_ZOOM = 0.7
 const NARROW_CARD_ZOOM = 0.45
 const SMALLEST_CARD_ZOOM = 0.35
+const TALLEST_USUAL_CARD = 280
 const CARDS_ROOM = 190
 const NARROW_CARDS_ROOM = 120
 const NEXT_ROW_REACH = 2.3
@@ -93,7 +94,8 @@ export function frameReplay({ replay, stops }: ReplayTrack, stage: Size): Replay
   const isNarrow = stage.width < WIDE_STAGE
   const reach = Math.max(1, reachBelow(stops))
   const fitting = (isNarrow ? NARROW_CARDS_ROOM : CARDS_ROOM) / reach
-  const cardZoom = Math.min(isNarrow ? NARROW_CARD_ZOOM : CARD_ZOOM, Math.max(SMALLEST_CARD_ZOOM, fitting))
+  const smallestZoom = SMALLEST_CARD_ZOOM * Math.min(1, TALLEST_USUAL_CARD / Math.max(1, stops[0]?.height ?? 1))
+  const cardZoom = Math.min(isNarrow ? NARROW_CARD_ZOOM : CARD_ZOOM, Math.max(smallestZoom, fitting))
   const cardHeight = reach * cardZoom
   const usableHeight = stage.height - STAGE_MARGIN - barRoom(stage)
   const roomForVideo = usableHeight - SCREEN_HEADER_HEIGHT - SCREEN_GAP - cardHeight

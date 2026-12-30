@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureMapViewer, type FeatureMapViewerProps } from '../src/components/FeatureMapViewer'
 import { parseViewerLink, toViewerDefaults, type ViewerLinkState } from '../src/model/deep-link'
+import { nearestImageStop } from '../src/model/view-settings'
 import { installBrowserShims } from './browser-shims'
 import { makeReplayDocument } from './replay-fixture'
 
@@ -49,7 +50,8 @@ const openPanel = () => {
   fireEvent.click(gear())
   return panel()
 }
-const setSize = (percent: number) => fireEvent.change(panel().getByRole('slider', { name: 'Image size' }), { target: { value: String(percent) } })
+const slider = () => panel().getByRole('slider', { name: 'Image size' })
+const setSize = (percent: number) => fireEvent.change(slider(), { target: { value: String(nearestImageStop(percent)) } })
 const turn = (name: RegExp) => fireEvent.click(panel().getByRole('switch', { name }))
 const choose = (group: string, name: string) => fireEvent.click(within(panel().getByRole('tablist', { name: group })).getByRole('tab', { name }))
 const cardOf = (id: string) => document.querySelector<HTMLElement>(`[data-item="${id}"]`)!
@@ -77,9 +79,41 @@ describe('image size', () => {
     openPanel()
     const before = [world(), cardOf('list').style.left]
 
-    for (const percent of [120, 165, 200, 140, 100]) setSize(percent)
+    for (const percent of [120, 50, 400, 140, 100]) setSize(percent)
 
     expect([world(), cardOf('list').style.left]).toEqual(before)
+  })
+
+  it('is read out as a percentage, also a saved one between two stops', () => {
+    save({ imagePercent: 185 })
+    show()
+    openPanel()
+    expect(slider()).toHaveAttribute('aria-valuetext', '185%')
+    expect(slider()).toHaveValue(String(nearestImageStop(185)))
+    setSize(50)
+    expect(slider()).toHaveAttribute('aria-valuetext', '50%')
+  })
+
+  it.each([
+    [205, 100],
+    [195, 100],
+    [230, 120],
+  ])('stops easily at 100%% while dragging: %d px', (clientX, percent) => {
+    show()
+    openPanel()
+    vi.spyOn(slider(), 'getBoundingClientRect').mockReturnValue(new DOMRect(90, 0, 320, 24))
+    fireEvent.pointerDown(slider(), { clientX: 400, buttons: 1 })
+    setSize(400)
+    fireEvent.pointerMove(slider(), { clientX, buttons: 1 })
+    setSize(percent === 100 ? 110 : percent)
+    expect(slider()).toHaveAttribute('aria-valuetext', `${percent}%`)
+  })
+
+  it('reaches the stops next to 100% with the keyboard', () => {
+    show()
+    openPanel()
+    setSize(110)
+    expect(slider()).toHaveAttribute('aria-valuetext', '110%')
   })
 
   it('stays after the page is opened again', () => {

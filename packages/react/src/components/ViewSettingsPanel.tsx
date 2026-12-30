@@ -8,7 +8,7 @@ import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useIsReader } from '../lib/reader'
 import { cn } from '../lib/utils'
 import { useViewSettingsControls } from '../lib/view-settings'
-import { IMAGE_PERCENT, type ImageFit, type OpeningViewSetting } from '../model/view-settings'
+import { IMAGE_PERCENT_MARKS, IMAGE_PERCENT_STOPS, nearestImageStop, USUAL_IMAGE_STOP, type ImageFit, type OpeningViewSetting } from '../model/view-settings'
 import type { Language, ViewerTextKey } from '../model/viewer-text'
 import { RangeSlider } from '../ui/range-slider'
 import { Switch } from '../ui/switch'
@@ -19,8 +19,8 @@ import { LanguageSelect } from './LanguageSelect'
 const IMAGE_FITS: ReadonlyArray<Option<ImageFit>> = [['auto', 'fitAuto'], ['fill', 'fitFill']]
 const THEMES: ReadonlyArray<Option<ThemeSetting>> = [['light', 'themeLight'], ['dark', 'themeDark'], ['system', 'themeDevice']]
 const OPENING_VIEWS: ReadonlyArray<Option<OpeningViewSetting>> = [['canvas', 'canvas'], ['list', 'list']]
-const { smallest, largest, step } = IMAGE_PERCENT
-const SCALE_MARKS = [smallest, (smallest + largest) / 2, largest]
+const LAST_IMAGE_STOP = IMAGE_PERCENT_STOPS.length - 1
+const IMAGE_SIZE_MARKS = IMAGE_PERCENT_MARKS.map((percent) => ({ at: nearestImageStop(percent), label: `${percent}%` }))
 
 type Option<T extends string> = readonly [value: T, label: ViewerTextKey]
 
@@ -109,20 +109,15 @@ export function ViewSettingsPanel({ buttonRef, languages, language, defaultLangu
               <span className="font-semibold text-primary tabular-nums dark:text-(--fm-current)">{settings.imagePercent}%</span>
             </div>
             <RangeSlider
-              value={settings.imagePercent}
-              min={smallest}
-              max={largest}
-              step={step}
+              value={nearestImageStop(settings.imagePercent)}
+              max={LAST_IMAGE_STOP}
+              restingValue={USUAL_IMAGE_STOP}
+              marks={IMAGE_SIZE_MARKS}
               ariaLabel={t('imageSize')}
               valueText={`${settings.imagePercent}%`}
-              onChange={(imagePercent) => change({ imagePercent })}
+              onChange={(stop) => change({ imagePercent: IMAGE_PERCENT_STOPS[stop] })}
               className="mt-1"
             />
-            <div aria-hidden className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
-              {SCALE_MARKS.map((mark) => (
-                <span key={mark}>{mark}%</span>
-              ))}
-            </div>
           </div>
           <Row label={t('imageFit')} hint={t('fitAutoHint')}>
             <Choice label={t('imageFit')} value={settings.imageFit} options={IMAGE_FITS} onChange={(imageFit) => change({ imageFit })} />

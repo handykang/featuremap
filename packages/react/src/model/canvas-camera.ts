@@ -61,6 +61,22 @@ export function frameFromStart(rect: Rect, zoom: number, { stage, insets }: Omit
   }
 }
 
+const SHARE_OF_ROOM_TO_SHOW = 0.75
+
+export function showItem(camera: CanvasCamera, item: Rect, { stage, insets }: Omit<CameraFrame, 'maxZoom'>): CanvasCamera {
+  const place = (at: number, start: number, length: number, from: number, to: number) => {
+    const [itemStart, itemEnd] = [at + start * camera.zoom, at + (start + length) * camera.zoom]
+    const shown = Math.min(itemEnd, to) - Math.max(itemStart, from)
+    const isShown = shown >= Math.min(length * camera.zoom, (to - from) * SHARE_OF_ROOM_TO_SHOW)
+    return isShown ? at : from - start * camera.zoom
+  }
+  return {
+    zoom: camera.zoom,
+    x: place(camera.x, item.x, item.width, insets.left, stage.width - insets.right),
+    y: place(camera.y, item.y, item.height, insets.top, stage.height - insets.bottom),
+  }
+}
+
 export interface CenterSpot {
   key: string
   across: AxisSpot

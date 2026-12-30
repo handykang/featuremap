@@ -11,16 +11,33 @@ export interface ViewSettings {
   isMotionReduced: boolean
 }
 
-export const IMAGE_PERCENT = { smallest: 100, largest: 200, step: 5 } as const
+const IMAGE_PERCENT = { smallest: 50, usual: 100, largest: 400 } as const
+export const IMAGE_PERCENT_MARKS = [50, 100, 200, 400] as const
+const STOPS_BETWEEN_MARKS = 10
+
+export const IMAGE_PERCENT_STOPS: readonly number[] = [
+  ...IMAGE_PERCENT_MARKS.slice(0, -1).flatMap((mark) => Array.from({ length: STOPS_BETWEEN_MARKS }, (_, stop) => mark + (mark * stop) / STOPS_BETWEEN_MARKS)),
+  IMAGE_PERCENT.largest,
+]
+export const USUAL_IMAGE_STOP = IMAGE_PERCENT_STOPS.indexOf(IMAGE_PERCENT.usual)
+
+export function nearestImageStop(percent: number): number {
+  const distances = IMAGE_PERCENT_STOPS.map((stop) => Math.abs(stop - percent))
+  return distances.indexOf(Math.min(...distances))
+}
 
 export const DEFAULT_VIEW_SETTINGS: ViewSettings = {
-  imagePercent: IMAGE_PERCENT.smallest,
+  imagePercent: IMAGE_PERCENT.usual,
   imageFit: 'auto',
   areCodesShown: true,
   areWhoAndRouteShown: true,
   areLineNamesShown: true,
   openingView: 'canvas',
   isMotionReduced: false,
+}
+
+export function isImageShrunk({ imagePercent }: ViewSettings): boolean {
+  return imagePercent < IMAGE_PERCENT.usual
 }
 
 export const READER_SETTINGS = ['imagePercent', 'imageFit', 'areLineNamesShown', 'isMotionReduced'] as const satisfies ReadonlyArray<keyof ViewSettings>

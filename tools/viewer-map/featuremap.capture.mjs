@@ -81,9 +81,9 @@ async function openSettings({ page }) {
   await page.getByRole('dialog', { name: '보기 설정' }).waitFor()
 }
 
-async function enlargeImages({ page }) {
+const pickImageStop = (stop) => async ({ page }) => {
   await openSettings({ page })
-  await page.getByRole('slider', { name: '이미지 크기' }).fill('150')
+  await page.getByRole('slider', { name: '이미지 크기' }).fill(stop)
 }
 
 export default {
@@ -92,7 +92,8 @@ export default {
   columns: { desktop: { viewport: { width: 1440, height: 900 } } },
   cards: {
     'view-settings': { afterOpen: openSettings },
-    'view-settings-large': { afterOpen: enlargeImages },
+    'view-settings-large': { afterOpen: pickImageStop('20') },
+    'view-settings-small': { afterOpen: pickImageStop('0') },
     'story-film': { afterOpen: showInOrder },
     'story-film-area': { afterOpen: chooseFilmArea },
     'story-film-dark': { afterOpen: showInOrderInTheDark },
