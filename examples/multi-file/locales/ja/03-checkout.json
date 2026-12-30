@@ -8,12 +8,25 @@
         "cart": {
           "payment": {
             "Checkout": "購入手続き"
+          },
+          "sign-in": {
+            "Not signed in": "未ログイン"
           }
         },
         "payment": {
           "order-complete": {
             "Payment succeeded": "支払い成功"
           }
+        },
+        "sign-in": {
+          "payment": {
+            "Signed in": "ログイン済み"
+          }
+        }
+      },
+      "uses": {
+        "sign-in": {
+          "subtitle": "未ログインの方のみ。会員はスキップします"
         }
       }
     }
@@ -140,6 +153,10 @@
     "cards.order-complete.conditions.ifBlocked": {
       "text": "Opening the URL without a paid order redirects to /orders.",
       "fingerprint": "b195118980b4"
+    },
+    "flows.checkout.uses.sign-in.subtitle": {
+      "text": "Only for guests; members skip it",
+      "fingerprint": "6075ae324cc9"
     }
   }
 }

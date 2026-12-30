@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { loadChecks, loadFeatureMap } from '@featuremap/schema'
 import { leaveOutNewScreens, readEarlierMap } from '../../../tools/viewer-map/earlier-screens.mjs'
+import { writeReusedMap } from '../../../tools/viewer-map/sample/reused-map.mjs'
 import { writeTranslatedMap } from '../../../tools/viewer-map/sample/translated-map.mjs'
 import { loadBundle } from '../src/bundle.js'
 import { loadCaptureConfig } from '../src/capture/config.js'
@@ -64,6 +65,15 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
       'language-detail desktop',
       'reader-language desktop',
       'reader-language phone',
+      'reused-flow desktop',
+      'reused-flow phone',
+      'reused-all desktop',
+      'reused-all phone',
+      'reused-source desktop',
+      'reused-source phone',
+      'reused-detail desktop',
+      'reused-list desktop',
+      'reused-list phone',
     ])
   })
 
@@ -81,6 +91,12 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
     const { stderr, code } = await validate(map)
 
     expect({ stderr, code }).toEqual({ stderr: '', code: 0 })
+  })
+
+  it.each([1, 3, 8])('has a valid map that reuses a flow of %i cards', async (signUpCards) => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'featuremap-reused-'))
+
+    await expect(validate(await writeReusedMap(path.join(folder, 'map'), { signUpCards }))).resolves.toMatchObject({ stderr: '', code: 0 })
   })
 
   it('has checks that fit the sample map', async () => {

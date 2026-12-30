@@ -582,6 +582,129 @@
               "packages/react/src/components/ReaderBar.tsx"
             ]
           }
+        },
+        {
+          "id": "reused-flow",
+          "title": "다시 쓴 흐름",
+          "subtitle": "주문하기 안의 회원가입",
+          "position": {
+            "col": 0,
+            "row": 6
+          },
+          "views": {
+            "desktop": {
+              "path": "/?flow=order"
+            },
+            "phone": {
+              "path": "/?flow=order"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ReusedFlowGroup.tsx",
+              "packages/react/src/components/ReusedMark.tsx",
+              "packages/react/src/model/reused-flow.ts",
+              "packages/react/src/model/board-plan.ts",
+              "packages/react/src/model/board-drawing.ts",
+              "packages/schema/src/uses.ts"
+            ]
+          }
+        },
+        {
+          "id": "reused-all",
+          "title": "전체 흐름과 다시 쓴 흐름",
+          "subtitle": "같은 흐름을 여러 곳에서 씀",
+          "position": {
+            "col": 1,
+            "row": 6
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ReusedFlowGroup.tsx",
+              "packages/react/src/components/ReusedMark.tsx",
+              "packages/react/src/model/reused-flow.ts",
+              "packages/react/src/model/board-plan.ts",
+              "packages/react/src/model/board-drawing.ts",
+              "packages/schema/src/uses.ts"
+            ]
+          }
+        },
+        {
+          "id": "reused-source",
+          "title": "원본 흐름의 쓰이는 곳",
+          "subtitle": "회원가입을 쓰는 흐름 목록",
+          "position": {
+            "col": 2,
+            "row": 6
+          },
+          "views": {
+            "desktop": {
+              "path": "/?flow=sign-up"
+            },
+            "phone": {
+              "path": "/?flow=sign-up"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/UsedIn.tsx",
+              "packages/react/src/model/reader.ts",
+              "packages/schema/src/uses.ts"
+            ]
+          }
+        },
+        {
+          "id": "reused-detail",
+          "title": "작은 카드의 상세 패널",
+          "subtitle": "누르면 원본 카드가 열림",
+          "position": {
+            "col": 3,
+            "row": 6
+          },
+          "views": {
+            "desktop": {
+              "path": "/?flow=order&card=sign-up-1&usein=order&use=join"
+            },
+            "phone": null
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ReusedFlowGroup.tsx",
+              "packages/react/src/components/DetailDrawer.tsx",
+              "packages/react/src/model/deep-link.ts"
+            ]
+          }
+        },
+        {
+          "id": "reused-list",
+          "title": "목록의 다시 쓴 흐름",
+          "subtitle": "주문하기 안의 회원가입",
+          "position": {
+            "col": 4,
+            "row": 6
+          },
+          "views": {
+            "desktop": {
+              "path": "/?flow=order&view=list"
+            },
+            "phone": {
+              "path": "/?flow=order&view=list"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ReusedFlowBlock.tsx",
+              "packages/react/src/components/ListView.tsx"
+            ]
+          }
         }
       ],
       "edges": [

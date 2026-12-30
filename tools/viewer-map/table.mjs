@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { leaveOutNewScreens, readEarlierMap } from './earlier-screens.mjs'
+import { writeReusedMap } from './sample/reused-map.mjs'
 import { makeSampleShop } from './sample/shop.mjs'
 import { writeSizedMap } from './sample/sized-map.mjs'
 import { writeTranslatedMap } from './sample/translated-map.mjs'
@@ -85,7 +86,7 @@ async function listScreensToShoot(source, isEarlier) {
   return map
 }
 
-async function shootViewer({ source, sample, translated, manyCards, folder, checksOptions, isEarlier = false }) {
+async function shootViewer({ source, sample, translated, reused, manyCards, folder, checksOptions, isEarlier = false }) {
   await mkdir(folder)
   const map = path.join(folder, 'featuremap.json')
   await writeFile(map, JSON.stringify(await listScreensToShoot(source, isEarlier), null, 2))
@@ -108,10 +109,16 @@ async function shootViewer({ source, sample, translated, manyCards, folder, chec
     })
     servers.push(...translatedServers)
     const [languages, readerLanguages] = translatedServers
+    const reusedServer = await serve(source, reused).catch((error) => {
+      if (!isEarlier) throw error
+      say('the earlier viewer has no reused flows, so those screens have no before image')
+      return null
+    })
+    if (reusedServer) servers.push(reusedServer)
     const { output } = await run(
       process.execPath,
       [cliOf(currentSource), 'capture', map, '--config', captureConfig, '--base-url', viewer.url, '--json'],
-      { env: { VIEWER_MAP_READER_URL: reader.url, VIEWER_MAP_MANY_URL: many.url, VIEWER_MAP_CHECKS_URL: (withChecks ?? viewer).url, VIEWER_MAP_LANGUAGES_URL: languages?.url ?? '', VIEWER_MAP_READER_LANGUAGES_URL: readerLanguages?.url ?? '' }, keepOutput: true },
+      { env: { VIEWER_MAP_READER_URL: reader.url, VIEWER_MAP_MANY_URL: many.url, VIEWER_MAP_CHECKS_URL: (withChecks ?? viewer).url, VIEWER_MAP_LANGUAGES_URL: languages?.url ?? '', VIEWER_MAP_READER_LANGUAGES_URL: readerLanguages?.url ?? '', VIEWER_MAP_REUSED_URL: reusedServer?.url ?? '' }, keepOutput: true },
     )
     if (!output) throw new Error('featuremap capture could not start')
     const { results } = JSON.parse(output)
@@ -143,10 +150,11 @@ async function makeTable({ since, out, imageUrl, work }) {
     const { options: checksOptions } = await makeSampleShop(path.join(work, 'shop'))
     const manyCards = await writeSizedMap(path.join(work, 'many'), 14, 'ko')
     const translated = await writeTranslatedMap(path.join(work, 'translated'))
-    const before = await shootViewer({ source: beforeSource, sample: await chooseBeforeSample(beforeSource), translated, manyCards, folder: path.join(work, 'before'), checksOptions, isEarlier: true })
+    const reused = await writeReusedMap(path.join(work, 'reused'))
+    const before = await shootViewer({ source: beforeSource, sample: await chooseBeforeSample(beforeSource), translated, reused, manyCards, folder: path.join(work, 'before'), checksOptions, isEarlier: true })
     if (before.hasNoScreen) throw new Error(`no screen of the earlier viewer could be taken\n${describeFailures(before.failed)}`)
     if (before.failed.length > 0) say(`these have no before image and will read as new screens\n${describeFailures(before.failed)}`)
-    const after = await shootViewer({ source: currentSource, sample: path.join(currentSource, SAMPLE_FILE), translated, manyCards, folder: path.join(work, 'after'), checksOptions })
+    const after = await shootViewer({ source: currentSource, sample: path.join(currentSource, SAMPLE_FILE), translated, reused, manyCards, folder: path.join(work, 'after'), checksOptions })
     if (after.failed.length > 0) throw new Error(`some screens of this branch could not be taken\n${describeFailures(after.failed)}`)
 
     const options = [...(out ? ['--out', path.resolve(out)] : []), ...(imageUrl ? ['--image-url', imageUrl] : [])]

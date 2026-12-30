@@ -4,6 +4,19 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## Unreleased
+
+### Before you upgrade
+
+Maps that do not reuse a flow need no edits and look the same.
+
+- **Upgrade every copy of featuremap before you add `uses`.** 0.6.0 and earlier reject a map that has it. This includes the pull request comment action.
+
+### Added
+
+- Reuse a flow inside another flow with `uses`, instead of copying its cards. The map shows it as a framed group of smaller cards, and an edit to the source flow shows at every place. See [Reuse a flow inside another flow](README.md#reuse-a-flow-inside-another-flow).
+- `build --flow <id>` also includes the flows that the chosen flow reuses, and prints their names.
+
 ## 0.6.0 (2026-12-30)
 
 One map can be kept and shown in Korean, English and Japanese.

@@ -256,7 +256,7 @@ featuremap build featuremap --single-file --flow checkout --flow login --out che
 The viewer, the images and the recordings are all inside `map.html`. The person who gets it double-clicks the file: no server, no installation, no internet. The default name is `featuremap.html`. An earlier export with the same name is replaced; any other file is not.
 
 - **Without `--reader` the file contains internal details** such as code paths, conditions and older versions. Add `--reader` before you give it to people outside the team. `--home` and `--button` then need a full address (`https://…`).
-- `--flow <id>` keeps only the flows you name. The other flows are left out of the older versions too, together with their images. A storyline, a replay or a check that also passes through another flow is left out as a whole, and the command tells you which. Version titles and summaries, column names and audiences belong to the whole map and stay.
+- `--flow <id>` keeps only the flows you name. The other flows are left out of the older versions too, together with their images. Flows that they [reuse](#reuse-a-flow-inside-another-flow) come along. A storyline, a replay or a check that also passes through another flow is left out as a whole, and the command tells you which. Version titles and summaries, column names and audiences belong to the whole map and stay.
 - The command prints the size. An image used twice is stored once. Above 100 MB it suggests `--flow`, because the file gets slow to open and mail programs refuse it much earlier.
 - An image the map names by a web address is not copied into the file. The command lists it, and it needs the internet.
 - **Copy link** is not shown when the file is opened from a disk, because the link would only work on that computer. **Copy Markdown** in the storyline preview is off for images inside the file; save or copy the PNG.
@@ -338,6 +338,34 @@ When you change the text of a line or a group, `translate` makes a new empty pla
 `query`, `diff` and `video` take `--lang`. A diff compares the originals, so a changed translation is not a change of the screen. An older version shows a translation only where its original is the same as now.
 
 In React the menu appears by itself. `language` sets the language and `onLanguageChange` tells you what was picked.
+
+## Reuse a flow inside another flow
+
+When checkout sends a guest through sign-up, do not copy the sign-up cards. Point at the flow you already have. When you edit the sign-up flow, every place that reuses it shows the change.
+
+```json
+{
+  "id": "checkout",
+  "title": "Checkout",
+  "cards": [{ "id": "cart", "title": "Cart" }, { "id": "payment", "title": "Payment" }],
+  "uses": [{ "id": "sign-in", "flow": "login", "subtitle": "Only for guests" }],
+  "edges": [
+    { "from": "cart", "to": "sign-in", "label": "Not signed in" },
+    { "from": "sign-in", "to": "payment", "label": "Signed in" }
+  ]
+}
+```
+
+- `id` names the place. It must differ from the other places and the cards of the same flow, and lines use it like a card id. `flow` is the flow to reuse.
+- Optional: `subtitle` is a note shown only at this place and can be translated. `position` is `{ "col", "row" }`. `enter` and `exit` name the source cards where the lines arrive and leave. Without `enter` it is the Start card of the source flow; without `exit` it is its last card, when there is only one.
+- One flow can be reused in several flows, and more than once in the same flow.
+- `validate` rejects an unknown flow, a flow that reuses itself, and an `enter` or `exit` card that is not in the source flow. Two flows may reuse each other.
+
+**In the viewer** a reused flow is a framed group of smaller cards with a **Reused** mark and the name of the source flow. Click a small card to read the original card, or the name to go to the source flow. The source flow lists where it is used. A flow reused inside the reused flow is shown only as its name. Card and flow counts include the originals only, and a changed card counts once in a diff.
+
+`build --flow checkout` also includes the flows that checkout reuses, and prints their names. It does not go one level deeper: what only those flows reuse is left out and listed. `query` returns `uses` with the title and the entry card of the source flow.
+
+featuremap 0.6.0 and earlier reject a map with `uses`, so upgrade every copy first.
 
 ## Library
 

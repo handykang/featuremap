@@ -8,12 +8,25 @@
         "cart": {
           "payment": {
             "Checkout": "결제"
+          },
+          "sign-in": {
+            "Not signed in": "로그인 안 함"
           }
         },
         "payment": {
           "order-complete": {
             "Payment succeeded": "결제 성공"
           }
+        },
+        "sign-in": {
+          "payment": {
+            "Signed in": "로그인함"
+          }
+        }
+      },
+      "uses": {
+        "sign-in": {
+          "subtitle": "로그인하지 않았을 때만, 회원은 건너뜁니다"
         }
       }
     }
@@ -140,6 +153,10 @@
     "cards.order-complete.conditions.ifBlocked": {
       "text": "Opening the URL without a paid order redirects to /orders.",
       "fingerprint": "b195118980b4"
+    },
+    "flows.checkout.uses.sign-in.subtitle": {
+      "text": "Only for guests; members skip it",
+      "fingerprint": "6075ae324cc9"
     }
   }
 }
