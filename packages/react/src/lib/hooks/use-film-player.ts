@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { momentAt, settledAt } from '../../model/story-film'
+import { momentAt, settle, settledAt } from '../../model/story-film'
 import { createFilmPainter, type FilmLook, type FilmPainter } from '../film/painter'
 
 const MAX_PREVIEW_SCALE = 2
@@ -50,14 +50,17 @@ export function useFilmPlayer(look: FilmLook | null, { startsPlaying, isShowingW
   useEffect(() => {
     const canvas = canvasRef.current
     if (!look || !canvas || pixelWidth === 0) return
-    if (paintedLook.current?.look !== look || paintedLook.current.pixelWidth !== pixelWidth) {
+    const isNewLook = paintedLook.current?.look !== look
+    if (isNewLook || paintedLook.current?.pixelWidth !== pixelWidth) {
       const scale = Math.min(MAX_PREVIEW_SCALE, pixelWidth / look.film.width)
       paintedLook.current = { look, pixelWidth, painter: createFilmPainter(look, scale, false, canvas) }
     }
     const { film } = look
-    const { painter } = paintedLook.current
+    const painter = paintedLook.current!.painter
     scenesPassed.current ??= isMoving ? 0 : settledAt(film, 0) / film.sceneSeconds
-    let seconds = Math.min(scenesPassed.current * film.sceneSeconds, film.seconds)
+    const place = Math.min(scenesPassed.current * film.sceneSeconds, film.seconds)
+    let seconds = isNewLook && !isMoving ? settle(film, place) : place
+    scenesPassed.current = seconds / (film.sceneSeconds || 1)
     const show = () => {
       painter.paint(seconds, isShowingWhole)
       setIndex(momentAt(film, seconds).index)

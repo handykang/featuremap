@@ -135,6 +135,10 @@ export function settledAt(film: Film, index: number): number {
   return sceneStart(film, index) + (index === 0 && film.opensWithZoom ? ZOOM_START + ZOOM_LENGTH : FADE) + 0.01
 }
 
+export function settle(film: Film, seconds: number): number {
+  return film.scenes.length === 0 ? seconds : Math.max(seconds, settledAt(film, momentAt(film, seconds).index))
+}
+
 interface Shape {
   width: number
   stageHeight: number

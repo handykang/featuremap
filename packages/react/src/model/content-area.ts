@@ -5,6 +5,7 @@ export interface Pixels extends Size {
 }
 
 const BLOCK = 8
+const SOLID_BLOCK = 4
 const NEAR_COLOR = 10
 const PANEL_COLOR = 6
 const DIMMED_SHARE = 0.8
@@ -135,6 +136,17 @@ function findIslands({ width, height }: Size, isContent: (at: number) => boolean
   return islands
 }
 
+function findSolidBlocks({ width, height }: Size, isColored: (at: number) => boolean): (at: number) => boolean {
+  const columns = Math.ceil(width / SOLID_BLOCK)
+  const counts = new Uint8Array(columns * Math.ceil(height / SOLID_BLOCK))
+  const blockOf = (at: number) => {
+    const { x, y } = pointOf(at, width)
+    return Math.floor(y / SOLID_BLOCK) * columns + Math.floor(x / SOLID_BLOCK)
+  }
+  for (let at = 0; at < width * height * 4; at += 4) if (isColored(at)) counts[blockOf(at)]! += 1
+  return (at) => counts[blockOf(at)] === SOLID_BLOCK * SOLID_BLOCK
+}
+
 function withoutCornerBadges(islands: readonly Island[], { width, height }: Size): Island[] {
   const total = islands.reduce((sum, { blocks }) => sum + blocks, 0)
   return islands.filter((island) => {
@@ -254,8 +266,9 @@ function findPageContent(pixels: Pixels): Bounds | null {
   if (backgroundCount < width * height * MIN_BACKGROUND_SHARE) return null
 
   const visible = Math.max(NEAR_COLOR * 2, highest(contrasts, 0.001) * FAINT_SHARE)
+  const isSolid = findSolidBlocks(pixels, (at) => distance(data, at, background) > NEAR_COLOR * 2)
   const islands = withoutCornerBadges(
-    findIslands(pixels, (at) => distance(data, at, background) > visible),
+    findIslands(pixels, (at) => distance(data, at, background) > visible || isSolid(at)),
     pixels,
   )
   const [first, ...rest] = islands

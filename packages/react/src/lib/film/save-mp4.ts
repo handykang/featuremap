@@ -4,7 +4,7 @@ import { writeMp4, type VideoSample } from './mp4'
 import { createFilmPainter, type FilmLook } from './painter'
 import type { SavingOptions } from './save-gif'
 
-const CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']
+const CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.640032', 'avc1.4d0032', 'avc1.42e032']
 const FRAMES_PER_SECOND = 30
 const SECONDS_PER_KEY_FRAME = 4
 const BITRATE = 3_000_000

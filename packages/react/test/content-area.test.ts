@@ -71,9 +71,24 @@ describe('findContentArea', () => {
     { name: 'on an empty light page', screen: form() },
     { name: 'on an empty dark page', screen: form([11, 11, 14], [228, 228, 231]) },
     { name: 'over faint text in the background', screen: new Screen(WIDE, WHITE).lines({ x: 20, y: 20, width: 680, height: 400 }, [236, 236, 239]).box(FORM, WHITE).lines(FORM, BLACK) },
+    { name: 'over larger grey text in the background', screen: new Screen(WIDE, WHITE).lines({ x: 20, y: 20, width: 680, height: 400 }, [200, 200, 205]).box(padded(FORM, 8), WHITE).lines(FORM, BLACK) },
     { name: 'without a small badge in the corner', screen: form().box({ x: 640, y: 415, width: 60, height: 20 }, BLACK) },
   ])('finds the content $name', ({ screen }) => {
     expect(inside(screen.find(), WIDE)).toEqual(padded(FORM))
+  })
+
+  const PALE_BLUE: Color = [191, 219, 254]
+  const shopWindow = () => {
+    const screen = new Screen(WIDE, [248, 250, 252]).box({ x: 22, y: 14, width: 80, height: 14 }, [15, 118, 110])
+    for (const [column, color] of ([[153, 246, 228], [253, 230, 138], [254, 202, 202], PALE_BLUE] as const).entries()) {
+      for (const y of [72, 261]) screen.box({ x: 31 + column * 171, y, width: 140, height: 101 }, color)
+    }
+    return screen
+  }
+
+  it('keeps a pale button that belongs to the content', () => {
+    const button = { x: 250, y: 260, width: 201, height: 20 }
+    expect(inside(form().box(button, PALE_BLUE).find(), WIDE)).toEqual(padded({ ...FORM, height: 160 }))
   })
 
   const photo = () => {
@@ -88,6 +103,7 @@ describe('findContentArea', () => {
   it.each([
     { name: 'a photo that fills the screen', screen: photo() },
     { name: 'a page that is full of text', screen: pageBehind(WHITE, BLACK) },
+    { name: 'pale pictures from side to side', screen: shopWindow() },
     { name: 'a long page', screen: new Screen(TALL, WHITE).lines({ x: 4, y: 4, width: 80, height: 700 }, BLACK) },
     { name: 'an empty page', screen: new Screen(WIDE, WHITE) },
     { name: 'one pixel', screen: new Screen({ width: 1, height: 1 }, WHITE) },

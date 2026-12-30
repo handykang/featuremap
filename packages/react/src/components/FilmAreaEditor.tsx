@@ -20,6 +20,7 @@ const ARROWS: Record<string, { dx: number; dy: number }> = {
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+const toWholePercent = (value: number) => Math.round(value * 100)
 const percent = (value: number) => `${value * 100}%`
 
 export function moveArea(area: Rect, dx: number, dy: number): Rect {
@@ -50,12 +51,14 @@ export function FilmAreaEditor({
   picture,
   film,
   area,
+  hintId,
   onChange,
   onDone,
 }: {
   picture: Rect
   film: Size
   area: Rect | null
+  hintId?: string
   onChange: (area: Rect) => void
   onDone: () => void
 }) {
@@ -110,10 +113,19 @@ export function FilmAreaEditor({
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg">
         <div className="absolute rounded-md shadow-[0_0_0_9999px_rgb(0_0_0/0.5)]" style={boxStyle(shown)} />
       </div>
+      <span aria-live="polite" className="sr-only">
+        {t('areaPlace', {
+          left: toWholePercent(shown.x),
+          top: toWholePercent(shown.y),
+          width: toWholePercent(shown.width),
+          height: toWholePercent(shown.height),
+        })}
+      </span>
       <button
         type="button"
         autoFocus
         aria-label={t('area')}
+        aria-describedby={hintId}
         data-film-area
         onPointerDown={(event) => start(event, null)}
         onPointerMove={move}

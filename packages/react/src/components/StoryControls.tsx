@@ -1,8 +1,9 @@
 import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { cn } from '../lib/utils'
 import { Switch } from '../ui/switch'
 
-export function Option({ label, isOn, onChange }: { label: string; isOn: boolean; onChange: (isOn: boolean) => void }) {
+export function Option({ label, isOn, onChange }: { label: string; isOn: boolean; onChange: (isOn: boolean) => void }): ReactNode {
   return (
     <span className="inline-flex items-center gap-2 text-xs font-medium">
       <Switch
@@ -28,7 +29,7 @@ export function ExportButton({
   isPrimary?: boolean
   isDisabled?: boolean
   onClick: () => void
-}) {
+}): ReactNode {
   return (
     <button
       type="button"

@@ -51,10 +51,10 @@ async function findAreas(images: ReadonlyMap<string, HTMLImageElement>, known: F
   return areas
 }
 
-export function useStoryFilm(input: StoryFilmInput, themeSource: RefObject<HTMLElement | null>): StoryFilmState {
+export function useStoryFilm(input: StoryFilmInput, themeSource: RefObject<HTMLElement | null>): { state: StoryFilmState; isCurrent: boolean } {
   const [imageCache] = useState<ImageCache>(() => new Map())
   const [foundAreas] = useState<FoundAreas>(() => new Map())
-  const [state, setState] = useState<StoryFilmState>({ status: 'loading' })
+  const [prepared, setPrepared] = useState<{ input: StoryFilmInput | null; state: StoryFilmState }>({ input: null, state: { status: 'loading' } })
 
   useEffect(() => {
     const stop = new AbortController()
@@ -77,10 +77,10 @@ export function useStoryFilm(input: StoryFilmInput, themeSource: RefObject<HTMLE
     prepare()
       .catch((): StoryFilmState => ({ status: 'failed' }))
       .then((next) => {
-        if (!stop.signal.aborted) setState(next)
+        if (!stop.signal.aborted) setPrepared({ input, state: next })
       })
     return () => stop.abort()
   }, [input, themeSource, imageCache, foundAreas])
 
-  return state
+  return { state: prepared.state, isCurrent: prepared.input === input }
 }

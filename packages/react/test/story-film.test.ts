@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Rect, Size } from '../src/model/minimap'
-import { chooseAreas, chooseFilmShape, enlarge, momentAt, planFilm, sceneKey, settledAt, type FilmInput } from '../src/model/story-film'
+import { chooseAreas, chooseFilmShape, enlarge, momentAt, planFilm, sceneKey, settle, settledAt, type FilmInput } from '../src/model/story-film'
 import type { StoryPanel } from '../src/model/storyline'
 import { VIEWER_TEXT } from '../src/model/viewer-text'
 
@@ -71,6 +71,20 @@ describe('momentAt', () => {
     expect(plan.scenes.map((_, index) => momentAt(plan, settledAt(plan, index)))).toEqual(
       plan.scenes.map((_, index) => expect.objectContaining({ index, fade: 1, zoom: 1 })),
     )
+  })
+})
+
+describe('settle', () => {
+  it.each([0, 1, 2])('never leaves paused screen %i half way through a change after the speed changes', (index) => {
+    const slow = film({ speed: 'slow' })
+    const fast = film({ speed: 'fast' })
+    const sameShare = (settledAt(slow, index) / slow.sceneSeconds) * fast.sceneSeconds
+
+    expect(momentAt(fast, settle(fast, sameShare))).toMatchObject({ index, fade: 1, zoom: 1 })
+  })
+
+  it('leaves a later moment of the scene alone', () => {
+    expect(settle(film(), 3.5)).toBe(3.5)
   })
 })
 

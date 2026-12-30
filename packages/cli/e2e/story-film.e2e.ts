@@ -40,10 +40,11 @@ afterAll(async () => {
 
 interface Options extends BrowserContextOptions {
   address?: string
+  story?: string
   prepare?: (page: Page) => Promise<unknown>
 }
 
-async function openFilm({ address = viewer.url, prepare, ...screen }: Options, onTestFinished: TestContext['onTestFinished']) {
+async function openFilm({ address = viewer.url, story = STORY, prepare, ...screen }: Options, onTestFinished: TestContext['onTestFinished']) {
   const context = await browser.newContext(screen)
   onTestFinished(() => context.close())
   context.setDefaultTimeout(8000)
@@ -51,7 +52,7 @@ async function openFilm({ address = viewer.url, prepare, ...screen }: Options, o
   const problems: string[] = []
   page.on('pageerror', (error) => problems.push(error.message))
   await prepare?.(page)
-  await page.goto(`${address}${STORY}`)
+  await page.goto(`${address}${story}`)
   await page.getByRole('tab', { name: '순서대로' }).click()
   await page.locator('canvas[data-film-state="ready"]').waitFor()
   return { page, problems }
@@ -226,6 +227,47 @@ it.concurrent('plays by itself, unless motion is reduced', async ({ expect, onTe
 
   expect(await still.page.locator('canvas[data-film-state]').getAttribute('data-film-scene')).toBe('1')
   expect(await still.page.getByRole('button', { name: '재생', exact: true }).count()).toBe(1)
+})
+
+it.concurrent('never loses the place of the keyboard, and Escape only ends choosing an area', async ({ expect, onTestFinished }) => {
+  const { page } = await openFilm({ ...DESKTOP, reducedMotion: 'reduce' }, onTestFinished)
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim())
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+
+  await button('영역 고치기').focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Shift+ArrowLeft')
+  await button('자동으로 되돌리기').focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(focused).toMatch(/^크게 보일 영역/)
+  await button('완료').focus()
+  await page.keyboard.press('Escape')
+  await expect.poll(focused).toBe('영역 고치기')
+
+  await button('GIF 저장').focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(focused).toBe('취소')
+  await page.keyboard.press('Enter')
+  await expect.poll(focused).toBe('GIF 저장')
+})
+
+it.concurrent('does not save the earlier choice while the next pictures are still loading', async ({ expect, onTestFinished }) => {
+  let letThrough = () => {}
+  const isAllowed = new Promise<void>((resolve) => (letThrough = resolve))
+  const holdPhonePictures = (page: Page) =>
+    page.route('**/list-phone.svg', async (route) => {
+      await isAllowed
+      await route.continue()
+    })
+  const { page } = await openFilm({ ...DESKTOP, story: '?story=product-list&story=payment&storyview=1', prepare: holdPhonePictures }, onTestFinished)
+  const saveGif = page.getByRole('button', { name: 'GIF 저장' })
+  await expect.poll(() => saveGif.isEnabled()).toBe(true)
+
+  await page.getByRole('tab', { name: '휴대폰' }).click()
+  expect(await saveGif.isEnabled()).toBe(false)
+  letThrough()
+
+  await expect.poll(() => saveGif.isEnabled()).toBe(true)
 })
 
 it.concurrent('keeps an area chosen by hand until it is given back', async ({ expect, onTestFinished }) => {

@@ -1,8 +1,9 @@
 import { Crop, Film as FilmIcon, ImagePlay, LoaderCircle, Pause, Play, RotateCcw, X } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useFilmPlayer } from '../lib/hooks/use-film-player'
 import { useCanSaveVideo, useFilmSaving, useGifSize, type FilmSaving } from '../lib/hooks/use-film-saving'
+import { useRefocus } from '../lib/hooks/use-refocus'
 import { useStoryFilm, type ChosenAreas, type StoryFilmInput } from '../lib/hooks/use-story-film'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
@@ -19,6 +20,8 @@ export interface StoryFilmProps extends Pick<StoryFilmInput, 'heading' | 'versio
   onChooseAreas: (areas: ChosenAreas) => void
 }
 
+const SAVING_TEXT = { gif: 'savingGif', mp4: 'savingVideo' } as const
+
 const CONTROL =
   'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium outline-none transition-[background-color,scale] hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:opacity-40'
 
@@ -34,7 +37,7 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
     () => ({ heading, versionLabel, panels, fallbackAspect, mode, resolveImageUrl, label: t, speed, isEnlarging, chosenAreas }),
     [heading, versionLabel, panels, fallbackAspect, mode, resolveImageUrl, t, speed, isEnlarging, chosenAreas],
   )
-  const state = useStoryFilm(input, bodyRef)
+  const { state, isCurrent } = useStoryFilm(input, bodyRef)
   const look = state.status === 'ready' ? state.look : null
   const film = look?.film ?? null
   const player = useFilmPlayer(look, { startsPlaying: !shouldReduceMotion, isShowingWhole: isEditing })
@@ -45,7 +48,7 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
   const panel = panels[player.index]
   const key = panel ? sceneKey(panel, player.index) : ''
   const picture = film?.scenes[player.index]?.pictures.at(-1)
-  const canEdit = isEnlarging && Boolean(picture?.whole)
+  const canEdit = isCurrent && isEnlarging && Boolean(picture?.whole)
 
   const chooseArea = (area: Rect | null) => {
     const next = new Map(chosenAreas)
@@ -55,6 +58,22 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
   }
 
   const isReady = film !== null && film.scenes.length > 0
+  const canSave = isReady && isCurrent
+  const isSaving = saving.current !== null
+  const footerRef = useRef<HTMLElement>(null)
+  const areaHintId = useId()
+  useRefocus(bodyRef, '[data-edit-area]', isEditing)
+  useRefocus(footerRef, 'button', isSaving)
+  const stopEditingOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !isEditing) return
+    event.preventDefault()
+    event.stopPropagation()
+    setIsEditing(false)
+  }
+  const giveBackArea = () => {
+    chooseArea(null)
+    bodyRef.current?.querySelector<HTMLElement>('[data-film-area]')?.focus()
+  }
   const lengthText = film && t(film.scenes.length === 1 ? 'oneScreenLength' : 'screensLength', { count: film.scenes.length, seconds: film.seconds.toFixed(1) })
   const notice = [
     state.status === 'failed' ? t('exportFailed') : '',
@@ -68,7 +87,7 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
 
   return (
     <>
-      <div ref={bodyRef} data-drawer-no-drag className="flex min-h-0 flex-1 flex-col gap-3 bg-muted/50 p-4 max-sm:p-3">
+      <div ref={bodyRef} onKeyDown={stopEditingOnEscape} data-drawer-no-drag className="flex min-h-0 flex-1 flex-col gap-3 bg-muted/50 p-4 max-sm:p-3">
         <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
           <div
             className="relative"
@@ -106,6 +125,7 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
                 key={key}
                 picture={picture.whole}
                 film={film}
+                hintId={areaHintId}
                 area={chosenAreas.get(key) ?? picture.area}
                 onChange={chooseArea}
                 onDone={() => setIsEditing(false)}
@@ -120,9 +140,9 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
         <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2">
           {isEditing ? (
             <>
-              <p className="text-xs text-muted-foreground">{t('areaHint')}</p>
+              <p id={areaHintId} className="text-xs text-muted-foreground">{t('areaHint')}</p>
               <span className="flex gap-2">
-                <button type="button" disabled={!chosenAreas.has(key)} onClick={() => chooseArea(null)} className={CONTROL}>
+                <button type="button" disabled={!chosenAreas.has(key)} onClick={giveBackArea} className={CONTROL}>
                   <RotateCcw className="size-3.5" />
                   {t('areaAuto')}
                 </button>
@@ -147,7 +167,7 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
                 </TabsList>
               </Tabs>
               <Option label={t('enlargeContent')} isOn={isEnlarging} onChange={setIsEnlarging} />
-              <button type="button" disabled={!canEdit} onClick={() => setIsEditing(true)} className={CONTROL}>
+              <button type="button" data-edit-area disabled={!canEdit} onClick={() => setIsEditing(true)} className={CONTROL}>
                 <Crop className="size-3.5" />
                 {t('editArea')}
               </button>
@@ -156,13 +176,13 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
         </div>
       </div>
 
-      <footer className="flex min-h-[61px] shrink-0 flex-wrap items-center gap-2 border-t border-border px-5 py-3">
+      <footer ref={footerRef} className="flex min-h-[61px] shrink-0 flex-wrap items-center gap-2 border-t border-border px-5 py-3">
         {saving.current ? (
           <SavingProgress current={saving.current} onCancel={saving.cancel} />
         ) : (
           <>
-            <ExportButton icon={ImagePlay} label={t('saveGif')} isPrimary isDisabled={!isReady} onClick={() => saving.save('gif')} />
-            <ExportButton icon={FilmIcon} label={t('saveVideo')} isDisabled={!isReady || !canSaveVideo} onClick={() => saving.save('mp4')} />
+            <ExportButton icon={ImagePlay} label={t('saveGif')} isPrimary isDisabled={!canSave} onClick={() => saving.save('gif')} />
+            <ExportButton icon={FilmIcon} label={t('saveVideo')} isDisabled={!canSave || !canSaveVideo} onClick={() => saving.save('mp4')} />
           </>
         )}
         <p className="min-h-[18px] text-[12px] text-muted-foreground tabular-nums max-sm:basis-full" data-film-length>
@@ -172,6 +192,7 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
         {notice && <p className="text-[12px] text-muted-foreground">{notice}</p>}
         <p role="status" aria-live="polite" className="ml-auto text-[12px] font-medium text-foreground">
           {saving.message && t(saving.message)}
+          {saving.current && <span className="sr-only">{t(SAVING_TEXT[saving.current.format])}</span>}
         </p>
       </footer>
     </>
@@ -180,7 +201,7 @@ export default function StoryFilm({ fileName, description, chosenAreas, onChoose
 
 function SavingProgress({ current: { format, percent }, onCancel }: { current: NonNullable<FilmSaving['current']>; onCancel: () => void }) {
   const t = useViewerText()
-  const label = t(format === 'gif' ? 'savingGif' : 'savingVideo')
+  const label = t(SAVING_TEXT[format])
   return (
     <>
       <span className="text-[12.5px] font-semibold tabular-nums">
