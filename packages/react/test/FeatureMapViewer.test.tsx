@@ -241,6 +241,7 @@ describe('dropdown portal + minimap viewport', () => {
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     document.documentElement.classList.remove('dark')
   })
 

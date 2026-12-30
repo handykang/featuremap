@@ -62,6 +62,11 @@
           "where": "「Products」 in the top menu",
           "what": "Look through the products and press one.",
           "ifBlocked": "With no products, an empty page explains why."
+        },
+        "agent": {
+          "guards": [
+            "Shows only products on sale"
+          ]
         }
       },
       "product-detail": {
@@ -201,6 +206,11 @@
           "where": "上部メニューの「商品」",
           "what": "商品を見て、1つを押します。",
           "ifBlocked": "商品がないときは、空の画面で案内します。"
+        },
+        "agent": {
+          "guards": [
+            "販売中の商品だけを表示する"
+          ]
         }
       },
       "product-detail": {

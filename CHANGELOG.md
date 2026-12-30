@@ -6,21 +6,32 @@ These are the versions of the tool: the CLI, the viewer and the library share on
 
 ## Unreleased
 
-### Before you upgrade
-
-Maps that do not reuse a flow need no edits and look the same.
-
-- **Upgrade every copy of featuremap before you add `uses`.** 0.6.0 and earlier reject a map that has it. This includes the pull request comment action.
-
 ### Added
 
-- Reuse a flow inside another flow with `uses`, instead of copying its cards. The map shows it as a framed group of smaller cards, and an edit to the source flow shows at every place. See [Reuse a flow inside another flow](README.md#reuse-a-flow-inside-another-flow).
-- `build --flow <id>` also includes the flows that the chosen flow reuses, and prints their names.
 - Move cards on the canvas by the handle above a picked card, one or several at a time. The places are kept in your browser only, never in the map file, a shared link or an export, and **Back to the original layout** undoes them. See [Move cards](README.md#move-cards).
 
 ### Changed
 
 - Dragging a card itself now moves the map, as it already did in reader mode.
+
+## 0.7.0 (2026-12-30)
+
+A flow can be reused inside another flow, and screenshots are small WebP files, taken in each language if you like.
+
+### Before you upgrade
+
+Map files, capture configs and commands need no edits.
+
+- **Upgrade every copy of featuremap before you use the new fields**, including the pull request comment action. 0.6.0 and earlier reject a map with `uses`, and a translation with `guards` or with what `capture --lang` and `webp` write (`checkedAt`, `shot`, `sameAsDefault`).
+- **New screenshots are saved as WebP.** An image that already has a path keeps its extension. The GitHub mobile app may not show WebP; set `imageFormat: 'png'` in the capture config to keep PNG.
+- **`validate` may list more missing translations.** The rules in `agent.guards` are now translated too, so a translated map gets a warning for each card whose rules are sentences. The exit code stays 0. Run `translate` to make the empty places.
+
+### Added
+
+- Reuse a flow inside another flow with `uses`, instead of copying its cards. The map shows it as a framed group of smaller cards, and an edit to the source flow shows at every place. `build --flow <id>` also includes the flows that the chosen flow reuses, and prints their names. See [Reuse a flow inside another flow](README.md#reuse-a-flow-inside-another-flow).
+- `capture` saves new screenshots as small WebP files with sharp text, and `webp` converts the images a map already has. See [Make the images smaller](README.md#make-the-images-smaller).
+- `capture --lang` takes the screens of each language. `validate --coverage` counts the images each language still lacks and lists its missing image files. See [Take the screens of each language](README.md#take-the-screens-of-each-language).
+- `agent.guards` can be translated.
 
 ## 0.6.0 (2026-12-30)
 

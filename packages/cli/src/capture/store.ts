@@ -1,14 +1,14 @@
-import { access, mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises'
+import { access, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { FLOWS_DIR_NAME, type FeatureMapDocument, type Flow, type ResolvedTarget, type View } from '@featuremap/schema'
-import { isLocalImage, listLocalImages, resolveAssetPath } from '../bundle.js'
+import { FLOWS_DIR_NAME, type FeatureMapDocument, type Flow, type Language, type ResolvedTarget, type View } from '@featuremap/schema'
+import { isLocalImage, listLocalImages, listTranslatedImages, resolveAssetPath } from '../bundle.js'
 import { openRepository } from '../git/repository.js'
 import { UsageError } from '../io.js'
-import { imageFormatOf, WRITABLE_EXTENSIONS } from './image-format.js'
+import { stringifyLike, writeAtomically } from '../json-files.js'
+import { isWritable, newExtensionFor, WRITABLE_EXTENSIONS, type ImageFormat } from './image-format.js'
 import type { CaptureTarget } from './plan.js'
 
 export const DEFAULT_SHOTS_DIR = 'shots'
-const DEFAULT_EXTENSION = '.png'
 
 export type Shot = NonNullable<View['shot']>
 
@@ -46,30 +46,22 @@ export async function assertInsideRepository(root: string, file: string, referen
   const top = await openRepository(root, 'capture').then((repository) => repository.top, () => root)
   const relative = path.relative(await realpath(top), await realPathOfNearest(path.dirname(file)))
   const isOutside = relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
-  if (isOutside) throw new UsageError(`featuremap capture: ${reference} is in a linked folder that leads outside the repository`)
+  if (isOutside) throw new UsageError(`${reference} is in a linked folder that leads outside the repository`)
 }
 
-export async function writeAtomically(file: string, content: string | Uint8Array): Promise<void> {
-  await mkdir(path.dirname(file), { recursive: true })
-  const temporary = `${file}.${process.pid}.tmp`
-  await writeFile(temporary, content)
-  await rename(temporary, file)
-}
-
-function countUses(root: string, document: FeatureMapDocument, file: string): number {
+export function countUses(root: string, document: FeatureMapDocument, file: string): number {
   const releasedFlows = document.versions.flatMap(({ snapshot }) =>
     snapshot && typeof snapshot === 'object' ? snapshot.flows : [],
   )
-  const countIn = (flows: Iterable<Flow>) =>
-    listLocalImages(flows).filter((reference) => resolveAssetPath(root, reference) === file).length
-  return countIn(document.flows) + countIn(releasedFlows)
+  const images = [...listLocalImages(document.flows), ...listLocalImages(releasedFlows), ...listTranslatedImages(document).filter(isLocalImage)]
+  return images.filter((reference) => resolveAssetPath(root, reference) === file).length
 }
 
 export async function findUnusedImage(
   root: string,
   document: FeatureMapDocument,
   previous: string | undefined,
-  next: string,
+  next: string | undefined,
 ): Promise<string | undefined> {
   if (!previous || previous === next || !isLocalImage(previous)) return undefined
   const file = resolveAssetPath(root, previous)
@@ -77,53 +69,80 @@ export async function findUnusedImage(
   return isOnlyUse && (await isFile(file)) ? previous : undefined
 }
 
-function usesOnlyWebp({ flows }: FeatureMapDocument): boolean {
-  const formats = listLocalImages(flows).map(imageFormatOf)
-  return formats.length > 0 && formats.every((format) => format === 'image/webp')
+export interface ImagePlace {
+  field: string
+  image: string | undefined
+  folder: string
+  name: string
+  format: ImageFormat
 }
 
-export async function chooseImagePath(root: string, document: FeatureMapDocument, target: CaptureTarget): Promise<string> {
+export function placeOfImage(target: CaptureTarget, image: string | undefined, format: ImageFormat): ImagePlace {
+  const name = `${fileNamePart(target.cardId)}-${fileNamePart(target.column)}`
+  return { field: `views.${target.column}.image`, image, folder: DEFAULT_SHOTS_DIR, name, format }
+}
+
+export function placeOfTranslatedImage(
+  target: CaptureTarget,
+  images: { own: string | undefined; default: string },
+  defaultLanguage: Language,
+  format: ImageFormat,
+): ImagePlace {
+  const place = placeOfImage(target, images.own, format)
+  const field = `the ${target.language} ${place.field}`
+  if (!isLocalImage(images.default)) return { ...place, field, folder: path.posix.join(place.folder, target.language) }
+  const { dir, name } = path.posix.parse(images.default)
+  const shared = path.posix.basename(dir) === defaultLanguage ? path.posix.dirname(dir) : dir
+  return { ...place, field, folder: path.posix.join(shared, target.language), name }
+}
+
+export async function chooseImagePath(root: string, document: FeatureMapDocument, place: ImagePlace): Promise<string> {
   const usesOf = (file: string) => countUses(root, document, file)
-  const current = target.image && isLocalImage(target.image) ? target.image : undefined
+  const current = place.image && isLocalImage(place.image) ? place.image : undefined
   const currentFile = current ? resolveAssetPath(root, current) : null
-  const hasSupportedFormat = current !== undefined && imageFormatOf(current) !== undefined
+  const hasSupportedFormat = current !== undefined && isWritable(current)
 
   if (current && currentFile && hasSupportedFormat && usesOf(currentFile) === 1) return current
   if (current && currentFile && !hasSupportedFormat && !(await exists(currentFile))) {
     throw new UsageError(
-      `views.${target.column}.image is "${current}", but capture can only write ${WRITABLE_EXTENSIONS.join(' and ')}. Change the extension, or leave image out`,
+      `${place.field} is "${current}", but capture can only write ${WRITABLE_EXTENSIONS.join(' and ')}. Change the extension, or leave image out`,
     )
   }
 
-  const directory = current && currentFile && hasSupportedFormat ? path.posix.dirname(current) : DEFAULT_SHOTS_DIR
-  const newExtension = target.image === undefined && usesOnlyWebp(document) ? '.webp' : DEFAULT_EXTENSION
-  const extension = current && hasSupportedFormat ? path.posix.extname(current) : newExtension
-  const name = `${fileNamePart(target.cardId)}-${fileNamePart(target.column)}`
+  const directory = current && currentFile && hasSupportedFormat ? path.posix.dirname(current) : place.folder
+  const extension = current && hasSupportedFormat ? path.posix.extname(current) : newExtensionFor(place.format)
+  return findFreePath(root, document, path.posix.join(directory, place.name), extension)
+}
+
+export async function findFreePath(
+  root: string,
+  document: FeatureMapDocument,
+  base: string,
+  extension: string,
+  isReserved: (file: string) => boolean = () => false,
+): Promise<string> {
   for (let attempt = 1; ; attempt += 1) {
-    const candidate = path.posix.join(directory, `${name}${attempt === 1 ? '' : `-${attempt}`}${extension}`)
+    const candidate = `${base}${attempt === 1 ? '' : `-${attempt}`}${extension}`
     const file = resolveAssetPath(root, candidate)
-    if (file && usesOf(file) === 0 && !(await exists(file))) return candidate
+    if (file && !isReserved(file) && countUses(root, document, file) === 0 && !(await exists(file))) return candidate
   }
 }
 
-export async function readCurrentImage(root: string, target: CaptureTarget): Promise<Buffer | null> {
-  const file = target.image && isLocalImage(target.image) ? resolveAssetPath(root, target.image) : null
+export async function readCurrentImage(root: string, image: string | undefined): Promise<Buffer | null> {
+  const file = image && isLocalImage(image) ? resolveAssetPath(root, image) : null
   return file !== null && (await isFile(file)) ? readFile(file) : null
 }
 
-async function flowFiles({ kind, root, entry }: ResolvedTarget): Promise<string[]> {
+export async function flowFiles({ kind, root, entry }: ResolvedTarget): Promise<string[]> {
   if (kind === 'file') return [entry]
   const directory = path.join(root, FLOWS_DIR_NAME)
   const names = await readdir(directory)
   return names.filter((name) => name.endsWith('.json')).map((name) => path.join(directory, name))
 }
 
-export function stringifyLike(original: string, value: unknown): string {
-  const indent = /^[{[]\r?\n([ \t]+)/.exec(original)?.[1] ?? 2
-  return `${JSON.stringify(value, null, indent)}${original.endsWith('\n') ? '\n' : ''}`
-}
+type SavedView = Pick<View, 'image' | 'checkedAt' | 'shot'>
 
-async function updateView(resolved: ResolvedTarget, target: CaptureTarget, patch: RawView): Promise<void> {
+export async function updateView(resolved: ResolvedTarget, target: CaptureTarget, patch: SavedView): Promise<void> {
   for (const file of await flowFiles(resolved)) {
     const original = await readFile(file, 'utf8')
     const raw = JSON.parse(original) as RawFlow & { flows?: RawFlow[] }
@@ -137,18 +156,9 @@ async function updateView(resolved: ResolvedTarget, target: CaptureTarget, patch
   throw new UsageError(`featuremap capture: card "${target.cardId}" disappeared while capturing`)
 }
 
-export function markChecked(resolved: ResolvedTarget, target: CaptureTarget, checkedAt: string): Promise<void> {
-  return updateView(resolved, target, { checkedAt })
-}
-
-export async function saveShot(
-  resolved: ResolvedTarget,
-  target: CaptureTarget,
-  { bytes, ...view }: { image: string; bytes: Uint8Array; checkedAt: string; shot: Shot },
-): Promise<void> {
-  const file = resolveAssetPath(resolved.root, view.image)
-  if (!file) throw new UsageError(`featuremap capture: image path leaves the featuremap directory: ${view.image}`)
-  await assertInsideRepository(resolved.root, file, view.image)
+export async function writeImage(root: string, image: string, bytes: Uint8Array): Promise<void> {
+  const file = resolveAssetPath(root, image)
+  if (!file) throw new UsageError(`image path leaves the featuremap directory: ${image}`)
+  await assertInsideRepository(root, file, image)
   await writeAtomically(file, bytes)
-  await updateView(resolved, target, view)
 }

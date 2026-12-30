@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import {
   listFieldsHiddenFromReaders,
+  listLocaleViews,
   loadFeatureMap,
   resolveTarget,
   toReaderDocument,
@@ -63,7 +64,7 @@ export function isLocalImage(reference: string): boolean {
   return !EXTERNAL_URL.test(reference)
 }
 
-function listTranslatedImages({ locales }: FeatureMapDocument): string[] {
+export function listTranslatedImages({ locales }: FeatureMapDocument): string[] {
   return Object.values(locales ?? {}).flatMap(({ cards }) =>
     Object.values(cards ?? {}).flatMap(({ views }) => Object.values(views ?? {}).flatMap(({ image }) => (image ? [image] : []))),
   )
@@ -100,13 +101,17 @@ export function resolveAssetPath(root: string, reference: string): string | null
   return absolute
 }
 
-export function countUnconfirmedImages({ flows }: FeatureMapDocument, columns: readonly Column[]): UnconfirmedImages {
+export function countUnconfirmedImages({ flows, locales }: FeatureMapDocument, columns: readonly Column[]): UnconfirmedImages {
   const verdicts = new Map<string, Set<string | undefined>>()
   for (const { views } of flows.flatMap(({ cards }) => cards)) {
     for (const { key } of columns) {
       const { image, shot } = views?.[key] ?? {}
       if (image) verdicts.set(image, (verdicts.get(image) ?? new Set()).add(shot?.verification))
     }
+  }
+  const translated = Object.values(locales ?? {}).flatMap(listLocaleViews).filter(({ column }) => columns.some(({ key }) => key === column))
+  for (const { view } of translated) {
+    if (view.image) verdicts.set(view.image, (verdicts.get(view.image) ?? new Set()).add(view.shot?.verification))
   }
   const images = [...verdicts.values()]
   const rejected = images.filter((found) => found.has('rejected')).length

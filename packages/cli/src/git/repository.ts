@@ -21,10 +21,19 @@ export interface BranchPoint {
   sha: string
 }
 
+class GitError extends Error {
+  constructor(
+    message: string,
+    readonly exitCode: unknown,
+  ) {
+    super(message)
+  }
+}
+
 function runGit(cwd: string, args: readonly string[], env = process.env): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     execFile('git', args, { cwd, env, encoding: 'buffer', maxBuffer: MAX_OUTPUT_BYTES }, (error, stdout, stderr) => {
-      if (error) reject(new Error(stderr.toString().trim() || error.message))
+      if (error) reject(new GitError(stderr.toString().trim() || error.message, error.code))
       else resolve(stdout)
     })
   })
@@ -104,6 +113,36 @@ export async function listPresentFiles({ git }: Repository): Promise<string[]> {
   ])
   const gone = new Set(namesIn(deleted))
   return namesIn(present).filter((file) => !gone.has(file))
+}
+
+const NOTHING_FOUND = 1
+
+export interface Mention {
+  file: string
+  word: string
+}
+
+export async function findMentions({ git }: Repository, words: readonly string[]): Promise<Mention[]> {
+  if (words.length === 0) return []
+  const patterns = words.flatMap((word) => ['-e', word])
+  const found = await git('grep', '--untracked', '--full-name', '--null', '--no-color', '--no-line-number', '--no-column', '--no-heading', '--no-break', '-I', '-i', '-o', '-F', ...patterns).catch((error: unknown) => {
+    if (error instanceof GitError && error.exitCode === NOTHING_FOUND) return Buffer.alloc(0)
+    throw error
+  })
+  return found
+    .toString()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [file = '', word = ''] = line.split('\0')
+      return { file, word }
+    })
+}
+
+export async function listLinks({ git, top }: Repository): Promise<string[]> {
+  return namesIn(await git('ls-files', '--stage', '-z'))
+    .filter((entry) => entry.startsWith('120000 '))
+    .map((entry) => path.join(top, entry.slice(entry.indexOf('\t') + 1)))
 }
 
 export async function listFilesAt({ git }: Repository, sha: string): Promise<string[]> {

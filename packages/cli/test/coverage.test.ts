@@ -4,7 +4,7 @@ import path from 'node:path'
 import { parseFeatureMap, type Card } from '@featuremap/schema'
 import { describe, expect, it } from 'vitest'
 import { formatCoverage, measureCoverage } from '../src/coverage.js'
-import { singleFileMap } from './git-workspace.js'
+import { makeGitWorkspace, singleFileMap } from './git-workspace.js'
 
 const COLUMNS = [
   { key: 'web', label: 'Web', kind: 'web' },
@@ -13,16 +13,70 @@ const COLUMNS = [
 
 const captured: Card = { id: 'home', title: 'Home', views: { web: { image: 'shots/home.png' } } }
 
-async function measure(cards: Card[], files: Record<string, string> = { 'shots/home.png': 'home' }) {
+async function measure(cards: Card[], files: Record<string, string> = { 'shots/home.png': 'home' }, locales?: object) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'featuremap-coverage-'))
   for (const [file, content] of Object.entries(files)) {
     await mkdir(path.dirname(path.join(root, file)), { recursive: true })
     await writeFile(path.join(root, file), content)
   }
-  const document = parseFeatureMap(JSON.parse(singleFileMap(cards, { columns: COLUMNS })))
+  const document = parseFeatureMap({ ...JSON.parse(singleFileMap(cards, { columns: COLUMNS })), ...(locales ? { locales } : {}) })
   const coverage = await measureCoverage(document, root)
   return { coverage, text: formatCoverage(coverage, document.meta) }
 }
+
+describe('measureCoverage of images in other languages', () => {
+  const shown = (id: string, extra: object = {}): Card => ({ id, title: id, views: { web: { image: `shots/${id}.png` }, ...extra } })
+  const cards = ['own', 'same', 'left', 'gone'].map((id) => shown(id, id === 'left' ? { phone: { image: 'shots/left.png' } } : {}))
+  const files = Object.fromEntries(['own', 'same', 'left', 'gone', 'ko/own'].map((name) => [`shots/${name}.png`, name]))
+  const viewsOf = (views: Record<string, object>) => ({ cards: Object.fromEntries(Object.entries(views).map(([id, web]) => [id, { views: { web } }])) })
+
+  it('counts what each language still lacks, in the columns it has images for', async () => {
+    const ko = viewsOf({
+      own: { image: 'shots/ko/own.png', shot: { verification: 'verified' } },
+      same: { sameAsDefault: true },
+      gone: { image: 'shots/ko/gone.png' },
+    })
+
+    const { coverage, text } = await measure(cards, files, { ko, ja: viewsOf({ own: { note: 'メモ' } }) })
+
+    expect(coverage.languages).toEqual([
+      {
+        language: 'ko',
+        screens: 4,
+        own: 1,
+        sameAsDefault: 1,
+        missing: [{ card: 'left', column: 'web' }, { card: 'gone', column: 'web' }],
+        verification: { verified: 1, unchecked: 0, rejected: 0, unknown: 0 },
+      },
+    ])
+    expect(coverage.images.missingFiles).toEqual([{ card: 'gone', column: 'web', language: 'ko', image: 'shots/ko/gone.png' }])
+    expect(text).toContain('places whose image file is missing: 1\n  gone  web  ko  shots/ko/gone.png\n')
+    expect(text).toContain('ko images: 2/4 · 1 the same as the default\nshown with the default image in ko: 2\n  left  web\n  gone  web\n')
+    expect(text).toContain('images: 4 files used in 5 places')
+  })
+
+  it('counts a language whose screens all look like the default ones', async () => {
+    const same = viewsOf(Object.fromEntries(cards.map(({ id }) => [id, { sameAsDefault: true }])))
+
+    expect((await measure(cards, files, { ko: same })).text).toContain('ko images: 4/4 · 4 the same as the default\n')
+  })
+
+  it('counts the cards of a reused flow once', async () => {
+    const locales = { ko: viewsOf({ own: { image: 'shots/ko/own.png' } }) }
+    const map = parseFeatureMap({ ...JSON.parse(singleFileMap(cards, { columns: COLUMNS })), locales })
+    const root = (await makeGitWorkspace(files)).root
+    const reusing = { id: 'reusing', title: 'Reusing', cards: [], edges: [], uses: ['first', 'second'].map((id) => ({ id, flow: 'main' })) }
+
+    expect(await measureCoverage({ ...map, flows: [...map.flows, reusing] }, root)).toEqual(await measureCoverage(map, root))
+  })
+
+  it('says nothing about languages in a map that has only translated texts', async () => {
+    const [plain, translated] = [await measure(cards, files), await measure(cards, files, { ko: { cards: { own: { title: '화면' } } } })]
+
+    expect(translated).toEqual(plain)
+    expect(plain.coverage).not.toHaveProperty('languages')
+  })
+})
 
 describe('measureCoverage', () => {
   it('reports every number of a mixed map', async () => {

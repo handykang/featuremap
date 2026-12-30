@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
-import type { Card, FeatureMapDocument } from '@featuremap/schema'
+import { isBlank, LANGUAGES, listLocaleViews, type Card, type FeatureMapDocument, type Language, type LocaleView } from '@featuremap/schema'
 import { isLocalImage, resolveAssetPath } from './bundle.js'
 
 const VERIFICATION_STATES = ['verified', 'unchecked', 'rejected', 'unknown'] as const
@@ -13,6 +13,7 @@ type CardState = 'guide' | 'notApplicable' | 'captured' | 'missing'
 interface ImageUse {
   card: string
   column: string
+  language?: Language
 }
 
 interface ImageReference extends ImageUse {
@@ -26,6 +27,15 @@ interface ImageFile {
 }
 
 type FindImageFile = (image: string) => ImageFile | null
+
+interface LanguageCoverage {
+  language: Language
+  screens: number
+  own: number
+  sameAsDefault: number
+  missing: ImageUse[]
+  verification: Record<VerificationState, number>
+}
 
 export interface Coverage {
   cards: {
@@ -47,6 +57,7 @@ export interface Coverage {
     missingFiles: Array<ImageUse & { image: string }>
   }
   verification: Record<VerificationState, number>
+  languages?: LanguageCoverage[]
   missing: Array<{ flow: string; card: string; title: string; columns: string[]; isUnclassified: boolean }>
 }
 
@@ -60,6 +71,50 @@ function listImageReferences(cards: readonly Card[]): ImageReference[] {
       view?.image ? [{ card: id, column, image: view.image, verification: view.shot?.verification ?? 'unknown' }] : [],
     ),
   )
+}
+
+interface TranslatedView extends ImageUse {
+  language: Language
+  view: LocaleView
+}
+
+function listTranslatedViews({ locales }: FeatureMapDocument): TranslatedView[] {
+  return LANGUAGES.flatMap((language) => {
+    const locale = locales?.[language]
+    return locale ? listLocaleViews(locale).map((view) => ({ ...view, language })) : []
+  })
+}
+
+const hasOwnImage = ({ view }: TranslatedView) => !isBlank(view.image)
+const hasImageRecord = (translated: TranslatedView) => hasOwnImage(translated) || translated.view.sameAsDefault === true
+
+function measureLanguage(
+  language: Language,
+  translated: readonly TranslatedView[],
+  shown: readonly ImageReference[],
+  isAvailable: (image: string) => boolean,
+): LanguageCoverage[] {
+  const inLanguage = translated.filter((each) => each.language === language)
+  const columns = new Set(inLanguage.filter(hasImageRecord).map(({ column }) => column))
+  const places = shown.filter(({ column }) => columns.has(column))
+  if (places.length === 0) return []
+  const viewOf = ({ card, column }: ImageUse) => inLanguage.find((each) => each.card === card && each.column === column)?.view
+  const isOwn = (place: ImageUse) => {
+    const image = viewOf(place)?.image
+    return Boolean(image) && isAvailable(image!)
+  }
+  const own = places.filter(isOwn)
+  const same = places.filter((place) => !viewOf(place)?.image && viewOf(place)?.sameAsDefault)
+  return [
+    {
+      language,
+      screens: places.length,
+      own: own.length,
+      sameAsDefault: same.length,
+      missing: places.filter((place) => !own.includes(place) && !same.includes(place)).map(({ card, column }) => ({ card, column })),
+      verification: countByState(VERIFICATION_STATES, own.map((place) => viewOf(place)?.shot?.verification ?? 'unknown')),
+    },
+  ]
 }
 
 async function readImageFile(root: string, image: string): Promise<ImageFile | null> {
@@ -118,14 +173,21 @@ function measureImages(references: readonly ImageReference[], findFile: FindImag
   }
 }
 
+function withTranslatedFiles(images: Coverage['images'], missing: Coverage['images']['missingFiles']): Coverage['images'] {
+  return { ...images, missingFiles: [...images.missingFiles, ...missing] }
+}
+
 function roundedShare(captured: number, screens: number, whole: number): number {
   const highest = captured === screens ? whole : whole - 1
   return Math.min(highest, Math.round((captured / screens) * whole))
 }
 
-export async function measureCoverage({ meta, flows }: FeatureMapDocument, root: string): Promise<Coverage> {
+export async function measureCoverage(document: FeatureMapDocument, root: string): Promise<Coverage> {
+  const { meta, flows } = document
+  const translated = listTranslatedViews(document)
+  const translatedImages = translated.filter(hasOwnImage).map(({ card, column, language, view }) => ({ card, column, language, image: view.image! }))
   const references = listImageReferences(flows.flatMap(({ cards }) => cards))
-  const findFile = await readImageFiles(root, references.map(({ image }) => image).filter(isLocalImage))
+  const findFile = await readImageFiles(root, [...references, ...translatedImages].map(({ image }) => image).filter(isLocalImage))
   const isAvailable = (image: string) => !isLocalImage(image) || findFile(image) !== null
   const columnKeys = meta.columns.map(({ key }) => key)
   const stateIn = (card: Card, column: string) => columnStateOf(card, column, isAvailable)
@@ -137,6 +199,8 @@ export async function measureCoverage({ meta, flows }: FeatureMapDocument, root:
       state: cardStateOf(card, columnKeys.map((column) => stateIn(card, column))),
     })),
   )
+  const available = references.filter(({ image }) => isAvailable(image))
+  const languages = LANGUAGES.flatMap((language) => measureLanguage(language, translated, available, isAvailable))
   const count = (state: CardState) => measured.filter((each) => each.state === state).length
   const missing = measured.filter(({ state }) => state === 'missing')
   const captured = count('captured')
@@ -156,8 +220,9 @@ export async function measureCoverage({ meta, flows }: FeatureMapDocument, root:
       key,
       ...countByState(COLUMN_STATES, measured.map(({ card }) => stateIn(card, key))),
     })),
-    images: measureImages(references, findFile),
+    images: withTranslatedFiles(measureImages(references, findFile), translatedImages.filter(({ image }) => !isAvailable(image))),
     verification: countByState(VERIFICATION_STATES, references.map(({ verification }) => verification)),
+    ...(languages.length > 0 ? { languages } : {}),
     missing: missing.map(({ flow, card }) => ({
       flow,
       card: card.id,
@@ -190,7 +255,15 @@ function formatMissingScreen({ flow, card, title, columns, isUnclassified }: Cov
   return [flow, card, title, columnNote, kindNote].filter(Boolean).join('  ')
 }
 
-export function formatCoverage({ cards, columns, images, missing }: Coverage, { columns: labels }: FeatureMapDocument['meta']): string {
+function formatLanguage({ language, screens, own, sameAsDefault, missing }: LanguageCoverage): string[] {
+  const summary = joinParts([
+    `${language} images: ${own + sameAsDefault}/${screens}`,
+    sameAsDefault > 0 && `${sameAsDefault} the same as the default`,
+  ])
+  return [summary, ...listSection(`shown with the default image in ${language}`, missing.map(({ card, column }) => `${card}  ${column}`))]
+}
+
+export function formatCoverage({ cards, columns, images, languages = [], missing }: Coverage, { columns: labels }: FeatureMapDocument['meta']): string {
   const labelOf = new Map(labels.map(({ key, label }) => [key, label]))
   const lines = [
     joinParts([
@@ -200,14 +273,15 @@ export function formatCoverage({ cards, columns, images, missing }: Coverage, { 
     ]),
     `columns: ${joinParts(columns.map(({ key, captured, missing }) => `${labelOf.get(key)} ${captured}/${captured + missing}`))}`,
     joinParts([
-      `images: ${plural(images.files, 'file')} used in ${plural(images.references - images.external - images.missingFiles.length, 'place')}, ${images.distinct} with different content`,
+      `images: ${plural(images.files, 'file')} used in ${plural(images.references - images.external - images.missingFiles.filter(({ language }) => !language).length, 'place')}, ${images.distinct} with different content`,
       images.reused.length > 0 && `${plural(images.reused.length, 'file')} used more than once`,
       images.external > 0 && `${images.external} at an external address`,
     ]),
     ...listSection(
       'places whose image file is missing',
-      images.missingFiles.map(({ card, column, image }) => `${card}  ${column}  ${image}`),
+      images.missingFiles.map(({ card, column, language, image }) => [card, column, language, image].filter(Boolean).join('  ')),
     ),
+    ...languages.flatMap(formatLanguage),
     ...listSection('screens not captured', missing.map(formatMissingScreen)),
     ...(cards.unclassified > 0
       ? [`${plural(cards.unclassified, 'card')} with no views and no kind: set "kind" to "guide" if the card has no screen, or to "screen" if it is not captured yet`]

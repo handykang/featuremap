@@ -35,6 +35,15 @@ describe('locales/<language>/*.json', () => {
     expect(await issuesOf(root)).toEqual([{ file: 'locales/ko/a.json', path: 'cards.gone', message: 'card "gone" does not exist in any flow' }])
   })
 
+  it('keeps the record of an image of its own, and of a screen that looks the same', async () => {
+    const shot = { source: 'capture', masked: true, capturedAt: '2026-02-02' }
+    await writeJson(root, 'flows/images.json', { id: 'images', title: 'Images', cards: ['own', 'same'].map((id) => ({ id, title: id, views: { web: { image: `${id}.webp` } } })) })
+    const cards = { own: { views: { web: { image: 'ko/own.webp', checkedAt: '2026-02-02', shot } } }, same: { views: { web: { sameAsDefault: true, checkedAt: '2026-02-02' } } } }
+    await writeJson(root, 'locales/ko/a.json', { cards })
+
+    expect((await loadFeatureMap(root)).locales).toEqual({ ko: { cards } })
+  })
+
   it('refuses two translations of one text', async () => {
     await writeJson(root, 'locales/ko/a.json', { cards: { 'card-a': { title: '가' } } })
     await writeJson(root, 'locales/ko/b.json', { cards: { 'card-a': { title: '나' } } })

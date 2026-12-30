@@ -64,6 +64,17 @@ const PAGES: Record<string, string> = {
   '/half-clipped': page(`<div style="width:300px;height:200px;overflow:clip"><img loading="lazy" src="/late-image" style="margin-left:260px;width:80px;height:80px"></div>`),
   '/agent': page('<p id="agent"></p><script>agent.textContent = navigator.userAgent</script>'),
   '/login': page('<h1>로그인</h1>'),
+  '/greeting': page(`<h1 id="greeting"></h1><script>greeting.textContent = ({ ko: 'ko 안녕하세요', en: 'en Hello', ja: 'ja こんにちは' })[navigator.language.slice(0, 2)]</script>`),
+  '/settings': page(
+    `<h1 id="heading">설정</h1><button onclick="heading.textContent = 'Settings'">EN</button><button onclick="heading.textContent = 'JA 設定'">JA</button>`,
+  ),
+  '/cart': page('<h1>장바구니</h1>'),
+  '/en/cart': page('<h1>Cart</h1>'),
+  '/ja/cart': page('<h1>JA カート</h1>'),
+  '/dense': page(
+    `<table style="font-size:12px">${Array.from({ length: 24 }, (_, row) => `<tr>${Array.from({ length: 8 }, (_, cell) => `<td style="color:hsl(${row * 15} 60% 40%)">주문 ${row * 8 + cell} 확인</td>`).join('')}</tr>`).join('')}</table>
+    <div style="height:300px;background:conic-gradient(tomato,gold,teal,navy,tomato)"></div>`,
+  ),
 }
 
 const IMAGE = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="teal"/></svg>'
