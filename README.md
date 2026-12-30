@@ -202,7 +202,7 @@ The places are saved **only in this browser**, for each map. The map file, links
 
 The **View settings** button at the right end of the top bar changes how the map looks to you:
 
-- **Image size**, 100% to 200%. Only the screenshots grow; text, badges and line names keep their size. The zoom and the card in the middle of the screen stay.
+- **Image size**, 50% to 400%. Only the screenshots change; text, badges and line names keep their size, and small cards stay wide enough for their titles. The zoom and the card in the middle of the screen stay.
 - **Image fit**. **Auto** shows the whole image, but only the top of a long page. **Fill** always covers the frame.
 - Screen numbers, users and addresses, and the action names on lines can be hidden. The lines stay.
 - Theme, whether the map opens as a canvas or a list, less motion, and the language when the map has more than one.

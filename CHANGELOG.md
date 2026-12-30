@@ -8,7 +8,7 @@ These are the versions of the tool: the CLI, the viewer and the library share on
 
 ### Added
 
-- **View settings** in the top bar: larger card images (100% to 200%), image fit, screen numbers, users and addresses, action names, theme, opening view, less motion and language. They are saved only in your browser and do not change the map file, links or exports. See [View settings](README.md#view-settings).
+- **View settings** in the top bar: smaller or larger card images (50% to 400%), image fit, screen numbers, users and addresses, action names, theme, opening view, less motion and language. They are saved only in your browser and do not change the map file, links or exports. See [View settings](README.md#view-settings).
 
 ### Changed
 
