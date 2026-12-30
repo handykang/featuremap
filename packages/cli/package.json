@@ -1,6 +1,6 @@
 {
   "name": "@featuremap/cli",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "featuremap command line: validate, snapshot, diff, query, dev, build, capture, record, video",
   "license": "MIT",
   "homepage": "https://featuremap.handykang.com/",

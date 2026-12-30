@@ -147,7 +147,7 @@ The viewer fills its parent. For a full-screen page, give the parent `height: 10
 The Quick Start takes the newest code from `main`. For a project, use a release, so that nothing changes until you upgrade:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.6.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -763,7 +763,7 @@ jobs:
           path: featuremap
 ```
 
-Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.5.0 --jq .sha`. `@v0.5.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
+Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.6.0 --jq .sha`. `@v0.6.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
 
 - **One comment.** Later pushes edit it. If the change is undone it says "No screen changes", and a pull request that touches no card gets no comment. Do not add a `paths` filter, or an undone change is never noticed.
 - **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt`, `shot`, `cover` and canvas positions do not. Cards whose text alone changed are listed without pictures.
