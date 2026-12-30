@@ -157,40 +157,42 @@ function StoryPreviewContent({
 
   return (
     <>
-      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
-        <h2 className="text-[16px] font-bold tracking-tight"><MapText>{title ?? t('storyline')}</MapText></h2>
-        <Tabs value={layout} onValueChange={setLayout} variant="segment">
-          <TabsList aria-label={t('storyLayout')} className="h-8 rounded-lg bg-muted p-0.5">
-            <TabsTrigger value="side" className="h-7 rounded-md px-2.5 text-xs font-medium">
-              {t('sideBySide')}
-            </TabsTrigger>
-            <TabsTrigger value="sequence" className="h-7 rounded-md px-2.5 text-xs font-medium">
-              {t('inSequence')}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-        {columns.length > 1 && (
-          <Tabs value={tabOf(columnKey)} onValueChange={setChosenTab} variant="segment">
-            <TabsList aria-label={t('screen')} className="h-8 rounded-lg bg-muted p-0.5">
-              {[{ key: null, label: t('autoColumn') }, ...columns].map(({ key, label }) => (
-                <TabsTrigger key={tabOf(key)} value={tabOf(key)} className="h-7 rounded-md px-2.5 text-xs font-medium">
-                  <MapText>{label}</MapText>
-                </TabsTrigger>
-              ))}
+      <header className="flex shrink-0 items-start gap-x-4 gap-y-2 border-b border-border px-5 py-3 max-sm:flex-wrap">
+        <h2 className="min-w-0 py-1 text-[16px] font-bold tracking-tight max-sm:flex-1 sm:max-w-2/5"><MapText>{title ?? t('storyline')}</MapText></h2>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 max-sm:order-last max-sm:basis-full sm:flex-1">
+          <Tabs value={layout} onValueChange={setLayout} variant="segment">
+            <TabsList aria-label={t('storyLayout')} className="h-8 rounded-lg bg-muted p-0.5">
+              <TabsTrigger value="side" className="h-7 rounded-md px-2.5 text-xs font-medium">
+                {t('sideBySide')}
+              </TabsTrigger>
+              <TabsTrigger value="sequence" className="h-7 rounded-md px-2.5 text-xs font-medium">
+                {t('inSequence')}
+              </TabsTrigger>
             </TabsList>
           </Tabs>
-        )}
-        {hasChanges && (
-          <>
-            <Option label={t('changes')} isOn={isShowingChanges} onChange={setIsShowingChanges} />
-            <Option label={t('beforeAndAfter')} isOn={isShowingBefore} onChange={setIsShowingBefore} />
-          </>
-        )}
+          {columns.length > 1 && (
+            <Tabs value={tabOf(columnKey)} onValueChange={setChosenTab} variant="segment">
+              <TabsList aria-label={t('screen')} className="h-8 rounded-lg bg-muted p-0.5">
+                {[{ key: null, label: t('autoColumn') }, ...columns].map(({ key, label }) => (
+                  <TabsTrigger key={tabOf(key)} value={tabOf(key)} className="h-7 rounded-md px-2.5 text-xs font-medium">
+                    <MapText>{label}</MapText>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          )}
+          {hasChanges && (
+            <>
+              <Option label={t('changes')} isOn={isShowingChanges} onChange={setIsShowingChanges} />
+              <Option label={t('beforeAndAfter')} isOn={isShowingBefore} onChange={setIsShowingBefore} />
+            </>
+          )}
+        </div>
         <button
           type="button"
           aria-label={t('closePreview')}
           onClick={onClose}
-          className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-4" />
         </button>

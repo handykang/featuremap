@@ -28,14 +28,14 @@ const NUMBER_SPACE = 44
 const NAME_GAP = 24
 const CAPTION_SPACE = 28
 const PAIR_GAP = 14
-const BAR_SPACE = 74
 const BAR_FROM_BOTTOM = 32
 const BAR_HEIGHT = 6
 const BAR_GAP = 8
-const ACTION_HEIGHT = 40
-const ACTION_PADDING = 20
-const ACTION_BOTTOM = 18
-const ACTION_ROOM = ACTION_HEIGHT + ACTION_BOTTOM + 8
+const ACTION_HEIGHT = 34
+const ACTION_PADDING = 18
+const ACTION_ABOVE = 10
+const ACTION_BELOW = 12
+const FOOTER = ACTION_ABOVE + ACTION_HEIGHT + ACTION_BELOW + BAR_FROM_BOTTOM
 const STAGE_PADDING = 12
 
 const PORTRAIT_ASPECT = 0.8
@@ -156,24 +156,24 @@ export function chooseFilmShape(imageSizes: ReadonlyMap<string, Size>, fallbackA
   return { width: shape.width, stageHeight: Math.round(Math.min(shape.maxStage, Math.max(shape.minStage, ideal)) / 2) * 2 }
 }
 
-export function enlarge(image: Size, whole: Rect, { rect: area, isChosen }: FilmArea, box: Rect, bottomRoom: number): Rect {
+export function enlarge(image: Size, whole: Rect, { rect: area, isChosen }: FilmArea, box: Rect): Rect {
   const fitted = whole.width / image.width
   const target = {
     width: box.width - STAGE_PADDING * 2,
-    height: box.height - STAGE_PADDING * 2 - bottomRoom,
+    height: box.height - STAGE_PADDING * 2,
   }
   const wanted = Math.min(target.width / (area.width * image.width), target.height / (area.height * image.height))
   const scale = Math.max(fitted, Math.min(wanted, isChosen ? Infinity : fitted * MAX_ENLARGEMENT, MAX_UNITS_PER_PIXEL))
   const width = image.width * scale
   const height = image.height * scale
-  const place = (start: number, length: number, size: number, center: number, room: number) => {
+  const place = (start: number, length: number, size: number, center: number) => {
     if (size <= length) return start + (length - size) / 2
-    const ideal = start + (length - room) / 2 - center * size
+    const ideal = start + length / 2 - center * size
     return Math.min(start, Math.max(start + length - size, ideal))
   }
   return {
-    x: place(box.x, box.width, width, area.x + area.width / 2, 0),
-    y: place(box.y, box.height, height, area.y + area.height / 2, bottomRoom),
+    x: place(box.x, box.width, width, area.x + area.width / 2),
+    y: place(box.y, box.height, height, area.y + area.height / 2),
     width,
     height,
   }
@@ -240,7 +240,7 @@ function layoutHeader({ heading, versionLabel, panels, measure, label }: FilmInp
 }
 
 function layoutPictures(
-  { frames, next }: StoryPanel,
+  { frames }: StoryPanel,
   { imageSizes, measure, label }: FilmInput,
   area: FilmArea | null,
   stage: Rect,
@@ -267,7 +267,7 @@ function layoutPictures(
       return { image, box, whole: null, enlarged: null, area: null }
     }
     const whole = containRect(size, box)
-    const enlarged = area && enlarge(size, whole, area, box, next?.label ? ACTION_ROOM : 0)
+    const enlarged = area && enlarge(size, whole, area, box)
     return { image, box, whole, area: area?.rect ?? null, enlarged: enlarged && enlarged.width > whole.width * NOTICEABLE ? enlarged : null }
   })
   return { pictures, texts }
@@ -282,7 +282,7 @@ function layoutAction({ next }: StoryPanel, stage: Rect, measure: MeasureFilmTex
     text,
     plate: {
       x: stage.x + (stage.width - width) / 2,
-      y: stage.y + stage.height - ACTION_BOTTOM - ACTION_HEIGHT,
+      y: stage.y + stage.height + ACTION_ABOVE,
       width,
       height: ACTION_HEIGHT,
     },
@@ -294,7 +294,7 @@ export function planFilm(input: FilmInput): Film {
   const { width, stageHeight } = chooseFilmShape(input.imageSizes, input.fallbackAspect)
   const header = layoutHeader(input, width)
   const stage = { x: MARGIN, y: header.height, width: width - MARGIN * 2, height: stageHeight }
-  const height = Math.ceil((header.height + stageHeight + BAR_SPACE) / 2) * 2
+  const height = Math.ceil((header.height + stageHeight + FOOTER) / 2) * 2
   const scenes = panels.map((panel, index): FilmScene => {
     const { pictures, texts } = layoutPictures(panel, input, areas[index] ?? null, stage)
     return {

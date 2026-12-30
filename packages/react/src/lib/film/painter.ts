@@ -11,7 +11,7 @@ const FONT_STYLE: Record<FilmFont, { weight: number; size: number; isMono: boole
 }
 const STAGE_RADIUS = 14
 const EMPTY_BAR_OPACITY = 0.4
-const ACTION_RISE = 10
+const ACTION_RISE = 6
 
 function fontOf(font: FilmFont, { sans, mono }: StoryTheme): string {
   const { weight, size, isMono } = FONT_STYLE[font]
@@ -154,13 +154,9 @@ export function createFilmPainter(look: FilmLook, scale: number, isReadBack = fa
     const y = action.plate.y + ACTION_RISE * (1 - opacity)
     context.save()
     context.globalAlpha = opacity
-    context.shadowColor = 'rgb(0 0 0 / 0.35)'
-    context.shadowBlur = 20 * scale
-    context.shadowOffsetY = 6 * scale
     roundedPath(context, { ...action.plate, y }, action.plate.height / 2)
     context.fillStyle = theme.numberFill
     context.fill()
-    context.shadowColor = 'transparent'
     writeTexts(
       context,
       [{ text: action.text, x: action.plate.x + action.plate.width / 2, y: y + action.plate.height / 2 + 0.5, font: 'action', ink: 'onNumber', align: 'center' }],

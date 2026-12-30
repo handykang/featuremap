@@ -106,6 +106,27 @@ describe('planFilm', () => {
     expect(scenes[0]!.pictures[0]).toMatchObject({ whole: null, enlarged: null })
   })
 
+  const pair = panel(1, { frames: ['a.png', 'b.png'].map((image) => ({ image, caption: 'v1', emptyText: '' })) })
+  const LONG_LABEL = 'Press the button that sorts every photo '.repeat(6)
+
+  it.each([
+    { name: 'a desktop screen', changes: {} },
+    { name: 'a phone screen', changes: { panels: [panel(1)], imageSizes: new Map([['1.png', PHONE]]) } },
+    { name: 'a phone screen among desktop screens', changes: { panels: [panel(1), panel(2)], imageSizes: new Map([['1.png', PHONE], ['2.png', DESKTOP]]) } },
+    { name: 'before and after', changes: { panels: [pair] } },
+    { name: 'a missing picture', changes: { imageSizes: new Map() } },
+    { name: 'a long label', changes: { panels: [panel(1, { next: { label: LONG_LABEL, isConnected: true } })] } },
+    { name: 'a long label on a phone screen', changes: { panels: [panel(1, { next: { label: LONG_LABEL, isConnected: true } })], imageSizes: new Map([['1.png', PHONE]]) } },
+  ])('names the next step between the picture and the bars: $name', ({ changes }) => {
+    const { scenes, bars, width } = film(changes)
+    const { plate } = scenes[0]!.action!
+
+    expect(plate.y).toBeGreaterThanOrEqual(Math.max(...scenes[0]!.pictures.map(({ box }) => box.y + box.height)) + 6)
+    expect(plate.y + plate.height).toBeLessThanOrEqual(bars[0]!.y - 6)
+    expect(plate.x).toBeGreaterThanOrEqual(0)
+    expect(plate.x + plate.width).toBeLessThanOrEqual(width)
+  })
+
   it.each([1, 6, 20, 60])('keeps a bar for each of %i screens inside the film', (count) => {
     const { bars, width } = film({ panels: Array.from({ length: count }, (_, index) => panel(index + 1)) })
 
@@ -138,7 +159,7 @@ describe('enlarge', () => {
   const box: Rect = { x: 0, y: 0, width: 944, height: 590 }
   const enlargedBy = (image: Size, rect: Rect, isChosen = false) => {
     const whole = { x: 0, y: 0, width: 944, height: (944 / image.width) * image.height }
-    return { placed: enlarge(image, whole, { rect, isChosen }, box, 0), whole }
+    return { placed: enlarge(image, whole, { rect, isChosen }, box), whole }
   }
 
   it('keeps small screenshots from getting blurry', () => {

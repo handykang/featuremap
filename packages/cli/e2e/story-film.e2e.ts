@@ -14,6 +14,8 @@ const STORY = '?storyline=first-order&storylineview=1'
 const SCENES = 6
 const SECONDS = 13.8
 const SETTLED = [1, ...Array.from({ length: SCENES - 1 }, (_, index) => (index + 1) * 2.2 + 0.7)]
+const NAMING_NEXT = Array.from({ length: SCENES }, (_, index) => (index + 1) * 2.2 - 0.3)
+const SCENES_WITH_NEXT = [1, 4, 5]
 
 let browser: Browser
 let viewer: Awaited<ReturnType<typeof startDevServer>>
@@ -69,9 +71,20 @@ interface Watched {
   seconds: number
   filledBars: number[]
   thumbnails: number[][]
+  stages: number[][]
+  names: number[][]
 }
 
 const LOOK_AT_PICTURE = `
+  const partOf = (picture, width, top, bottom) => {
+    const small = Object.assign(document.createElement('canvas'), { width: 120, height: 80 })
+    const context = small.getContext('2d', { willReadFrequently: true })
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(picture, 0, top, width, bottom - top, 0, 0, 120, 80)
+    return [...context.getImageData(0, 0, 120, 80).data]
+  }
+  const stageOf = (picture, width, height) => partOf(picture, width, 0, Math.floor(height - (88 / 1000) * width) - 2)
+  const nameOf = (picture, width, height) => partOf(picture, width, Math.ceil(height - (84 / 1000) * width), Math.floor(height - (36 / 1000) * width))
   const thumbnailOf = (picture) => {
     const small = Object.assign(document.createElement('canvas'), { width: 60, height: 40 })
     const context = small.getContext('2d', { willReadFrequently: true })
@@ -83,28 +96,25 @@ const LOOK_AT_PICTURE = `
     const full = Object.assign(document.createElement('canvas'), { width, height })
     const context = full.getContext('2d', { willReadFrequently: true })
     context.drawImage(picture, 0, 0)
-    let runs = 0
-    let wasFilled = false
-    const y = Math.round(height - (29 / 1000) * width)
-    for (let x = 0; x < width; x += 1) {
-      const [r, g, b] = context.getImageData(x, y, 1, 1).data
-      const isFilled = b > 190 && r < 120 && g < 120
-      if (isFilled && !wasFilled) runs += 1
-      wasFilled = isFilled
+    const countOnLine = (y) => {
+      const { data } = context.getImageData(0, y, width, 1)
+      const isFilled = (x) => x >= 0 && data[x * 4 + 2] > 190 && data[x * 4] < 120 && data[x * 4 + 1] < 120
+      return Array.from({ length: width }, (_, x) => x).filter((x) => isFilled(x) && !isFilled(x - 1)).length
     }
-    return runs
+    const middle = Math.round(height - (29 / 1000) * width)
+    return Math.max(...[-6, -3, 0, 3, 6].map((shift) => countOnLine(middle + shift)))
   }
 `
 
-function watchGif(page: Page, bytes: Buffer): Promise<Watched> {
+function watchGif(page: Page, bytes: Buffer, seconds: readonly number[] = SETTLED): Promise<Watched> {
   return page.evaluate(`(async () => {
     ${LOOK_AT_PICTURE}
     const data = Uint8Array.from(atob('${bytes.toString('base64')}'), (character) => character.charCodeAt(0))
     const decoder = new ImageDecoder({ data, type: 'image/gif' })
     await decoder.tracks.ready
     await decoder.completed
-    const wanted = ${JSON.stringify(SETTLED)}
-    const seen = { filledBars: [], thumbnails: [] }
+    const wanted = ${JSON.stringify(seconds)}
+    const seen = { filledBars: [], thumbnails: [], stages: [], names: [] }
     for (let frameIndex = 0; frameIndex < decoder.tracks.selectedTrack.frameCount; frameIndex += 1) {
       const { image } = await decoder.decode({ frameIndex })
       const start = image.timestamp / 1e6
@@ -115,6 +125,8 @@ function watchGif(page: Page, bytes: Buffer): Promise<Watched> {
         wanted.shift()
         seen.filledBars.push(countFilledBars(image, seen.width, seen.height))
         seen.thumbnails.push(thumbnailOf(image))
+        seen.stages.push(stageOf(image, seen.width, seen.height))
+        seen.names.push(nameOf(image, seen.width, seen.height))
       }
       image.close()
     }
@@ -122,17 +134,19 @@ function watchGif(page: Page, bytes: Buffer): Promise<Watched> {
   })()`)
 }
 
-function watchVideo(page: Page, bytes: Buffer): Promise<Watched> {
+function watchVideo(page: Page, bytes: Buffer, seconds: readonly number[] = SETTLED): Promise<Watched> {
   return page.evaluate(`(async () => {
     ${LOOK_AT_PICTURE}
     const data = Uint8Array.from(atob('${bytes.toString('base64')}'), (character) => character.charCodeAt(0))
     const video = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(new Blob([data], { type: 'video/mp4' })) })
     await new Promise((resolve, reject) => { video.onloadeddata = resolve; video.onerror = () => reject(new Error(video.error.message)) })
-    const seen = { width: video.videoWidth, height: video.videoHeight, seconds: video.duration, filledBars: [], thumbnails: [] }
-    for (const second of ${JSON.stringify(SETTLED)}) {
+    const seen = { width: video.videoWidth, height: video.videoHeight, seconds: video.duration, filledBars: [], thumbnails: [], stages: [], names: [] }
+    for (const second of ${JSON.stringify(seconds)}) {
       await new Promise((resolve) => { video.onseeked = resolve; video.currentTime = second })
       seen.filledBars.push(countFilledBars(video, seen.width, seen.height))
       seen.thumbnails.push(thumbnailOf(video))
+      seen.stages.push(stageOf(video, seen.width, seen.height))
+      seen.names.push(nameOf(video, seen.width, seen.height))
     }
     return seen
   })()`)
@@ -149,6 +163,7 @@ async function photographPreview(page: Page): Promise<number[][]> {
 }
 
 const difference = (a: number[], b: number[]) => a.reduce((sum, value, at) => sum + Math.abs(value - b[at]!), 0) / a.length
+const largestDifference = (a: number[], b: number[]) => a.reduce((largest, value, at) => Math.max(largest, Math.abs(value - b[at]!)), 0)
 const EVERY_SCENE_IN_ORDER = Array.from({ length: SCENES }, (_, index) => index + 1)
 
 it.concurrent.for([
@@ -167,6 +182,36 @@ it.concurrent.for([
   expect(film.filledBars).toEqual(EVERY_SCENE_IN_ORDER)
   expect(Math.max(...film.thumbnails.map((picture, index) => difference(picture, preview[index]!)))).toBeLessThan(6)
   expect(problems).toEqual([])
+})
+
+it.concurrent.for([
+  { button: 'GIF 저장', extension: 'gif', watch: watchGif },
+  { button: '영상 저장', extension: 'mp4', watch: watchVideo },
+])('never covers the picture with the name of the next step in the $extension', async ({ button, watch }, { expect, onTestFinished }) => {
+  const { page } = await openFilm({ ...DESKTOP, reducedMotion: 'reduce' }, onTestFinished)
+  const { bytes } = await save(page, button)
+
+  const settled = await watch(page, bytes)
+  const naming = await watch(page, bytes, NAMING_NEXT)
+
+  const changedMost = (from: number[][], to: number[][]) => from.map((picture, index) => largestDifference(picture, to[index]!))
+  const named = changedMost(settled.names, naming.names).flatMap((change, index) => (change > 40 ? [index + 1] : []))
+  expect(Math.max(...changedMost(settled.stages, naming.stages))).toBeLessThan(16)
+  expect(named).toEqual(SCENES_WITH_NEXT)
+})
+
+it.concurrent.for([320, 390, 768, 1440])('keeps the close button at the top right at %i pixels', async (width, { expect, onTestFinished }) => {
+  const { page } = await openFilm({ viewport: { width, height: 844 }, reducedMotion: 'reduce' }, onTestFinished)
+  const boxOf = async (name: string) => (await page.getByRole('tab', { name, exact: true }).boundingBox())!
+
+  const close = (await page.getByRole('button', { name: '미리보기 닫기' }).boundingBox())!
+  const title = (await page.getByRole('heading', { name: '첫 주문' }).boundingBox())!
+  const [side, phone] = [await boxOf('나란히'), await boxOf('휴대폰')]
+
+  expect(Math.abs(close.y + close.height / 2 - (title.y + title.height / 2))).toBeLessThan(4)
+  expect(close.x + close.width).toBeCloseTo(width - 20, -1)
+  expect(phone.x + phone.width).toBeLessThanOrEqual(width - 20)
+  expect(side.y > close.y + close.height - 2).toBe(width < 640)
 })
 
 it.concurrent.for([
