@@ -1,5 +1,5 @@
 import type { CardChange, Flow, Meta, UseChange } from '@featuremap/schema/browser'
-import { memo, useMemo, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, memo, useMemo, type CSSProperties, type ReactNode } from 'react'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
 import { LABEL_LINE_HEIGHT } from '../model/label-text'
@@ -10,6 +10,7 @@ import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { JoinedMapTexts, useLangOf } from '../lib/map-text'
 import { cn } from '../lib/utils'
+import { GatherMark, LIFTED, LIFTED_ALONE, MovedMark, OTHER_FLOW, type GatherState, type Lift } from './ArrangeMarks'
 import { CanvasCardFace } from './CanvasCardFace'
 import { CURRENT_OUTLINE, DIMMED, NODE_FADE, NODE_RING, type ChangeType, type NodeFade } from './canvas-tones'
 import { ReusedFlowGroup } from './ReusedFlowGroup'
@@ -58,6 +59,14 @@ export interface BoardReplay {
   trail: ReactNode
 }
 
+export interface BoardArranging {
+  grips: ReadonlyMap<string, ReactNode>
+  liftedKeys: ReadonlySet<string>
+  gathered: { flowId: string | null; keys: ReadonlySet<string> } | null
+  onGather: (key: string) => void
+  onPressUse: (key: string) => void
+}
+
 export interface CanvasBoardProps {
   meta: Meta
   layout: CanvasLayout
@@ -72,6 +81,8 @@ export interface CanvasBoardProps {
   popoverId: string
   picking: StoryPicking | null
   replay?: BoardReplay | null
+  movedKeys?: ReadonlySet<string>
+  arranging?: BoardArranging | null
   resolveImageUrl?: (path: string) => string
   onHoverCard: (key: string) => void
   onLeaveCard: (key: string) => void
@@ -79,6 +90,8 @@ export interface CanvasBoardProps {
   onOpenFlow: (flowId: string) => void
   onOpenUse: (place: UseRef) => void
 }
+
+const NO_KEYS: ReadonlySet<string> = new Set()
 
 export const CanvasBoard = memo(function CanvasBoard({
   meta,
@@ -94,6 +107,8 @@ export const CanvasBoard = memo(function CanvasBoard({
   popoverId,
   picking,
   replay = null,
+  movedKeys = NO_KEYS,
+  arranging = null,
   resolveImageUrl,
   onHoverCard,
   onLeaveCard,
@@ -108,6 +123,16 @@ export const CanvasBoard = memo(function CanvasBoard({
     if (replay) return key === currentKey ? 'none' : replay.stops.has(key) ? 'replay-stop' : 'replay-other'
     if (isSpotlit && currentKey !== key) return 'spotlight'
     return path && !path.cards.has(key) ? 'unlinked' : 'none'
+  }
+  const gatherStateOf = (key: string, flowId: string): GatherState | undefined => {
+    const gathered = arranging?.gathered
+    if (!gathered) return undefined
+    if (gathered.flowId !== null && gathered.flowId !== flowId) return 'other-flow'
+    return gathered.keys.has(key) ? 'gathered' : 'open'
+  }
+  const liftOf = (key: string): Lift => {
+    if (!arranging?.liftedKeys.has(key)) return 'none'
+    return arranging.liftedKeys.size === 1 ? 'alone' : 'together'
   }
   const isOnRoute = ({ flowId, from, to }: PositionedEdge) =>
     replay !== null && [from, to].every((cardId) => replay.stops.has(cardKey(flowId, cardId)))
@@ -144,40 +169,55 @@ export const CanvasBoard = memo(function CanvasBoard({
         <CanvasEdgeLabels edges={layout.edges.filter(isOnRoute)} path={null} />
       </div>
       {layout.uses.map((place) => (
-        <ReusedFlowGroup
-          key={place.key}
-          meta={meta}
-          place={place}
-          changeType={useChangesByKey.get(place.key)?.type}
-          cardChangesByKey={cardChangesByKey}
-          currentCardId={currentKey === place.key ? currentReusedCardId : null}
-          fade={fadeOf(place.key)}
-          picking={picking}
-          resolveImageUrl={resolveImageUrl}
-          onSelectCard={onSelectCard}
-          onOpenFlow={onOpenFlow}
-        />
+        <Fragment key={place.key}>
+          <ReusedFlowGroup
+            meta={meta}
+            place={place}
+            changeType={useChangesByKey.get(place.key)?.type}
+            cardChangesByKey={cardChangesByKey}
+            currentCardId={currentKey === place.key ? currentReusedCardId : null}
+            fade={fadeOf(place.key)}
+            picking={picking}
+            resolveImageUrl={resolveImageUrl}
+            isMoved={movedKeys.has(place.key)}
+            lift={liftOf(place.key)}
+            gatherState={gatherStateOf(place.key, place.flowId)}
+            onGather={arranging?.onGather}
+            onPressUse={arranging?.onPressUse}
+            onHoverPlace={arranging ? onHoverCard : undefined}
+            onLeavePlace={arranging ? onLeaveCard : undefined}
+            onSelectCard={onSelectCard}
+            onOpenFlow={onOpenFlow}
+          />
+          {arranging?.grips.get(place.key)}
+        </Fragment>
       ))}
       {layout.nodes.map((node) => {
         const key = cardKey(node.flowId, node.card.id)
         return (
-          <CanvasNode
-            key={key}
-            nodeKey={key}
-            meta={meta}
-            node={node}
-            step={stopOf(storyFlow, node.card.id)?.step}
-            changeType={cardChangesByKey.get(key)?.type}
-            isCurrent={currentKey === key}
-            isStart={starts.has(key)}
-            fade={fadeOf(key)}
-            picking={picking}
-            describedBy={describedKey === key ? popoverId : undefined}
-            resolveImageUrl={resolveImageUrl}
-            onHoverCard={onHoverCard}
-            onLeaveCard={onLeaveCard}
-            onSelectCard={onSelectCard}
-          />
+          <Fragment key={key}>
+            <CanvasNode
+              nodeKey={key}
+              meta={meta}
+              node={node}
+              step={stopOf(storyFlow, node.card.id)?.step}
+              changeType={cardChangesByKey.get(key)?.type}
+              isCurrent={currentKey === key}
+              isStart={starts.has(key)}
+              fade={fadeOf(key)}
+              picking={picking}
+              describedBy={describedKey === key ? popoverId : undefined}
+              resolveImageUrl={resolveImageUrl}
+              onHoverCard={onHoverCard}
+              onLeaveCard={onLeaveCard}
+              onSelectCard={onSelectCard}
+              isMoved={movedKeys.has(key)}
+              lift={liftOf(key)}
+              gatherState={gatherStateOf(key, node.flowId)}
+              onGather={arranging?.onGather}
+            />
+            {arranging?.grips.get(key)}
+          </Fragment>
         )
       })}
     </>
@@ -286,6 +326,10 @@ interface CanvasNodeProps {
   onHoverCard: CanvasBoardProps['onHoverCard']
   onLeaveCard: CanvasBoardProps['onLeaveCard']
   onSelectCard: CanvasBoardProps['onSelectCard']
+  isMoved: boolean
+  lift: Lift
+  gatherState: GatherState | undefined
+  onGather: BoardArranging['onGather'] | undefined
 }
 
 const CanvasNode = memo(function CanvasNode({
@@ -303,10 +347,16 @@ const CanvasNode = memo(function CanvasNode({
   onHoverCard,
   onLeaveCard,
   onSelectCard,
+  isMoved,
+  lift,
+  gatherState,
+  onGather,
 }: CanvasNodeProps) {
   const storyNumber = picking?.numberByKey.get(nodeKey)
-  const activate = (isPath: boolean) => {
-    if (picking) picking.pick(node.card.id, isPath ? 'path' : undefined)
+  const isMarked = isCurrent || gatherState === 'gathered'
+  const activate = (isShiftHeld: boolean) => {
+    if (picking) picking.pick(node.card.id, isShiftHeld ? 'path' : undefined)
+    else if (onGather && (isShiftHeld || gatherState)) onGather(nodeKey)
     else onSelectCard(node.flowId, node.card.id)
   }
 
@@ -314,12 +364,14 @@ const CanvasNode = memo(function CanvasNode({
     <>
       <BeuiCard
         data-canvas-node="true"
+        data-flow={node.flowId}
+        data-item={node.card.id}
         data-unlinked={fade === 'unlinked' || undefined}
         size="compact"
         role="button"
         tabIndex={0}
         aria-current={isCurrent || undefined}
-        aria-pressed={picking ? storyNumber !== undefined : undefined}
+        aria-pressed={picking ? storyNumber !== undefined : gatherState && gatherState === 'gathered'}
         aria-describedby={describedBy}
         onPointerEnter={(event) => {
           if (event.pointerType !== 'touch') onHoverCard(nodeKey)
@@ -342,9 +394,12 @@ const CanvasNode = memo(function CanvasNode({
         className={cn(
           'group/node absolute flex cursor-pointer flex-col rounded-xl border bg-card p-2 text-left transition-[border-color,box-shadow,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
           NODE_FADE[fade],
-          NODE_RING[isCurrent ? 'current' : (changeType ?? 'plain')],
-          isCurrent && CURRENT_OUTLINE,
-          isStart && !isCurrent && !changeType && fade !== 'unlinked' && 'border-foreground/70 ring-1 ring-foreground/70 hover:border-foreground',
+          NODE_RING[isMarked ? 'current' : (changeType ?? 'plain')],
+          isMarked && CURRENT_OUTLINE,
+          gatherState === 'other-flow' && OTHER_FLOW,
+          lift !== 'none' && LIFTED,
+          lift === 'alone' && LIFTED_ALONE,
+          isStart && !isMarked && !changeType && fade !== 'unlinked' && 'border-foreground/70 ring-1 ring-foreground/70 hover:border-foreground',
         )}
         style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
       >
@@ -357,6 +412,8 @@ const CanvasNode = memo(function CanvasNode({
           isCurrent={isCurrent}
           resolveImageUrl={resolveImageUrl}
         />
+        {gatherState && <GatherMark state={gatherState} />}
+        {isMoved && !gatherState && <MovedMark />}
         {picking && (
           <StoryPickMark number={storyNumber} className="absolute -top-5 -left-5 size-9 text-[16px]" />
         )}

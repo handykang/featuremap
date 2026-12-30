@@ -12,8 +12,9 @@ import type { UseRef } from '../model/deep-link'
 import type { Rect } from '../model/minimap'
 import type { NestedUse, ReusedCard } from '../model/reused-flow'
 import { cardKey } from '../model/versions'
+import { GatherMark, LIFTED, LIFTED_ALONE, MovedMark, OTHER_FLOW, type GatherState, type Lift } from './ArrangeMarks'
 import { ChangeMark, Screen } from './CanvasCardFace'
-import { NODE_FADE, NODE_RING, type ChangeType, type NodeFade } from './canvas-tones'
+import { CURRENT_OUTLINE, NODE_FADE, NODE_RING, type ChangeType, type NodeFade } from './canvas-tones'
 import { CardProblemMark } from './CheckMarks'
 import { ReusedMark } from './ReusedMark'
 import { StoryPickMark } from './StoryPickMark'
@@ -27,6 +28,13 @@ interface ReusedFlowGroupProps {
   fade: NodeFade
   picking: StoryPicking | null
   resolveImageUrl?: (path: string) => string
+  isMoved: boolean
+  lift: Lift
+  gatherState: GatherState | undefined
+  onGather?: (key: string) => void
+  onPressUse?: (key: string) => void
+  onHoverPlace?: (key: string) => void
+  onLeavePlace?: (key: string) => void
   onSelectCard: (flowId: string, cardId: string, usedAt: UseRef) => void
   onOpenFlow: (flowId: string) => void
 }
@@ -44,13 +52,21 @@ export const ReusedFlowGroup = memo(function ReusedFlowGroup({
   fade,
   picking,
   resolveImageUrl,
+  isMoved,
+  lift,
+  gatherState,
+  onGather,
+  onPressUse,
+  onHoverPlace,
+  onLeavePlace,
   onSelectCard,
   onOpenFlow,
 }: ReusedFlowGroupProps): ReactNode {
   const t = useViewerText()
   const { source, use, flowId } = place
-  const activate = (cardId: string, isPath: boolean) => {
-    if (picking) picking.pick(cardId, isPath ? 'path' : undefined)
+  const activate = (cardId: string, isShiftHeld: boolean) => {
+    if (picking) picking.pick(cardId, isShiftHeld ? 'path' : undefined)
+    else if (onGather && (isShiftHeld || gatherState)) onGather(place.key)
     else onSelectCard(source.id, cardId, { flowId, useId: use.id })
   }
   return (
@@ -58,11 +74,26 @@ export const ReusedFlowGroup = memo(function ReusedFlowGroup({
       role="group"
       aria-label={t('reusedFlow', { title: source.title })}
       data-reused-flow={use.id}
+      data-flow={flowId}
+      data-item={use.id}
+      onPointerEnter={(event) => event.pointerType !== 'touch' && onHoverPlace?.(place.key)}
+      onPointerLeave={() => onLeavePlace?.(place.key)}
+      onFocus={(event) => event.target.matches(':focus-visible') && onHoverPlace?.(place.key)}
+      onBlur={() => onLeavePlace?.(place.key)}
+      onClick={(event) => {
+        if ((event.target as Element).closest('button')) return
+        if (gatherState || event.shiftKey) onGather?.(place.key)
+        else onPressUse?.(place.key)
+      }}
       data-unlinked={fade === 'unlinked' || undefined}
       className={cn(
         'group/node absolute rounded-xl border bg-muted transition-opacity duration-200 motion-reduce:transition-none',
-        changeType ? NODE_RING[changeType] : 'border-border-strong',
+        gatherState === 'gathered' ? NODE_RING.current : changeType ? NODE_RING[changeType] : 'border-border-strong',
         NODE_FADE[fade],
+        gatherState === 'gathered' && CURRENT_OUTLINE,
+        gatherState === 'other-flow' && OTHER_FLOW,
+        lift !== 'none' && LIFTED,
+        lift === 'alone' && LIFTED_ALONE,
       )}
       style={rectStyle(place)}
     >
@@ -112,6 +143,8 @@ export const ReusedFlowGroup = memo(function ReusedFlowGroup({
           </p>
         )}
       </div>
+      {gatherState && <GatherMark state={gatherState} />}
+      {isMoved && !gatherState && <MovedMark />}
     </div>
   )
 })

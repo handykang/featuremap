@@ -47,10 +47,11 @@ export type ReaderShellProps = Pick<
   | 'keyboardShortcuts'
   | 'edgeStyle'
 > &
-  Pick<LocalizedShellProps, 'languageChoices' | 'onPickLanguage'>
+  Pick<LocalizedShellProps, 'sourceDocument' | 'languageChoices' | 'onPickLanguage'>
 
 export function ReaderShell({
   document,
+  sourceDocument,
   languageChoices,
   onPickLanguage,
   defaultView = 'canvas',
@@ -231,8 +232,10 @@ export function ReaderShell({
           ) : (
             <CanvasView
               meta={meta}
+              mapName={sourceDocument.meta.name}
               flows={shownFlows}
               allFlows={flows}
+              resetPlace="raised"
               storyFlows={storyFlows}
               storyFlow={savedStory}
               selectedFlowId={flowId}

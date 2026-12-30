@@ -96,4 +96,4 @@ conditions = { who: audience keys[], when, where, what, why, how, ifBlocked }.
 
 ## Share a view (viewer URL)
 
-`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&lang=ko|en|ja`. Unknown values fall back to defaults: `view=canvas`, the current version, and no diff (Added/Changed marks appear only with `diff=`).
+`?dataset=photosorter|chulgang|shopfront|single&flow=<flowId>&card=<cardId>&view=list|canvas&v=<version>&diff=<fromVersion>&lang=ko|en|ja`. Unknown values fall back to defaults: `view=canvas`, the current version, and no diff (Added/Changed marks appear only with `diff=`). Cards a viewer drags on the canvas are kept only in that browser (localStorage): the map file, links and exports keep `position`, so to change the layout for everyone edit `position`.

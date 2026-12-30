@@ -292,10 +292,8 @@ function ViewerShell({
     () => filterFlowsForView(withRemovedParts(boardModel.targetFlows, { ...boardModel, removedCardsByFlow: NO_REMOVED_CARDS }), flowFilter),
     [boardModel, flowFilter],
   )
-  const canvasFlows = useMemo(
-    () => filterFlowsForView(withRemovedParts(boardModel.targetFlows, boardModel), flowFilter),
-    [boardModel, flowFilter],
-  )
+  const mapFlows = useMemo(() => withRemovedParts(boardModel.targetFlows, boardModel), [boardModel])
+  const canvasFlows = useMemo(() => filterFlowsForView(mapFlows, flowFilter), [mapFlows, flowFilter])
 
   const replays = useMemo(
     () => (document.replays ?? []).filter((replay) => hasEveryCard(viewModel.targetFlows, replay)),
@@ -573,7 +571,10 @@ function ViewerShell({
             ) : (
               <CanvasView
                 meta={document.meta}
+                mapName={isPresenting ? null : sourceDocument.meta.name}
                 flows={canvasFlows}
+                mapFlows={mapFlows}
+                resetPlace={replays.length > 0 || savedStory ? 'crowded' : 'roomy'}
                 edgeStyle={edgeStyle}
                 replaySession={replaySession}
                 isPresenting={isPresenting}

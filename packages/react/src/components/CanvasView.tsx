@@ -12,6 +12,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
+import type { CellById } from '../model/board-plan'
 import { dotGapOnScreen, frameRect, zoomAt, type CanvasCamera, type Insets } from '../model/canvas-camera'
 import {
   computeCanvasLayout,
@@ -32,6 +33,7 @@ import {
   type CanvasPlace,
 } from '../model/card-navigator'
 import { ALL_FLOWS, type UseRef } from '../model/deep-link'
+import { listPlaced, type MovingCards } from '../model/moving-cards'
 import { computeContentBounds, computeVisibleWorldRect, type Rect, type Size } from '../model/minimap'
 import { chooseOpeningView, FIT_ZOOM } from '../model/opening-view'
 import { easeInOut, jumpHalfway } from '../model/replay-easing'
@@ -42,6 +44,8 @@ import type { StoryPicking } from '../lib/hooks/use-storyline'
 import { usePlayerCardKey, useReplayFocus } from '../lib/hooks/use-replay-focus'
 import { useReplayCamera } from '../lib/hooks/use-replay-camera'
 import type { ReplayControls, ReplaySession } from '../lib/hooks/use-replay-session'
+import { useArranging, type HeldSpot } from '../lib/hooks/use-arranging'
+import { useCardPlaces } from '../lib/hooks/use-card-places'
 import { useCameraValue, useCanvasCamera, type CameraController } from '../lib/hooks/use-canvas-camera'
 import { useLanguage } from '../lib/hooks/use-language'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
@@ -54,6 +58,7 @@ import { CanvasLocation } from './CanvasLocation'
 import { CanvasMinimap } from './CanvasMinimap'
 import { CanvasNavigator } from './CanvasNavigator'
 import { CardConditionsPopover, type LeavingLine } from './CardConditionsPopover'
+import { OriginalPlacesButton, PlacesNoticeToast, type ResetPlace } from './PlacesControls'
 import { ReplayBar } from './ReplayBar'
 import { ReplayScreen } from './ReplayScreen'
 import { ReplayDot, ReplayTrail } from './ReplayTrail'
@@ -64,7 +69,9 @@ export interface CardRequest {
 
 export interface CanvasViewProps {
   meta: Meta
+  mapName?: string | null
   flows: Flow[]
+  mapFlows?: readonly Flow[]
   allFlows: Flow[]
   useSources?: readonly Flow[]
   storyFlows?: readonly Flow[]
@@ -85,6 +92,7 @@ export interface CanvasViewProps {
   replaySession?: ReplaySession | null
   isPresenting?: boolean
   coveredWidth?: number
+  resetPlace?: ResetPlace
   resolveImageUrl?: (path: string) => string
   onSelectFlow: (flowId: string) => void
   onSelectCard: (flowId: string, cardId: string, usedAt?: UseRef) => void
@@ -99,6 +107,7 @@ interface FocusSession {
 
 interface ShownCanvas {
   layout: CanvasLayout
+  arranged: ReadonlyMap<string, CellById>
   nameArea: Size | undefined
   direction: FlowDirection
   selectedFlowId: string
@@ -115,7 +124,7 @@ const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
 const DEFAULT_CAMERA: CanvasCamera = { x: 16, y: 54, zoom: 0.92 }
 const DEFAULT_STAGE: Size = { width: 960, height: 600 }
 const CARD_ZOOM = 2
-const CARD_SELECTOR = '[data-canvas-node="true"], [data-reused-card], [data-nested-use]'
+const CARD_SELECTOR = '[data-canvas-node="true"], [data-reused-flow]'
 const READER_READABLE_ZOOM = 0.6
 const SMALL_ZOOM = 0.6
 const TINY_ZOOM = 0.42
@@ -124,6 +133,9 @@ const PHONE_START_ZOOM = 0.8
 const BUTTON_ZOOM_STEP = 0.12
 const WHEEL_ZOOM_STEP = 0.08
 const CLICK_SLOP = 4
+const LONG_PRESS_MS = 450
+const LONG_PRESS_SLOP = 10
+const GRIP_TOP_ROOM = 8
 const MINIMAP_MIN_STAGE_WIDTH = 760
 const STACKED_MAX_STAGE_WIDTH = 900
 const STORY_TRAY_HEIGHT = 84
@@ -203,7 +215,9 @@ function useLatest<T>(value: T) {
 
 export function CanvasView({
   meta,
+  mapName = null,
   flows,
+  mapFlows = flows,
   allFlows,
   useSources = allFlows,
   storyFlows = NO_FLOWS,
@@ -224,6 +238,7 @@ export function CanvasView({
   replaySession = null,
   isPresenting = false,
   coveredWidth = 0,
+  resetPlace = 'roomy',
   resolveImageUrl,
   onSelectFlow,
   onSelectCard,
@@ -242,6 +257,9 @@ export function CanvasView({
   const [isMinimapDragging, setIsMinimapDragging] = useState(false)
   const [place, setPlace] = useState<CanvasPlace | null>(null)
   const [focusSession, setFocusSession] = useState<FocusSession | null>(null)
+  const [moving, setMoving] = useState<MovingCards | null>(null)
+  const longPress = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null)
+  const isClickSpent = useRef(false)
   const dragOrigin = useRef<{ pointerId: number; x: number; y: number; panX: number; panY: number } | null>(null)
   const shownCanvas = useRef<ShownCanvas | null>(null)
   const cardOpenedHere = useRef<string | null>(null)
@@ -263,9 +281,19 @@ export function CanvasView({
     () => (isMeasured ? areaInside(settledStage, stageInsets(settledStage, isDiffEnabled, false)) : undefined),
     [isMeasured, settledStage, isDiffEnabled],
   )
+  const visibleUseChanges = isDiffEnabled ? useChangesByKey : NO_CHANGES
+  const removedKeys = useMemo(
+    () => new Set([...visibleChanges, ...visibleUseChanges].flatMap(([key, { type }]) => (type === 'removed' ? [key] : []))),
+    [visibleChanges, visibleUseChanges],
+  )
+  const places = useCardPlaces({ mapName, flows: mapFlows, sources: useSources, removedKeys })
+  const arranged = useMemo(() => {
+    const redrawn = moving?.isRedrawn ? places.byFlow.get(moving.flowId) : undefined
+    return redrawn ? new Map([...places.arranged, [redrawn.flowId, redrawn.current] as const]) : places.arranged
+  }, [places.byFlow, places.arranged, moving])
   const layout = useMemo(
-    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea, useSources),
-    [flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea, useSources],
+    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea, useSources, arranged),
+    [flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea, useSources, arranged],
   )
   const cards = useMemo(
     () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),
@@ -298,6 +326,41 @@ export function CanvasView({
   const currentFlowId = place?.flowId ?? (selectedFlowId === ALL_FLOWS ? null : selectedFlowId)
   const hasMinimap = isMeasured && !isReader && hasRoomForMinimap(stageSize, picking !== null)
   const insets = stageInsets(stageSize, isDiffEnabled, picking !== null)
+
+  const canArrange = mapName !== null && !replaySession && !isPresenting && !picking && !storyFlow
+  const isReadingCard = isReader && coveredWidth > 0
+  const selectItem = useCallback((key: string | null) => {
+    if (key === null) {
+      setPlace(null)
+      return
+    }
+    const { layout: shown } = shownCanvas.current ?? {}
+    const use = shown?.uses.find((candidate) => candidate.key === key)
+    const node = shown?.nodes.find(({ flowId, card }) => cardKey(flowId, card.id) === key)
+    if (use) setPlace((current) => (current?.reused?.useKey === key ? current : { flowId: use.flowId, cardKey: null, reused: { useKey: key, cardId: '' } }))
+    else if (node) setPlace({ flowId: node.flowId, cardKey: key })
+  }, [])
+  const arranging = useArranging({
+    canArrange,
+    hasGrips: !isFocusMode && !isReadingCard,
+    meta,
+    layout,
+    camera,
+    stageRef,
+    stageSize,
+    topEdge: insets.top - GRIP_TOP_ROOM,
+    places,
+    moving,
+    selectedKey: currentCard?.key ?? place?.reused?.useKey ?? null,
+    isInstant: shouldReduceMotion,
+    resolveImageUrl,
+    onMovingChange: setMoving,
+    onSelect: selectItem,
+  })
+  const movedCount = [...places.byFlow.values()].reduce(
+    (sum, { flowId, movedIds }) => (selectedFlowId === ALL_FLOWS || flowId === selectedFlowId ? sum + movedIds.size : sum),
+    0,
+  )
 
   const travelTo = (target: CanvasCamera) => {
     if (shouldReduceMotion || !isMeasured) camera.moveTo(target)
@@ -341,6 +404,7 @@ export function CanvasView({
   const pickCard = (index: number) => {
     const card = cards[index]
     if (!card) return
+    arranging.clearGathered()
     setPlace({ flowId: card.node.flowId, cardKey: card.key })
     travelTo(frameCard(card.node))
   }
@@ -432,9 +496,20 @@ export function CanvasView({
     [onSelectCard],
   )
 
+  const { hoverCard: showGrip, leaveCard: hideGrip } = arranging
+  const handleHoverCard = useCallback(
+    (key: string) => {
+      setHoveredKey(key)
+      showGrip(key)
+    },
+    [showGrip],
+  )
   const handleLeaveCard = useCallback(
-    (key: string) => setHoveredKey((current) => (current === key ? null : current)),
-    [],
+    (key: string) => {
+      setHoveredKey((current) => (current === key ? null : current))
+      hideGrip(key)
+    },
+    [hideGrip],
   )
 
   const showTurnedCanvas = () => {
@@ -472,6 +547,12 @@ export function CanvasView({
     })
   }
 
+  const keepAtSpot = ({ key, x, y }: HeldSpot) => {
+    const item = listPlaced(layout).find(({ flowId, id }) => cardKey(flowId, id) === key)
+    const from = camera.get()
+    if (item) camera.moveTo({ ...from, x: x - item.x * from.zoom, y: y - item.y * from.zoom })
+  }
+
   const isOnCanvas = ({ flowId, cardKey: key, reused }: CanvasPlace) => {
     if (reused) return layout.uses.some((place) => place.key === reused.useKey)
     return key ? cards.some((card) => card.key === key) : layout.lanes.some((lane) => lane.flowId === flowId)
@@ -480,7 +561,7 @@ export function CanvasView({
   const showChangedCanvas = () => {
     if (!isMeasured) return
     const previous = shownCanvas.current
-    shownCanvas.current = { layout, nameArea, direction, selectedFlowId, selectedCardId, selectedUseKey, cardRequest, language }
+    shownCanvas.current = { layout, arranged, nameArea, direction, selectedFlowId, selectedCardId, selectedUseKey, cardRequest, language }
     const wasOpenedHere = cardOpenedHere.current === selectedCardId
     cardOpenedHere.current = null
     const isOtherSelection = selectedCardId !== previous?.selectedCardId || selectedUseKey !== previous?.selectedUseKey
@@ -514,6 +595,7 @@ export function CanvasView({
     if (selectedFlowId !== previous.selectedFlowId) {
       setFocusSession(null)
       setPlace(null)
+      arranging.clearGathered()
       showStart()
       return
     }
@@ -526,7 +608,13 @@ export function CanvasView({
       showTurnedCanvas()
       return
     }
-    if (language !== previous.language) keepInPlace(previous.layout)
+    const spot = arranging.takeHeldSpot()
+    if (spot) {
+      keepAtSpot(spot)
+      return
+    }
+    if (arranged !== previous.arranged) refitOrKeepInPlace(previous.layout)
+    else if (language !== previous.language) keepInPlace(previous.layout)
     else if (nameArea !== previous.nameArea) refitOrKeepInPlace(previous.layout)
     if (!hasVisibleCard(layout, visibleWorld(camera.destination()))) fitAll()
   }
@@ -535,6 +623,9 @@ export function CanvasView({
   useLayoutEffect(() => {
     showLatestCanvas.current()
   }, [showLatestCanvas, isMeasured, layout, selectedFlowId, selectedCardId, selectedUseKey, cardRequest])
+
+  const settleLatest = useLatest(arranging.settle)
+  useLayoutEffect(() => settleLatest.current(), [settleLatest, layout, moving])
 
   const isPicking = picking !== null
   const refitLatest = useLatest(refitUntouched)
@@ -561,6 +652,7 @@ export function CanvasView({
         zoomBy(-BUTTON_ZOOM_STEP)
         return true
       case 'escape':
+        if (arranging.clearGathered()) return true
         if (isFocusMode) leaveFocus()
         else if (place) setPlace(null)
         else return false
@@ -590,7 +682,7 @@ export function CanvasView({
   )
 
   useEffect(() => {
-    if (!areShortcutsEnabled || replaySession) return
+    if (!areShortcutsEnabled || replaySession || moving) return
     const handleKeyDown = (event: KeyboardEvent) => {
       const stage = stageRef.current
       const shortcut = resolveCanvasShortcut(event)
@@ -601,7 +693,7 @@ export function CanvasView({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [areShortcutsEnabled, replaySession, runLatestShortcut, stageRef])
+  }, [areShortcutsEnabled, replaySession, moving, runLatestShortcut, stageRef])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -628,19 +720,43 @@ export function CanvasView({
     currentTarget.setPointerCapture(pointerId)
   }
 
+  const endLongPress = () => {
+    clearTimeout(longPress.current?.timer)
+    longPress.current = null
+  }
+  useEffect(() => endLongPress, [])
+
+  const startLongPress = ({ clientX, clientY }: PointerEvent<HTMLElement>) => {
+    endLongPress()
+    const timer = setTimeout(() => {
+      longPress.current = null
+      if (!arranging.selectAt({ clientX, clientY })) return
+      isClickSpent.current = true
+      dragOrigin.current = null
+    }, LONG_PRESS_MS)
+    longPress.current = { timer, x: clientX, y: clientY }
+  }
+
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
     const target = event.target as Element
+    isClickSpent.current = false
+    if (dragOrigin.current) endLongPress()
     if (dragOrigin.current || event.button !== 0 || !event.currentTarget.contains(target)) return
     const isOnCard = target.closest(CARD_SELECTOR) !== null
-    if ((isOnCard && !isReader) || target.closest('[data-canvas-ui="true"]')) return
+    if (target.closest('[data-canvas-ui="true"]')) return
+    if (!isOnCard && arranging.startArea(event)) return
     camera.stop()
     releaseReplayCamera()
     const { x, y } = camera.get()
     dragOrigin.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: x, panY: y }
     if (!isOnCard) startDragging(event)
+    else if (event.pointerType === 'touch' && canArrange && !isReadingCard) startLongPress(event)
   }
 
   const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
+    if (arranging.moveArea(event)) return
+    const press = longPress.current
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > LONG_PRESS_SLOP) endLongPress()
     const start = dragOrigin.current
     if (!start || start.pointerId !== event.pointerId) return
     if (!isDragging) {
@@ -659,18 +775,23 @@ export function CanvasView({
   }
 
   const handlePointerUp = (event: PointerEvent<HTMLElement>) => {
+    endLongPress()
+    if (arranging.endArea(event)) return
     const start = dragOrigin.current
     if (!start || start.pointerId !== event.pointerId) return
     dragOrigin.current = null
     setIsDragging(false)
     if (!isDragging) return
     if (isFocusMode || event.type === 'pointercancel') return
-    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < CLICK_SLOP) setPlace(null)
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < CLICK_SLOP) {
+      setPlace(null)
+      arranging.clearGathered()
+    }
   }
 
   const hasFlowChoice = !isReader || allFlows.length + storyFlows.length > 1
   const hoveredNode =
-    hoveredKey && !isReader && !replaySession && !selectedCardId && !isDragging && !isMinimapDragging
+    hoveredKey && !isReader && !moving && !arranging.isGathering && !replaySession && !selectedCardId && !isDragging && !isMinimapDragging
       ? cards.find((card) => card.key === hoveredKey)?.node
       : undefined
 
@@ -681,9 +802,18 @@ export function CanvasView({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onClickCapture={(event) => {
+        if (!isClickSpent.current) return
+        isClickSpent.current = false
+        event.stopPropagation()
+        event.preventDefault()
+      }}
+      onContextMenu={(event) => {
+        if (isClickSpent.current || longPress.current) event.preventDefault()
+      }}
       className={cn(
-        'relative min-w-0 flex-1 touch-pinch-zoom overflow-clip select-none',
-        isDragging ? 'cursor-grabbing' : 'cursor-grab',
+        'relative min-w-0 flex-1 touch-pinch-zoom overflow-clip select-none [-webkit-touch-callout:none]',
+        isDragging || moving ? 'cursor-grabbing' : 'cursor-grab',
       )}
     >
       <CanvasDots camera={camera} />
@@ -693,22 +823,25 @@ export function CanvasView({
           layout={layout}
           storyFlow={storyFlow}
           cardChangesByKey={visibleChanges}
-          useChangesByKey={isDiffEnabled ? useChangesByKey : NO_CHANGES}
+          useChangesByKey={visibleUseChanges}
           hostFlows={allFlows}
-          currentKey={replayLayer ? replayCardKey : (currentCard?.key ?? place?.reused?.useKey ?? null)}
+          currentKey={replayLayer ? replayCardKey : arranging.isGathering ? null : (currentCard?.key ?? place?.reused?.useKey ?? null)}
           currentReusedCardId={place?.reused?.cardId ?? null}
           isSpotlit={isFocusMode}
           replay={boardReplay}
           describedKey={hoveredNode ? hoveredKey : null}
           popoverId={popoverId}
           picking={picking}
+          movedKeys={places.movedKeys}
+          arranging={arranging.board}
           resolveImageUrl={resolveImageUrl}
-          onHoverCard={setHoveredKey}
+          onHoverCard={handleHoverCard}
           onLeaveCard={handleLeaveCard}
           onSelectCard={openCard}
           onOpenFlow={openLinkedFlow}
           onOpenUse={openLinkedUse}
         />
+        {arranging.preview}
         {replayLayer && <ReplayDot {...replayLayer} />}
       </CanvasWorld>
 
@@ -737,7 +870,8 @@ export function CanvasView({
             data-canvas-ui="true"
             className="pointer-events-none absolute inset-x-4 top-3.5 z-20 flex justify-center @min-[900px]:inset-x-[330px]"
           >
-            {hasFlowChoice && (
+            {arranging.gatherBar}
+            {!arranging.isGathering && hasFlowChoice && (
               <CanvasLocation
                 meta={meta}
                 flows={flowSummaries}
@@ -777,10 +911,16 @@ export function CanvasView({
             onZoomIn={() => zoomBy(BUTTON_ZOOM_STEP)}
             onZoomOut={() => zoomBy(-BUTTON_ZOOM_STEP)}
             onZoomTo={zoomTo}
-          />
+          >
+            {canArrange && !isReadingCard && movedCount > 0 && (
+              <OriginalPlacesButton count={movedCount} place={resetPlace} onReset={() => places.reset(selectedFlowId === ALL_FLOWS ? null : selectedFlowId)} />
+            )}
+          </CanvasNavigator>
+          {canArrange && <PlacesNoticeToast notice={places.notice} onUndo={places.undoReset} onDismiss={places.dismissNotice} />}
         </>
       )}
 
+      {arranging.overlay}
       {hoveredNode && (
         <HoveredCardPopover id={popoverId} meta={meta} node={hoveredNode} layout={layout} camera={camera} stageSize={stageSize} />
       )}

@@ -25,6 +25,10 @@ export function releasePointer(element: Element, pointerId: number) {
     catch {
     }
 }
+export function pointInside(element: Element | null, { clientX, clientY }: { clientX: number; clientY: number }) {
+    const box = element?.getBoundingClientRect();
+    return { x: clientX - (box?.left ?? 0), y: clientY - (box?.top ?? 0) };
+}
 export const isHoveringPointer = (event: {
     pointerType: string;
     buttons: number;

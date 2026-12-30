@@ -29,11 +29,39 @@ async function openPlaces({ page }) {
   await page.getByRole('menuitem').first().waitFor()
 }
 
+async function showHandle({ page }) {
+  await page.keyboard.press('ArrowRight')
+  await page.getByRole('button', { name: '장바구니 옮기기', exact: true }).waitFor()
+}
+
+async function moveRight({ page }) {
+  await showHandle({ page })
+  await page.getByRole('button', { name: '장바구니 옮기기', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowRight')
+}
+
+async function moveAndDrop({ page }) {
+  await moveRight({ page })
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: /^처음 배치로/ }).waitFor()
+}
+
+async function pickSeveral({ page }) {
+  await showHandle({ page })
+  await page.getByRole('button', { name: '여러 장 선택' }).click()
+  await page.locator('[data-item="payment"]').click()
+}
+
 export default {
   launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL },
   waitFor: '[data-featuremap-viewer]',
   columns: { desktop: { viewport: { width: 1440, height: 900 } } },
   cards: {
+    'move-handle': { afterOpen: showHandle },
+    'move-dragging': { afterOpen: moveRight },
+    'move-several': { afterOpen: pickSeveral },
+    'move-after': { afterOpen: moveAndDrop },
     ...(readerUrl && {
       reader: { path: `${readerUrl}/?card=product-list` },
       'reader-broken': { path: `${readerUrl}/?card=receipt` },

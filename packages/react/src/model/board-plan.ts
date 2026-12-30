@@ -69,12 +69,16 @@ export function tightMetrics(metrics: GridMetrics): GridMetrics {
   return { ...metrics, colGap: metrics.colGap * TIGHT_GAP_SHARE, lineMargin: TIGHT_LINE_MARGIN }
 }
 
-interface GridPoint {
+export interface GridPoint {
   col: number
   row: number
 }
 
-const cellOf = ({ col, row }: GridPoint) => `${col}:${row}`
+export type CellById = ReadonlyMap<string, GridPoint>
+
+export const GRID_START: GridPoint = { col: 0, row: 0 }
+
+export const cellOf = ({ col, row }: GridPoint) => `${col}:${row}`
 
 function assignGridPositions(cards: readonly Card[], occupied: Set<string>): Map<string, GridPoint> {
   const result = new Map<string, GridPoint>()
@@ -165,22 +169,35 @@ type MeasureUse = (use: FlowUse) => Pick<PlacedUse, 'source' | 'size'> | undefin
 
 const gridId = (flowId: string, id: string) => `${flowId}\u0000${id}`
 
-export function placeOnGrid(flow: Flow, lane: number, measureUse: MeasureUse): PlacedItem[] {
+export function assignCells(flow: Flow, isPlaced: (use: FlowUse) => boolean): Map<string, GridPoint> {
   const occupied = new Set<string>()
   const reserved = reserveUseCells(flow, occupied)
   const positions = new Map([...reserved, ...assignGridPositions(flow.cards, occupied)])
-  const cards = flow.cards.map((card): PlacedCard => {
-    const { col, row } = positions.get(card.id) ?? { col: 0, row: 0 }
-    return { kind: 'card', id: gridId(flow.id, card.id), lane, col, row, flow, card }
-  })
+  for (const use of (flow.uses ?? []).filter(isPlaced)) {
+    positions.set(use.id, reserved.get(use.id) ?? placeUnderLinkedCard(use.id, flow, positions, occupied))
+  }
+  return positions
+}
+
+export function placeOnGrid(flow: Flow, lane: number, measureUse: MeasureUse, arranged?: CellById): PlacedItem[] {
+  const measured = new Map((flow.uses ?? []).map((use) => [use.id, measureUse(use)]))
+  const cells = arranged ?? assignCells(flow, ({ id }) => measured.get(id) !== undefined)
+  const origin = arranged ? arrangedOrigin(flow, arranged) : GRID_START
+  const cellOn = (id: string): GridPoint => {
+    const { col, row } = cells.get(id) ?? origin
+    return { col: col - origin.col, row: row - origin.row }
+  }
+  const cards = flow.cards.map((card): PlacedCard => ({ kind: 'card', id: gridId(flow.id, card.id), lane, ...cellOn(card.id), flow, card }))
   const uses = (flow.uses ?? []).flatMap((use): PlacedUse[] => {
-    const measured = measureUse(use)
-    if (!measured) return []
-    const { col, row } = reserved.get(use.id) ?? placeUnderLinkedCard(use.id, flow, positions, occupied)
-    positions.set(use.id, { col, row })
-    return [{ kind: 'use', id: gridId(flow.id, use.id), lane, col, row, flow, use, ...measured }]
+    const size = measured.get(use.id)
+    return size ? [{ kind: 'use', id: gridId(flow.id, use.id), lane, ...cellOn(use.id), flow, use, ...size }] : []
   })
   return [...cards, ...uses]
+}
+
+export function arrangedOrigin({ cards, uses = [] }: Flow, arranged: CellById): GridPoint {
+  const cells = [...cards, ...uses].flatMap(({ id }) => arranged.get(id) ?? [])
+  return { col: Math.min(0, ...cells.map(({ col }) => col)), row: Math.min(0, ...cells.map(({ row }) => row)) }
 }
 
 export function connectItems(flowEdges: readonly FlowEdge[], items: readonly PlacedItem[]): RoutableEdge[] {
@@ -202,6 +219,7 @@ export interface Grid {
   direction: FlowDirection
   hasRoutes: boolean
   isReadInRows?: boolean
+  arrangedOrigins?: ReadonlyMap<number, GridPoint>
 }
 
 export interface LabelSpace extends Size {
@@ -253,7 +271,7 @@ function packLanes(columns: ColumnPlan, bands: readonly number[]): LanePlace[] {
   return packed.map((place) => ({ ...place, x: place.x + outerShift }))
 }
 
-function planEdges({ flows, items, edges, metrics, direction, hasRoutes, isReadInRows = false }: Grid, labels: readonly LabelSpace[]): EdgePlanInput {
+function planEdges({ flows, items, edges, metrics, direction, hasRoutes, isReadInRows = false, arrangedOrigins }: Grid, labels: readonly LabelSpace[]): EdgePlanInput {
   return {
     metrics,
     lanes: flows.map((_, lane) => {
@@ -261,6 +279,7 @@ function planEdges({ flows, items, edges, metrics, direction, hasRoutes, isReadI
       return {
         cols: Math.max(0, ...own.map(({ col }) => col)) + 1,
         rows: Math.max(0, ...own.map(({ row }) => row)) + 1,
+        isEven: arrangedOrigins?.has(lane) ?? false,
       }
     }),
     cards: items,

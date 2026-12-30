@@ -705,6 +705,101 @@
               "packages/react/src/components/ListView.tsx"
             ]
           }
+        },
+        {
+          "id": "move-handle",
+          "title": "카드 손잡이",
+          "subtitle": "카드를 고르면 위쪽에 나옴",
+          "position": {
+            "col": 0,
+            "row": 7
+          },
+          "views": {
+            "desktop": {
+              "path": "/?flow=order"
+            },
+            "phone": {
+              "path": "/?flow=order"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/CardGrip.tsx",
+              "packages/react/src/lib/hooks/use-arranging.tsx"
+            ]
+          }
+        },
+        {
+          "id": "move-dragging",
+          "title": "카드를 끄는 중",
+          "subtitle": "원래 자리와 놓일 자리",
+          "position": {
+            "col": 1,
+            "row": 7
+          },
+          "views": {
+            "desktop": {
+              "path": "/?flow=order"
+            },
+            "phone": {
+              "path": "/?flow=order"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/MovePreview.tsx",
+              "packages/react/src/lib/hooks/use-card-moving.ts",
+              "packages/react/src/model/moving-cards.ts"
+            ]
+          }
+        },
+        {
+          "id": "move-several",
+          "title": "여러 장 함께 옮기기",
+          "subtitle": "고른 카드가 손잡이 하나로 움직임",
+          "position": {
+            "col": 2,
+            "row": 7
+          },
+          "views": {
+            "desktop": {
+              "path": "/?flow=order"
+            },
+            "phone": {
+              "path": "/?flow=order"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/GatherBar.tsx",
+              "packages/react/src/components/ArrangeMarks.tsx"
+            ]
+          }
+        },
+        {
+          "id": "move-after",
+          "title": "옮긴 뒤",
+          "subtitle": "옮긴 표시와 처음 배치로",
+          "position": {
+            "col": 3,
+            "row": 7
+          },
+          "views": {
+            "desktop": {
+              "path": "/?flow=order"
+            },
+            "phone": {
+              "path": "/?flow=order"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/PlacesControls.tsx",
+              "packages/react/src/lib/hooks/use-card-places.ts",
+              "packages/react/src/lib/places-store.ts",
+              "packages/react/src/model/card-places.ts"
+            ]
+          }
         }
       ],
       "edges": [
@@ -787,6 +882,22 @@
         {
           "from": "reader",
           "to": "reader-language"
+        },
+        {
+          "from": "canvas",
+          "to": "move-handle"
+        },
+        {
+          "from": "move-handle",
+          "to": "move-dragging"
+        },
+        {
+          "from": "move-handle",
+          "to": "move-several"
+        },
+        {
+          "from": "move-dragging",
+          "to": "move-after"
         }
       ]
     }

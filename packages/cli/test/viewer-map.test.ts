@@ -74,6 +74,14 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
       'reused-detail desktop',
       'reused-list desktop',
       'reused-list phone',
+      'move-handle desktop',
+      'move-handle phone',
+      'move-dragging desktop',
+      'move-dragging phone',
+      'move-several desktop',
+      'move-several phone',
+      'move-after desktop',
+      'move-after phone',
     ])
   })
 

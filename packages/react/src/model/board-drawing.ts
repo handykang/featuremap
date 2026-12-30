@@ -2,6 +2,7 @@ import type { Board, Grid } from './board-plan'
 import { BOARD_PADDING } from './board-plan'
 import { curveBetween, type EdgeGeometry } from './edge-curve'
 import { sizeOnGrid, traceEdges } from './edge-router'
+import type { GridAxis } from './lane-cells'
 import type { Rect } from './minimap'
 import type { Point } from './rounded-path'
 
@@ -10,6 +11,7 @@ interface BoardDrawing {
   height: number
   lanes: Rect[]
   items: Rect[]
+  axes: Array<{ cols: GridAxis; rows: GridAxis }>
   geometries: EdgeGeometry[]
 }
 
@@ -30,6 +32,21 @@ export function drawGrid({ flows, items: gridItems, edges, direction, hasRoutes 
       height: size.height,
     }
   })
+  const axes = plan.lanes.map(({ cols, rows: rowCount }, lane) => {
+    const { x, y } = lanes[lane] ?? { x: 0, y: 0 }
+    return {
+      cols: {
+        spans: Array.from({ length: cols }, (_, col) => ({ start: x + columns.colX(lane, col), size: columns.colWidth(lane, col) })),
+        size: metrics.nodeWidth,
+        gap: metrics.colGap,
+      },
+      rows: {
+        spans: Array.from({ length: rowCount }, (_, row) => ({ start: y + metrics.padTop + rows.rowY(lane, row), size: rows.rowHeight(lane, row) })),
+        size: metrics.nodeHeight,
+        gap: metrics.rowGap,
+      },
+    }
+  })
   const rectOf = new Map(gridItems.map(({ id }, index) => [id, items[index]]))
   const geometries: EdgeGeometry[] = hasRoutes
     ? traceEdges(plan, columns, rows, {
@@ -40,7 +57,7 @@ export function drawGrid({ flows, items: gridItems, edges, direction, hasRoutes 
         const [start, end] = [rectOf.get(from.id), rectOf.get(to.id)]
         return start && end ? [curveBetween(start, end)] : []
       })
-  const drawing = { width: Math.max(...lanes.map((lane) => lane.x + lane.width)) + BOARD_PADDING, height, lanes, items, geometries }
+  const drawing = { width: Math.max(...lanes.map((lane) => lane.x + lane.width)) + BOARD_PADDING, height, lanes, items, axes, geometries }
   return direction === 'downward' ? turnDrawing(drawing) : drawing
 }
 
@@ -50,12 +67,13 @@ const turnPoint = ({ x, y }: Point): Point => ({ x: y, y: x })
 
 const turnRect = ({ x, y, width, height }: Rect): Rect => ({ x: y, y: x, width: height, height: width })
 
-function turnDrawing({ width, height, lanes, items, geometries }: BoardDrawing): BoardDrawing {
+function turnDrawing({ width, height, lanes, items, axes, geometries }: BoardDrawing): BoardDrawing {
   return {
     width: height,
     height: width,
     lanes: lanes.map(turnRect),
     items: items.map(turnRect),
+    axes,
     geometries: geometries.map(({ path, labelX, labelY, corners }) => ({
       path: swapPairs(path),
       labelX: labelY,

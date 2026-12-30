@@ -4,6 +4,16 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## Unreleased
+
+### Added
+
+- Move cards on the canvas by the handle above a picked card, one or several at a time. The places are kept in your browser only, never in the map file, a shared link or an export, and **Back to the original layout** undoes them. See [Move cards](README.md#move-cards).
+
+### Changed
+
+- Dragging a card itself now moves the map, as it already did in reader mode.
+
 ## 0.7.0 (2026-12-30)
 
 A flow can be reused inside another flow, and screenshots are small WebP files, taken in each language if you like.
