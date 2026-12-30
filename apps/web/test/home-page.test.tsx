@@ -46,7 +46,10 @@ describe.each(['en', 'ko'] as const)('home page in %s', (language) => {
   it('keeps the real use pictures out of the first load and reserves their space', () => {
     const pictures = [...parse(language).querySelectorAll('#use-case img')]
 
-    expect(pictures).toHaveLength(3)
+    expect(pictures).toHaveLength(4)
+    expect(pictures.map((picture) => picture.getAttribute('src'))).toEqual(
+      expect.arrayContaining([expect.stringContaining('usecase-map-light'), expect.stringContaining('usecase-map-dark')]),
+    )
     for (const picture of pictures) {
       expect(picture.getAttribute('loading')).toBe('lazy')
       expect(Number(picture.getAttribute('width'))).toBeGreaterThan(0)

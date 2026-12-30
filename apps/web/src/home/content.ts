@@ -106,7 +106,7 @@ const ko = {
   useCase: {
     label: '실제 사용 예',
     title: '출강이오에서는 이렇게 씁니다.',
-    description: '출강업체 회원가입 화면을 지도로 잇고, 디자인과 비교하고, 그림 한 장으로 정리했습니다. 사진은 이전 버전의 featuremap 화면입니다.',
+    description: '출강업체 회원가입 화면을 지도로 잇고, 디자인과 비교하고, 그림 한 장으로 정리했습니다. 비교와 스토리라인 사진은 이전 버전의 featuremap 화면입니다.',
     swipeHint: '사진을 옆으로 밀면 나머지가 보입니다.',
     map: {
       title: '가입 순서를 지도로 봅니다',
@@ -244,7 +244,7 @@ const en: HomeContent = {
   useCase: {
     label: 'In real use',
     title: 'How Chulgang uses it.',
-    description: 'Chulgang mapped its partner sign-up, compared it with the design and put it in one picture. The screens are in Korean and show an earlier version of featuremap.',
+    description: 'Chulgang mapped its partner sign-up, compared it with the design and put it in one picture. The screens are in Korean, and the comparison and storyline show an earlier version of featuremap.',
     swipeHint: 'Swipe a picture sideways to see the rest.',
     map: {
       title: 'See the sign-up order on a map',
