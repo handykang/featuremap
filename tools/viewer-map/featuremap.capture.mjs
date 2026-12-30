@@ -20,6 +20,10 @@ async function openLanguages({ page }) {
   await page.getByRole('option', { name: '日本語' }).waitFor()
 }
 
+async function showPlace({ page }) {
+  await page.locator('[data-reused-flow]').first().evaluate((place) => place.scrollIntoView({ block: 'center' }))
+}
+
 async function openPlaces({ page }) {
   await page.getByRole('button', { name: /^쓰이는 곳/ }).click()
   await page.getByRole('menuitem').first().waitFor()
@@ -52,7 +56,7 @@ export default {
       'reused-all': { path: `${reusedUrl}/` },
       'reused-source': { path: `${reusedUrl}/?flow=sign-up`, afterOpen: openPlaces },
       'reused-detail': { path: `${reusedUrl}/?flow=order&card=sign-up-1&usein=order&use=join` },
-      'reused-list': { path: `${reusedUrl}/?flow=order&view=list` },
+      'reused-list': { path: `${reusedUrl}/?flow=order&view=list`, afterOpen: showPlace },
     }),
     ...(checksUrl && {
       linked: { path: `${checksUrl}/`, afterOpen: pickPayment },
