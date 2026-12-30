@@ -1,5 +1,5 @@
 import { withTranslations } from './locales.js'
-import type { Card, Column, Conditions, FeatureMapDocument, Flow, Meta, Replay, Story, View } from './schema.js'
+import type { Card, Column, Conditions, FeatureMapDocument, Flow, FlowUse, Meta, Replay, Story, View } from './schema.js'
 
 const FIELDS_NOT_SHOWN = { audiences: {}, staleAfterDays: 30 }
 
@@ -73,7 +73,18 @@ export function listFieldsHiddenFromReaders({ meta, flows }: FeatureMapDocument)
   return [...cardsByField].map(([field, cards]) => ({ field, cards }))
 }
 
-function readerFlow({ id, title, subtitle, group, starts, cards, edges }: Flow, columns: readonly Column[]): Flow {
+function readerUse({ id, flow, subtitle, enter, exit, position }: FlowUse): FlowUse {
+  return {
+    id,
+    flow,
+    ...(subtitle !== undefined ? { subtitle } : {}),
+    ...(enter !== undefined ? { enter } : {}),
+    ...(exit !== undefined ? { exit } : {}),
+    ...(position !== undefined ? { position } : {}),
+  }
+}
+
+function readerFlow({ id, title, subtitle, group, starts, cards, uses, edges }: Flow, columns: readonly Column[]): Flow {
   return {
     id,
     title,
@@ -81,6 +92,7 @@ function readerFlow({ id, title, subtitle, group, starts, cards, edges }: Flow, 
     ...(group !== undefined ? { group } : {}),
     ...(starts !== undefined ? { starts } : {}),
     cards: cards.map((card) => readerCard(card, columns)),
+    ...(uses ? { uses: uses.map(readerUse) } : {}),
     edges: edges.map(({ from, to, label }) => ({ from, to, ...(label !== undefined ? { label } : {}) })),
   }
 }

@@ -12,7 +12,7 @@ import {
   type ShownChecks,
   type ValidationIssue,
 } from '@featuremap/schema'
-import { selectFlows, type LeftOut } from './flow-selection.js'
+import { selectFlows, type IncludedFlow, type LeftOut } from './flow-selection.js'
 
 export type ReaderTheme = 'light' | 'dark' | 'system'
 
@@ -35,6 +35,7 @@ export type BundlePayload =
 export interface LoadedBundle {
   document: FeatureMapDocument
   wholeDocument: FeatureMapDocument
+  includedFlows: IncludedFlow[]
   leftOut: LeftOut
   root: string
   assets: string[]
@@ -120,7 +121,7 @@ export interface LoadOptions {
 
 export async function loadBundle(targetPath: string, { isReader = false, flows = [] }: LoadOptions = {}): Promise<LoadedBundle> {
   const wholeDocument = await loadFeatureMap(targetPath)
-  const { document: loaded, leftOut } = selectFlows(wholeDocument, flows)
+  const { document: loaded, includedFlows, leftOut } = selectFlows(wholeDocument, flows)
   const document = isReader ? toReaderDocument(loaded) : loaded
   const { root } = await resolveTarget(targetPath)
   const assets: string[] = []
@@ -134,6 +135,7 @@ export async function loadBundle(targetPath: string, { isReader = false, flows =
   return {
     document,
     wholeDocument,
+    includedFlows,
     leftOut,
     root,
     assets,

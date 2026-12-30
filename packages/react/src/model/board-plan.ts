@@ -1,4 +1,4 @@
-import type { Card, Edge, EdgeChange, Flow } from '@featuremap/schema/browser'
+import type { Card, Edge, EdgeChange, Flow, FlowUse } from '@featuremap/schema/browser'
 import type { FlowDirection } from './canvas-layout'
 import type { CardShape } from './card-shape'
 import { ARROW_LENGTH } from './channel-gaps'
@@ -74,14 +74,15 @@ interface GridPoint {
   row: number
 }
 
-function assignGridPositions(cards: Card[]): Map<string, GridPoint> {
+const cellOf = ({ col, row }: GridPoint) => `${col}:${row}`
+
+function assignGridPositions(cards: readonly Card[], occupied: Set<string>): Map<string, GridPoint> {
   const result = new Map<string, GridPoint>()
-  const occupied = new Set<string>()
   let nextFallbackCol = 0
 
   for (const card of cards) {
     if (card.position) {
-      const key = `${card.position.col}:${card.position.row}`
+      const key = cellOf(card.position)
       if (!occupied.has(key)) {
         occupied.add(key)
         result.set(card.id, card.position)
@@ -96,6 +97,28 @@ function assignGridPositions(cards: Card[]): Map<string, GridPoint> {
     nextFallbackCol = col + 1
   }
   return result
+}
+
+function reserveUseCells({ cards, uses = [] }: Flow, occupied: Set<string>): Map<string, GridPoint> {
+  const cardCells = new Set(cards.flatMap(({ position }) => (position ? [cellOf(position)] : [])))
+  const reserved = new Map<string, GridPoint>()
+  for (const { id, position } of uses) {
+    if (!position || cardCells.has(cellOf(position)) || occupied.has(cellOf(position))) continue
+    occupied.add(cellOf(position))
+    reserved.set(id, position)
+  }
+  return reserved
+}
+
+function placeUnderLinkedCard(useId: string, { edges }: Flow, positions: ReadonlyMap<string, GridPoint>, occupied: Set<string>): GridPoint {
+  const above = edges.flatMap(({ from, to }) => (to === useId ? (positions.get(from) ?? []) : []))[0]
+  const cell = above ? { col: above.col, row: above.row + 1 } : { col: Math.max(-1, ...[...positions.values()].map(({ col }) => col)) + 1, row: 0 }
+  while (occupied.has(cellOf(cell))) {
+    if (above) cell.row += 1
+    else cell.col += 1
+  }
+  occupied.add(cellOf(cell))
+  return cell
 }
 
 interface FlowEdge extends NamedLine {
@@ -118,28 +141,53 @@ export function listFlowEdges(flow: Flow, edgeChangesByKey: ReadonlyMap<string, 
 }
 
 export interface PlacedCard extends GridCard {
+  kind: 'card'
   flow: Flow
   card: Card
 }
 
+export interface PlacedUse extends GridCard {
+  kind: 'use'
+  flow: Flow
+  use: FlowUse
+  source: Flow
+  size: Size
+}
+
+export type PlacedItem = PlacedCard | PlacedUse
+
 export interface RoutableEdge extends FlowEdge {
-  from: PlacedCard
-  to: PlacedCard
+  from: PlacedItem
+  to: PlacedItem
 }
 
-export function placeOnGrid(flow: Flow, lane: number): PlacedCard[] {
-  const positions = assignGridPositions(flow.cards)
-  return flow.cards.map((card) => {
+type MeasureUse = (use: FlowUse) => Pick<PlacedUse, 'source' | 'size'> | undefined
+
+const gridId = (flowId: string, id: string) => `${flowId}\u0000${id}`
+
+export function placeOnGrid(flow: Flow, lane: number, measureUse: MeasureUse): PlacedItem[] {
+  const occupied = new Set<string>()
+  const reserved = reserveUseCells(flow, occupied)
+  const positions = new Map([...reserved, ...assignGridPositions(flow.cards, occupied)])
+  const cards = flow.cards.map((card): PlacedCard => {
     const { col, row } = positions.get(card.id) ?? { col: 0, row: 0 }
-    return { id: `${flow.id}\u0000${card.id}`, lane, col, row, flow, card }
+    return { kind: 'card', id: gridId(flow.id, card.id), lane, col, row, flow, card }
   })
+  const uses = (flow.uses ?? []).flatMap((use): PlacedUse[] => {
+    const measured = measureUse(use)
+    if (!measured) return []
+    const { col, row } = reserved.get(use.id) ?? placeUnderLinkedCard(use.id, flow, positions, occupied)
+    positions.set(use.id, { col, row })
+    return [{ kind: 'use', id: gridId(flow.id, use.id), lane, col, row, flow, use, ...measured }]
+  })
+  return [...cards, ...uses]
 }
 
-export function connectCards(flowEdges: readonly FlowEdge[], cards: readonly PlacedCard[]): RoutableEdge[] {
-  const byGridId = new Map(cards.map((card) => [card.id, card]))
-  const byCardId = new Map(cards.map((card) => [card.card.id, card]))
+export function connectItems(flowEdges: readonly FlowEdge[], items: readonly PlacedItem[]): RoutableEdge[] {
+  const byGridId = new Map(items.map((item) => [item.id, item]))
+  const byCardId = new Map(items.flatMap((item) => (item.kind === 'card' ? [[item.card.id, item] as const] : [])))
   return flowEdges.flatMap((flowEdge) => {
-    const find = (cardId: string) => byGridId.get(`${flowEdge.flowId}\u0000${cardId}`) ?? byCardId.get(cardId)
+    const find = (id: string) => byGridId.get(gridId(flowEdge.flowId, id)) ?? byCardId.get(id)
     const from = find(flowEdge.edge.from)
     const to = find(flowEdge.edge.to)
     return from && to ? [{ ...flowEdge, from, to }] : []
@@ -148,11 +196,12 @@ export function connectCards(flowEdges: readonly FlowEdge[], cards: readonly Pla
 
 export interface Grid {
   flows: readonly Flow[]
-  cards: readonly PlacedCard[]
+  items: readonly PlacedItem[]
   edges: readonly RoutableEdge[]
   metrics: GridMetrics
   direction: FlowDirection
   hasRoutes: boolean
+  isReadInRows?: boolean
 }
 
 export interface LabelSpace extends Size {
@@ -204,22 +253,22 @@ function packLanes(columns: ColumnPlan, bands: readonly number[]): LanePlace[] {
   return packed.map((place) => ({ ...place, x: place.x + outerShift }))
 }
 
-function planEdges({ flows, cards, edges, metrics, direction, hasRoutes }: Grid, labels: readonly LabelSpace[]): EdgePlanInput {
+function planEdges({ flows, items, edges, metrics, direction, hasRoutes, isReadInRows = false }: Grid, labels: readonly LabelSpace[]): EdgePlanInput {
   return {
     metrics,
     lanes: flows.map((_, lane) => {
-      const own = cards.filter((card) => card.lane === lane)
+      const own = items.filter((item) => item.lane === lane)
       return {
         cols: Math.max(0, ...own.map(({ col }) => col)) + 1,
         rows: Math.max(0, ...own.map(({ row }) => row)) + 1,
       }
     }),
-    cards,
+    cards: items,
     edges: hasRoutes
       ? edges.map((edge, index) => {
           const { arrowLength, ...size } = labels[index] ?? NO_LABEL
           const { width, height } = turnSize(size, direction)
-          return { from: edge.from, to: edge.to, labelWidth: width, labelBreadth: height, arrowLength, isStoryStep: isStoryFlowId(edge.flowId) }
+          return { from: edge.from, to: edge.to, labelWidth: width, labelBreadth: height, arrowLength, isStoryStep: isReadInRows || isStoryFlowId(edge.flowId) }
         })
       : [],
   }

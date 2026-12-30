@@ -1,4 +1,4 @@
-import type { CanvasLayout, PositionedCard, PositionedEdge } from './canvas-layout'
+import type { CanvasLayout, PositionedCard, PositionedEdge, PositionedUse } from './canvas-layout'
 import { cardKey } from './versions'
 
 export interface LinkedPath {
@@ -6,19 +6,34 @@ export interface LinkedPath {
   edges: ReadonlySet<PositionedEdge>
 }
 
+interface LinkEnd {
+  key: string
+  flowId: string
+  col: number
+  x: number
+  y: number
+}
+
 interface Link {
   edge: PositionedEdge
   from: string
   to: string
-  start: PositionedCard
-  end: PositionedCard
+  start: LinkEnd
+  end: LinkEnd
 }
 
 type Reach = (key: string) => ReadonlySet<string>
 
-function listLinks({ nodes, edges }: CanvasLayout): Link[] {
-  const nodeByKey = new Map(nodes.map((node) => [cardKey(node.flowId, node.card.id), node]))
-  const keyById = new Map(nodes.map((node) => [node.card.id, cardKey(node.flowId, node.card.id)]))
+const keyOf = (node: PositionedCard) => cardKey(node.flowId, node.card.id)
+
+function listEnds({ nodes, uses }: { nodes: readonly PositionedCard[]; uses: readonly PositionedUse[] }): LinkEnd[] {
+  return [...nodes.map((node) => ({ ...node, key: keyOf(node) })), ...uses]
+}
+
+function listLinks(layout: CanvasLayout): Link[] {
+  const { nodes, edges } = layout
+  const nodeByKey = new Map(listEnds(layout).map((end) => [end.key, end]))
+  const keyById = new Map(nodes.map((node) => [node.card.id, keyOf(node)]))
   return edges.flatMap((edge) => {
     const find = (id: string) => (nodeByKey.has(cardKey(edge.flowId, id)) ? cardKey(edge.flowId, id) : keyById.get(id))
     const [from, to] = [find(edge.from), find(edge.to)]
@@ -79,9 +94,9 @@ export function findLinkedPath(layout: CanvasLayout, key: string): LinkedPath {
   return { cards, edges }
 }
 
-function findFlowStarts(nodes: readonly PositionedCard[], links: readonly Link[]): string[] {
+function findFlowStarts(ends: readonly LinkEnd[], links: readonly Link[]): string[] {
   const reach = createReach(links)
-  const colByKey = new Map(nodes.map((node) => [cardKey(node.flowId, node.card.id), node.col]))
+  const colByKey = new Map(ends.map(({ key, col }) => [key, col]))
   const colOf = (key: string) => colByKey.get(key) ?? 0
   const keys = [...colByKey.keys()]
   const leadingTo = (key: string) => keys.filter((other) => other !== key && reach(other).has(key))
@@ -107,7 +122,10 @@ export function findStartCards(layout: CanvasLayout): ReadonlySet<string> {
     layout.lanes.flatMap(({ flowId, starts }) => {
       const nodes = layout.nodes.filter((node) => node.flowId === flowId)
       if (starts) return nodes.filter(({ card }) => starts.includes(card.id)).map(({ card }) => cardKey(flowId, card.id))
-      return findFlowStarts(nodes, links.filter(({ start, end }) => start.flowId === flowId && end.flowId === flowId))
+      const cardKeys = new Set(nodes.map(keyOf))
+      const ends = listEnds({ nodes, uses: layout.uses.filter((use) => use.flowId === flowId) })
+      const ownLinks = links.filter(({ start, end }) => start.flowId === flowId && end.flowId === flowId)
+      return findFlowStarts(ends, ownLinks).filter((key) => cardKeys.has(key))
     }),
   )
 }

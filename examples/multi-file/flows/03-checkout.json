@@ -137,6 +137,19 @@
       }
     }
   ],
+  "uses": [
+    {
+      "id": "sign-in",
+      "flow": "login",
+      "subtitle": "Only for guests; members skip it",
+      "enter": "login-form",
+      "exit": "login-form",
+      "position": {
+        "col": 0,
+        "row": 1
+      }
+    }
+  ],
   "edges": [
     {
       "from": "cart",
@@ -147,6 +160,16 @@
       "from": "payment",
       "to": "order-complete",
       "label": "Payment succeeded"
+    },
+    {
+      "from": "cart",
+      "to": "sign-in",
+      "label": "Not signed in"
+    },
+    {
+      "from": "sign-in",
+      "to": "payment",
+      "label": "Signed in"
     }
   ]
 }

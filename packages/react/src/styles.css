@@ -248,6 +248,8 @@
   --fm-lane: 13px;
   --fm-edge: 2.25px;
   --fm-edge-on: 3px;
+  --fm-reused-title: calc(var(--fm-title) * 0.85);
+  --fm-reused-card: calc(var(--fm-title) * 0.72);
   &[data-zoom="mid"] {
     --fm-title: 20px;
     --fm-tag: 15px;

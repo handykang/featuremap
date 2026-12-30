@@ -11,7 +11,9 @@ import {
   type FeatureMapDocument,
   type Flow,
   type FlowChange,
+  type FlowUse,
   type LocalizedEdge,
+  type UseChange,
   type VersionEntry,
 } from '@featuremap/schema/browser'
 
@@ -39,6 +41,8 @@ export interface VersionViewModel {
   edgeChangesByKey: ReadonlyMap<string, EdgeChange>
   baseCardsByKey: ReadonlyMap<string, Card>
   removedCardsByFlow: ReadonlyMap<string, Card[]>
+  useChangesByKey: ReadonlyMap<string, UseChange>
+  removedUsesByFlow: ReadonlyMap<string, FlowUse[]>
 }
 
 const EMPTY_SUMMARY: DiffSummary = {
@@ -169,6 +173,8 @@ export function buildVersionViewModel(
   const edgeChangesByKey = new Map<string, EdgeChange>()
   const baseCardsByKey = new Map<string, Card>()
   const removedCardsByFlow = new Map<string, Card[]>()
+  const useChangesByKey = new Map<string, UseChange>()
+  const removedUsesByFlow = new Map<string, FlowUse[]>()
 
   for (const flow of baseFlows) {
     for (const card of flow.cards) {
@@ -185,6 +191,12 @@ export function buildVersionViewModel(
           const list = removedCardsByFlow.get(change.flowId) ?? []
           list.push(change.card)
           removedCardsByFlow.set(change.flowId, list)
+        }
+      }
+      for (const change of flowChange.uses ?? []) {
+        useChangesByKey.set(cardKey(flowChange.id, change.id), change)
+        if (change.type === 'removed' && change.before) {
+          removedUsesByFlow.set(flowChange.id, [...(removedUsesByFlow.get(flowChange.id) ?? []), change.before])
         }
       }
       for (const edge of flowChange.edges) {
@@ -208,5 +220,7 @@ export function buildVersionViewModel(
     edgeChangesByKey,
     baseCardsByKey,
     removedCardsByFlow,
+    useChangesByKey,
+    removedUsesByFlow,
   }
 }

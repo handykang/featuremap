@@ -1,4 +1,5 @@
-import type { Agent, Card, Conditions, FeatureMapDocument, Flow, Lifecycle, Story } from './schema.js'
+import type { Agent, Card, Conditions, Edge, FeatureMapDocument, Flow, Lifecycle, Story } from './schema.js'
+import { findUse, listEntryCards, listExitCards, listUsePlaces } from './uses.js'
 
 export interface QueryFilters {
   who?: string
@@ -10,8 +11,20 @@ export interface QueryFilters {
 }
 
 export interface QueryLink {
-  card: string
+  card?: string
+  flow?: string
+  use?: string
   label?: string
+}
+
+export interface QueryUse {
+  flowId: string
+  id: string
+  flow: string
+  flowTitle: string
+  subtitle?: string
+  enter?: string[]
+  exit?: string[]
 }
 
 export interface QueryMatch {
@@ -29,6 +42,7 @@ export interface QueryMatch {
   paths?: Record<string, string>
   from?: QueryLink[]
   to?: QueryLink[]
+  usedIn?: Array<{ flow: string; use: string }>
   step?: number
   column?: string
 }
@@ -37,6 +51,7 @@ export interface QueryResult {
   filters: QueryFilters
   total: number
   matches: QueryMatch[]
+  uses?: QueryUse[]
 }
 
 function normalizeRoute(route: string): string[] {
@@ -102,12 +117,47 @@ function matchesFilters(flow: Flow, card: Card, filters: QueryFilters): boolean 
   return true
 }
 
-function toMatch(flow: Flow, card: Card): QueryMatch {
+function describeEnd(flow: Flow, edge: Edge, end: 'from' | 'to', flows: readonly Flow[]): QueryLink[] {
+  const label = edge.label ? { label: edge.label } : {}
+  const use = findUse(flow, edge[end])
+  if (!use) return [{ card: edge[end], ...label }]
+  const place = { flow: use.flow, use: use.id, ...label }
+  const source = flows.find(({ id }) => id === use.flow)
+  const cards = source ? (end === 'to' ? listEntryCards(use, source) : listExitCards(use, source)) : []
+  return cards.length > 0 ? cards.map((card) => ({ card, ...place })) : [place]
+}
+
+function listUses(flows: readonly Flow[], filters: QueryFilters, matches: readonly QueryMatch[]): QueryUse[] {
+  const shownFlows = new Set([...matches.map(({ flowId }) => flowId), ...(filters.flow !== undefined ? [filters.flow] : [])])
+  return flows
+    .filter(({ id }) => shownFlows.has(id))
+    .flatMap(({ id: flowId, uses = [] }) =>
+      uses.flatMap((use) => {
+        const source = flows.find(({ id }) => id === use.flow)
+        if (!source) return []
+        const [enter, exit] = [listEntryCards(use, source), listExitCards(use, source)]
+        return [
+          {
+            flowId,
+            id: use.id,
+            flow: use.flow,
+            flowTitle: source.title,
+            ...(use.subtitle !== undefined ? { subtitle: use.subtitle } : {}),
+            ...(enter.length > 0 ? { enter } : {}),
+            ...(exit.length > 0 ? { exit } : {}),
+          },
+        ]
+      }),
+    )
+}
+
+function toMatch(flow: Flow, card: Card, flows: readonly Flow[]): QueryMatch {
   const paths = Object.fromEntries(
     Object.entries(card.views ?? {}).flatMap(([key, view]) => (view?.path ? [[key, view.path]] : [])),
   )
   const incoming = flow.edges.filter((edge) => edge.to === card.id)
   const outgoing = flow.edges.filter((edge) => edge.from === card.id)
+  const usedIn = listUsePlaces(flows, flow.id).map((place) => ({ flow: place.flow.id, use: place.use.id }))
 
   return {
     flowId: flow.id,
@@ -123,11 +173,12 @@ function toMatch(flow: Flow, card: Card): QueryMatch {
     ...(card.agent ? { agent: card.agent } : {}),
     ...(Object.keys(paths).length > 0 ? { paths } : {}),
     ...(incoming.length > 0
-      ? { from: incoming.map((edge) => ({ card: edge.from, ...(edge.label ? { label: edge.label } : {}) })) }
+      ? { from: incoming.flatMap((edge) => describeEnd(flow, edge, 'from', flows)) }
       : {}),
     ...(outgoing.length > 0
-      ? { to: outgoing.map((edge) => ({ card: edge.to, ...(edge.label ? { label: edge.label } : {}) })) }
+      ? { to: outgoing.flatMap((edge) => describeEnd(flow, edge, 'to', flows)) }
       : {}),
+    ...(usedIn.length > 0 ? { usedIn } : {}),
   }
 }
 
@@ -142,8 +193,9 @@ function inStoryOrder(matches: QueryMatch[], stories: Story[] = [], storyId: str
 
 export function queryFeatureMap(doc: FeatureMapDocument, filters: QueryFilters = {}): QueryResult {
   const found = doc.flows.flatMap((flow) =>
-    flow.cards.filter((card) => matchesFilters(flow, card, filters)).map((card) => toMatch(flow, card)),
+    flow.cards.filter((card) => matchesFilters(flow, card, filters)).map((card) => toMatch(flow, card, doc.flows)),
   )
   const matches = filters.story === undefined ? found : inStoryOrder(found, doc.stories, filters.story)
-  return { filters, total: matches.length, matches }
+  const uses = listUses(doc.flows, filters, matches)
+  return { filters, total: matches.length, matches, ...(uses.length > 0 ? { uses } : {}) }
 }

@@ -141,13 +141,13 @@ function CardMarks({ card, changeType }: { card: Card; changeType: CardChange['t
   )
 }
 
-function ChangeMark({ type }: { type: CardChange['type'] }) {
+export function ChangeMark({ type, className: place }: { type: CardChange['type']; className?: string }) {
   const { icon: Icon, className } = CHANGE_MARK[type]
   return (
     <span
       aria-hidden
       data-change-mark={type}
-      className={cn('hidden size-[1.3em] place-items-center rounded-full text-(length:--fm-tag) text-white group-data-[small]/world:grid', className)}
+      className={cn('hidden size-[1.3em] place-items-center rounded-full text-(length:--fm-tag) text-white group-data-[small]/world:grid', className, place)}
     >
       <Icon className="size-[0.85em]" strokeWidth={3} />
     </span>
@@ -183,10 +183,11 @@ interface ScreenProps {
   meta: Meta
   card: Card
   className: string
+  isDecorative?: boolean
   resolveImageUrl?: (path: string) => string
 }
 
-function Screen({ meta, card, className, resolveImageUrl }: ScreenProps) {
+export function Screen({ meta, card, className, isDecorative = false, resolveImageUrl }: ScreenProps) {
   const t = useViewerText()
   const cover = pickCover(card, meta, useCoverChoice())
   const { hasFailed, markFailed } = useFailedImages()
@@ -196,16 +197,16 @@ function Screen({ meta, card, className, resolveImageUrl }: ScreenProps) {
     className,
   )
   if (cover.status !== 'image' || !resolveImageUrl) {
-    return <Placeholder reason={cover.status === 'image' ? undefined : cover.status} note={card.subtitle} className={frame} />
+    return <Placeholder reason={cover.status === 'image' ? undefined : cover.status} note={card.subtitle} isIconOnly={isDecorative} className={frame} />
   }
   const src = resolveImageUrl(cover.image)
-  if (hasFailed(src)) return <ImageFailed className={cn(frame, 'px-3 keep-words text-(length:--fm-tag) [&>svg]:size-8')} />
+  if (hasFailed(src)) return <ImageFailed isTiny={isDecorative} className={cn(frame, 'px-3 keep-words text-(length:--fm-tag) [&>svg]:size-8', isDecorative && 'px-1 [&>svg]:size-6')} />
   return (
     <img
       data-card-screen=""
       loading="lazy"
       src={src}
-      alt={t('screenshotOf', { title: card.title })}
+      alt={isDecorative ? '' : t('screenshotOf', { title: card.title })}
       draggable={false}
       onLoad={({ currentTarget: image }) => {
         const box = image.clientHeight / Math.max(1, image.clientWidth)
@@ -217,7 +218,14 @@ function Screen({ meta, card, className, resolveImageUrl }: ScreenProps) {
   )
 }
 
-function Placeholder({ reason, note, className }: { reason: NoImageReason | undefined; note?: string; className: string }) {
+interface PlaceholderProps {
+  reason: NoImageReason | undefined
+  note?: string
+  isIconOnly: boolean
+  className: string
+}
+
+function Placeholder({ reason, note, isIconOnly, className }: PlaceholderProps) {
   const t = useViewerText()
   const Icon = reason ? PLACEHOLDER_ICON[reason] : AppWindow
   const isGuide = reason === 'guide'
@@ -232,9 +240,9 @@ function Placeholder({ reason, note, className }: { reason: NoImageReason | unde
           : 'border-dashed [border-width:calc(var(--fm-edge)*0.6)] border-zinc-400 bg-muted/60 text-muted-foreground dark:border-zinc-500',
       )}
     >
-      <Icon aria-hidden className="size-8" strokeWidth={1.75} />
-      {reason && <span className="text-(length:--fm-tag) leading-tight font-semibold">{t(reason)}</span>}
-      {isGuide && note && <span className="line-clamp-2 text-[13px] leading-snug group-data-[small]/world:sr-only"><MapText>{note}</MapText></span>}
+      <Icon aria-hidden className={isIconOnly ? 'size-6' : 'size-8'} strokeWidth={1.75} />
+      {reason && <span className={cn('text-(length:--fm-tag) leading-tight font-semibold', isIconOnly && 'sr-only')}>{t(reason)}</span>}
+      {isGuide && note && !isIconOnly && <span className="line-clamp-2 text-[13px] leading-snug group-data-[small]/world:sr-only"><MapText>{note}</MapText></span>}
     </div>
   )
 }

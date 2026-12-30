@@ -45,13 +45,14 @@ function slotOffsets(count: number, trunkIndex: number, reach: number, widest: n
   return Array.from({ length: count }, (_, index) => (index - center) * spacing)
 }
 
-export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reach: number): SlotPlan {
-  const claimsByCorridor = new Map<string, SlotClaim[]>()
+export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reachOf: (lane: number, row: number) => number): SlotPlan {
+  const claimsByCorridor = new Map<string, { reach: number; claims: SlotClaim[] }>()
   const exitSlots = new Map<string, EntrySlot>()
   const entrySlots = new Map<SideRoute, EntrySlot>()
   const claim = (card: GridCard, leftCol: number, next: SlotClaim) => {
     const corridor = `${card.lane}|${card.row}|${leftCol}`
-    claimsByCorridor.set(corridor, [...(claimsByCorridor.get(corridor) ?? []), next])
+    const { claims = [] } = claimsByCorridor.get(corridor) ?? {}
+    claimsByCorridor.set(corridor, { reach: reachOf(card.lane, card.row), claims: [...claims, next] })
   }
 
   const straightLabels = ({ id }: GridCard) =>
@@ -76,7 +77,7 @@ export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reac
     })
   }
 
-  for (const claims of claimsByCorridor.values()) {
+  for (const { claims, reach } of claimsByCorridor.values()) {
     claims.sort((a, b) => a.origin - b.origin)
     const breadth = Math.max(SLOT_SPACING, ...claims.map((claim) => claim.breadth))
     const labelReach = Math.min(reach, Math.max(reach / 2, reach + LABEL_OVERHANG - breadth / 2))

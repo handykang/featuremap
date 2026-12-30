@@ -71,6 +71,22 @@
           "subtitle": {
             "type": "string"
           },
+          "uses": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "subtitle": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "edges": {
             "type": "object",
             "propertyNames": {

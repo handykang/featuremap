@@ -1,4 +1,4 @@
-import type { Card, CardChange, Flow, Meta } from '@featuremap/schema/browser'
+import { findUse, type Card, type CardChange, type Flow, type Meta } from '@featuremap/schema/browser'
 
 export const MISSING_FIELD_LABEL = '미확인'
 
@@ -32,7 +32,8 @@ function formatTransitions(flow: Flow, cardId: string): {
   const cardById = new Map(flow.cards.map((candidate) => [candidate.id, candidate]))
   const describe = (id: string, label?: string) => {
     const other = cardById.get(id)
-    const ref = other?.code ? `${other.code} (${other.title})` : (other?.title ?? id)
+    const use = findUse(flow, id)
+    const ref = use ? `reused flow \`${use.flow}\`` : other?.code ? `${other.code} (${other.title})` : (other?.title ?? id)
     return label ? `${ref} — "${label}"` : ref
   }
   return {

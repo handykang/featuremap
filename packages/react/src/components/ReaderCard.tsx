@@ -23,7 +23,7 @@ export interface ReaderCardProps {
   total: number
   nextPlaces: readonly ReaderNext[]
   resolveImageUrl?: (path: string) => string
-  onShow: (place: ReaderPlace) => void
+  onShow: (next: ReaderNext) => void
   onStep: (step: 1 | -1) => void
   onClose: () => void
 }

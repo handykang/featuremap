@@ -62,7 +62,7 @@ export function CanvasMinimap({
     if (button && isFocusMoving.current) button.focus()
     if (button) isFocusMoving.current = false
   }
-  const contentBounds = useMemo(() => computeContentBounds(layout.nodes, layout), [layout])
+  const contentBounds = useMemo(() => computeContentBounds([...layout.nodes, ...layout.uses], layout), [layout])
   const viewState = { container: stageSize, panX: x, panY: y, zoom }
   const visibleWorld = computeVisibleWorldRect(viewState)
   const minimapTransform =
@@ -79,7 +79,7 @@ export function CanvasMinimap({
   const panelBottom = stageSize.width < STACKED_MAX_STAGE_WIDTH ? STACKED_PANEL_BOTTOM : PANEL_MARGIN
   const panel = { x: stageSize.width - PANEL_MARGIN - PANEL_SIZE.width, y: stageSize.height - panelBottom - PANEL_SIZE.height, ...PANEL_SIZE }
   if (isHidden && fold === 'folded') setFold('auto')
-  if (!isHidden && !minimapDrag && fold === 'auto' && !camera.isFlying() && coversAnyCard(panel, layout.nodes, viewState)) setFold('folded')
+  if (!isHidden && !minimapDrag && fold === 'auto' && !camera.isFlying() && coversAnyCard(panel, [...layout.nodes, ...layout.uses], viewState)) setFold('folded')
   if (isHidden) return null
   if (fold === 'folded') {
     return (
@@ -190,6 +190,19 @@ export function CanvasMinimap({
         onPointerCancel={handleMinimapPointerUp}
         className="relative h-[74px] w-full cursor-pointer touch-none overflow-hidden rounded-md border border-border/70 bg-muted/60 dark:bg-black/35"
       >
+        {layout.uses.map((place) => (
+          <span
+            key={place.key}
+            data-minimap-use=""
+            className="absolute rounded-[2px] border border-foreground/30"
+            style={{
+              left: minimapTransform.offsetX + (place.x - minimapTransform.bounds.x) * minimapTransform.scale,
+              top: minimapTransform.offsetY + (place.y - minimapTransform.bounds.y) * minimapTransform.scale,
+              width: Math.max(3, place.width * minimapTransform.scale),
+              height: Math.max(2, place.height * minimapTransform.scale),
+            }}
+          />
+        ))}
         {layout.nodes.map((node) => {
           const key = cardKey(node.flowId, node.card.id)
           const change = cardChangesByKey.get(key)

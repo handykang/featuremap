@@ -133,6 +133,13 @@ function describeLeftOut({ leftOut: { storylines, replays } }: LoadedBundle): st
   return parts.length > 0 ? [`left out, because they also pass through other flows: ${parts.join('; ')}`] : []
 }
 
+function describeReusedFlows({ includedFlows, leftOut: { uses } }: LoadedBundle): string[] {
+  return [
+    ...(includedFlows.length > 0 ? [`also included, because a chosen flow reuses them: ${includedFlows.map(({ id, title }) => `${title} (${id})`).join(', ')}`] : []),
+    ...(uses.length > 0 ? [`left out, because only an included flow reuses them: ${uses.join(', ')}; add them with --flow <id>`] : []),
+  ]
+}
+
 function describeSelection(isSelected: boolean, { document: { versions } }: LoadedBundle): string[] {
   const hasNotes = versions.some(({ title, summary }) => title || summary)
   return isSelected && hasNotes ? ['the titles and summaries of the versions are kept and may mention other flows'] : []
@@ -145,6 +152,13 @@ function describeSingleFile(bytes: number, isReader: boolean, hasFlows: boolean)
       ? [`! ${describeSize(bytes)} is slow to open, above all on a phone; ${hasFlows ? 'choose fewer flows' : 'choose the flows to export'} with --flow <id>`]
       : []),
   ]
+}
+
+function describeSelectionResult({ includedFlows, leftOut: { uses, ...journeys } }: LoadedBundle) {
+  return {
+    ...(includedFlows.length > 0 ? { includedFlows } : {}),
+    leftOut: { ...journeys, ...(uses.length > 0 ? { uses } : {}) },
+  }
 }
 
 export async function buildCommand(args: string[], io: CliIo): Promise<number> {
@@ -187,7 +201,7 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
     ...(languages.length > 1 ? { languages } : {}),
     missingAssets: bundle.missingAssets,
     ...(isSingleFile ? { onlineAssets: listOnlineReferences(bundle.document) } : {}),
-    ...(isSelected ? { leftOut: bundle.leftOut } : {}),
+    ...(isSelected ? describeSelectionResult(bundle) : {}),
     ...(reader ? { hiddenFields: bundle.hiddenFields, unconfirmedImages: bundle.unconfirmedImages } : {}),
   }
   if (values.json) {
@@ -204,6 +218,7 @@ export async function buildCommand(args: string[], io: CliIo): Promise<number> {
     ...(languages.length > 1 ? [`languages: ${languages.join(', ')}`] : []),
     ...describeUnconfirmedImages(bundle),
     ...describeAccent(reader),
+    ...describeReusedFlows(bundle),
     ...describeLeftOut(bundle),
     ...describeSelection(isSelected, bundle),
     ...(bytes === undefined ? [] : describeSingleFile(bytes, reader !== undefined, isSelected)),

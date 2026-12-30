@@ -115,6 +115,7 @@ function mapFlow(flow: Flow, visitor: TextVisitor): Flow {
     ...mapFields(flow, ['title', 'subtitle'], ['flows', flow.id], visitor),
     ...(group === undefined || isBlank(group) ? {} : { group: visitor.text(['groups', group], group) }),
     cards: flow.cards.map((card) => mapCard(card, visitor)),
+    ...(flow.uses ? { uses: flow.uses.map((use) => mapFields(use, ['subtitle'], ['flows', flow.id, 'uses', use.id], visitor)) } : {}),
     edges: flow.edges.map((edge) => mapEdge(edge, flow.id, visitor)),
   }
 }
@@ -260,6 +261,7 @@ function findUnknownTarget(path: TextPath, { meta, flows, stories = [], replays 
     case 'flows': {
       const flow = flows.find((candidate) => candidate.id === id)
       if (!flow) return unknown(2, `flow "${id}" does not exist`)
+      if (part === 'uses' && !flow.uses?.some((use) => use.id === key)) return unknown(4, `"${key}" is not in uses of this flow`)
       const isKnownEdge = part !== 'edges' || flow.edges.some(({ from, to }) => from === key && to === target)
       return isKnownEdge ? null : unknown(5, `no edge goes from "${key}" to "${target}" in this flow`)
     }
@@ -394,8 +396,14 @@ export function localizeDiff(diff: FeatureMapDiff, original: ShownVersions, show
         const label = (after ?? before)?.label
         return { ...change, ...(label !== undefined ? { label } : {}), ...(before ? { before } : {}), ...(after ? { after } : {}) }
       })
+      const uses = flow.uses?.map((change) => {
+        const before = flowBefore?.uses?.find(({ id }) => id === change.id)
+        const after = flowAfter?.uses?.find(({ id }) => id === change.id)
+        const fields = withShownValues(change.fields, ['subtitle'], before, after)
+        return { ...change, ...(fields ? { fields } : {}), ...(change.before && before ? { before } : {}), ...(change.after && after ? { after } : {}) }
+      })
       const fields = withShownValues(flow.fields, ['title', 'subtitle', 'group'], flowBefore, flowAfter)
-      return { ...flow, title: (flowAfter ?? flowBefore)?.title ?? flow.title, ...(fields ? { fields } : {}), cards, edges }
+      return { ...flow, title: (flowAfter ?? flowBefore)?.title ?? flow.title, ...(fields ? { fields } : {}), cards, ...(uses ? { uses } : {}), edges }
     }),
   }
 }

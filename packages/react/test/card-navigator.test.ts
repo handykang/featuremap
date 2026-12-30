@@ -13,7 +13,7 @@ import {
   tickScale,
 } from '../src/model/card-navigator'
 import { VIEWER_TEXT } from '../src/model/viewer-text'
-import { withRemovedCards } from '../src/model/filter'
+import { withRemovedParts } from '../src/model/filter'
 import { cardKey } from '../src/model/versions'
 
 const card = (id: string, extra: Partial<Card> = {}): Card => ({ id, title: `Title ${id}`, ...extra })
@@ -117,7 +117,7 @@ describe('listNavigatorCards', () => {
 describe('removed cards', () => {
   it('places a removed card on the canvas without covering a card at the same position', () => {
     const at = { position: { col: 0, row: 0 } }
-    const flows = withRemovedCards([flow('a', [card('1', at)])], new Map([['a', [card('gone', at)]]]))
+    const flows = withRemovedParts([flow('a', [card('1', at)])], { removedCardsByFlow: new Map([['a', [card('gone', at)]]]), removedUsesByFlow: new Map() })
     const [kept, gone] = computeCanvasLayout(flows, new Map()).nodes
 
     expect(gone?.card.id).toBe('gone')

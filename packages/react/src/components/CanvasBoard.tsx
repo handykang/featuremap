@@ -1,18 +1,21 @@
-import type { CardChange, Meta } from '@featuremap/schema/browser'
+import type { CardChange, Flow, Meta, UseChange } from '@featuremap/schema/browser'
 import { memo, useMemo, type CSSProperties, type ReactNode } from 'react'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import type { CanvasLayout, PositionedCard, PositionedEdge } from '../model/canvas-layout'
 import { LABEL_LINE_HEIGHT } from '../model/label-text'
 import { findLinkedPath, findStartCards, type LinkedPath } from '../model/linked-path'
+import type { UseRef } from '../model/deep-link'
 import { isUnmappedLink, stopOf, type StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { JoinedMapTexts, useLangOf } from '../lib/map-text'
 import { cn } from '../lib/utils'
 import { CanvasCardFace } from './CanvasCardFace'
+import { CURRENT_OUTLINE, DIMMED, NODE_FADE, NODE_RING, type ChangeType, type NodeFade } from './canvas-tones'
+import { ReusedFlowGroup } from './ReusedFlowGroup'
+import { UsedIn } from './UsedIn'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
 
-type ChangeType = CardChange['type']
 type EdgeTone = ChangeType | 'neutral' | 'linked'
 
 const EDGE_STROKE: Record<EdgeTone, string> = {
@@ -44,33 +47,10 @@ const EDGE_LABEL: Record<EdgeTone, string> = {
 
 const FADED_EDGE_LABEL = 'border-border bg-card text-muted-foreground dark:bg-[#141720]'
 
-const NODE_RING: Record<ChangeType | 'current' | 'plain', string> = {
-  current:
-    'border-(--fm-current) ring-2 ring-(--fm-current)/35 shadow-[0_0_28px_color-mix(in_srgb,var(--fm-glow)_22%,transparent)] dark:ring-(--fm-current)/45 dark:shadow-[0_0_34px_color-mix(in_srgb,var(--fm-glow)_30%,transparent)]',
-  added:
-    'border-emerald-400/80 ring-2 ring-emerald-500/18 shadow-[0_0_26px_rgba(16,185,129,0.16)] dark:border-emerald-400/70 dark:ring-emerald-400/25 dark:shadow-[0_0_30px_rgba(16,185,129,0.22)]',
-  changed:
-    'border-amber-400/85 ring-2 ring-amber-500/18 shadow-[0_0_26px_rgba(245,158,11,0.18)] dark:border-amber-400/75 dark:ring-amber-400/28 dark:shadow-[0_0_32px_rgba(245,158,11,0.24)]',
-  removed: 'border-dashed border-rose-400/80 ring-2 ring-rose-500/15 dark:border-rose-400/70 dark:ring-rose-400/20',
-  plain: 'border-border shadow-sm hover:border-border-strong',
-}
-
-const CURRENT_OUTLINE = 'outline-solid outline-(--fm-current) [outline-width:var(--fm-edge-on)]'
-
 const SPOTLIGHT_FADE = 'transition-opacity duration-200 motion-reduce:transition-none'
-const DIMMED = 'opacity-15'
 
 const ROOM_FOR_ANY_SIZE = 100
 
-type NodeFade = 'none' | 'unlinked' | 'spotlight' | 'replay-stop' | 'replay-other'
-
-const NODE_FADE: Record<NodeFade, string | null> = {
-  none: null,
-  unlinked: null,
-  spotlight: DIMMED,
-  'replay-stop': 'transition-none opacity-[calc(1-0.4*var(--fm-replay-stops,1))]',
-  'replay-other': 'transition-none opacity-[calc(1-0.8*var(--fm-replay-others,1))]',
-}
 const REPLAY_BACKDROP = 'opacity-[calc(1-0.5*var(--fm-replay-others,1))]'
 
 export interface BoardReplay {
@@ -83,7 +63,10 @@ export interface CanvasBoardProps {
   layout: CanvasLayout
   storyFlow: StoryFlow | null
   cardChangesByKey: ReadonlyMap<string, CardChange>
+  useChangesByKey: ReadonlyMap<string, UseChange>
+  hostFlows: readonly Flow[]
   currentKey: string | null
+  currentReusedCardId: string | null
   isSpotlit: boolean
   describedKey: string | null
   popoverId: string
@@ -92,7 +75,9 @@ export interface CanvasBoardProps {
   resolveImageUrl?: (path: string) => string
   onHoverCard: (key: string) => void
   onLeaveCard: (key: string) => void
-  onSelectCard: (flowId: string, cardId: string) => void
+  onSelectCard: (flowId: string, cardId: string, usedAt?: UseRef) => void
+  onOpenFlow: (flowId: string) => void
+  onOpenUse: (place: UseRef) => void
 }
 
 export const CanvasBoard = memo(function CanvasBoard({
@@ -100,7 +85,10 @@ export const CanvasBoard = memo(function CanvasBoard({
   layout,
   storyFlow,
   cardChangesByKey,
+  useChangesByKey,
+  hostFlows,
   currentKey,
+  currentReusedCardId,
   isSpotlit,
   describedKey,
   popoverId,
@@ -110,6 +98,8 @@ export const CanvasBoard = memo(function CanvasBoard({
   onHoverCard,
   onLeaveCard,
   onSelectCard,
+  onOpenFlow,
+  onOpenUse,
 }: CanvasBoardProps) {
   const starts = useMemo(() => findStartCards(layout), [layout])
   const linkedKey = !replay && !picking ? currentKey : null
@@ -130,11 +120,19 @@ export const CanvasBoard = memo(function CanvasBoard({
             className="pointer-events-none absolute rounded-2xl border border-border bg-[#fcfcfd] dark:bg-[#0f1117]"
             style={{ left: lane.x, top: lane.y, width: lane.width, height: lane.height }}
           >
-            <div
-              data-flow-name=""
-              className="inline-block max-w-full truncate rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-(length:--fm-lane) leading-tight font-bold text-secondary-foreground dark:bg-[#141720]"
-            >
-              <JoinedMapTexts texts={[lane.group, lane.title].filter((text) => text !== undefined)} separator=" · " />
+            <div className="flex items-start gap-2">
+              <div
+                data-flow-name=""
+                className="min-w-0 truncate rounded-br-lg rounded-tl-2xl border-r border-b border-border bg-card px-3 py-1 text-(length:--fm-lane) leading-tight font-bold text-secondary-foreground dark:bg-[#141720]"
+              >
+                <JoinedMapTexts texts={[lane.group, lane.title].filter((text) => text !== undefined)} separator=" · " />
+              </div>
+              <UsedIn
+                hostFlows={hostFlows}
+                sourceFlowId={lane.flowId}
+                className="pointer-events-auto mt-[0.3em] min-w-0 text-(length:--fm-lane) group-data-[small]/world:mt-0.5 group-data-[small]/world:py-0"
+                onOpenUse={onOpenUse}
+              />
             </div>
           </div>
         ))}
@@ -145,6 +143,21 @@ export const CanvasBoard = memo(function CanvasBoard({
       <div data-lines="">
         <CanvasEdgeLabels edges={layout.edges.filter(isOnRoute)} path={null} />
       </div>
+      {layout.uses.map((place) => (
+        <ReusedFlowGroup
+          key={place.key}
+          meta={meta}
+          place={place}
+          changeType={useChangesByKey.get(place.key)?.type}
+          cardChangesByKey={cardChangesByKey}
+          currentCardId={currentKey === place.key ? currentReusedCardId : null}
+          fade={fadeOf(place.key)}
+          picking={picking}
+          resolveImageUrl={resolveImageUrl}
+          onSelectCard={onSelectCard}
+          onOpenFlow={onOpenFlow}
+        />
+      ))}
       {layout.nodes.map((node) => {
         const key = cardKey(node.flowId, node.card.id)
         return (

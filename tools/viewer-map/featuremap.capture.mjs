@@ -2,6 +2,7 @@ const readerUrl = process.env.VIEWER_MAP_READER_URL
 const manyUrl = process.env.VIEWER_MAP_MANY_URL
 const languagesUrl = process.env.VIEWER_MAP_LANGUAGES_URL
 const readerLanguagesUrl = process.env.VIEWER_MAP_READER_LANGUAGES_URL
+const reusedUrl = process.env.VIEWER_MAP_REUSED_URL
 const checksUrl = process.env.VIEWER_MAP_CHECKS_URL
 
 async function showOnlyProblems({ page, column }) {
@@ -17,6 +18,15 @@ async function pickPayment({ page }) {
 async function openLanguages({ page }) {
   await page.getByRole('button', { name: /^(언어|Language|言語): / }).click()
   await page.getByRole('option', { name: '日本語' }).waitFor()
+}
+
+async function showPlace({ page }) {
+  await page.locator('[data-reused-flow]').first().evaluate((place) => place.scrollIntoView({ block: 'center' }))
+}
+
+async function openPlaces({ page }) {
+  await page.getByRole('button', { name: /^쓰이는 곳/ }).click()
+  await page.getByRole('menuitem').first().waitFor()
 }
 
 export default {
@@ -40,6 +50,13 @@ export default {
     }),
     ...(readerLanguagesUrl && {
       'reader-language': { path: `${readerLanguagesUrl}/?lang=ja`, afterOpen: openLanguages },
+    }),
+    ...(reusedUrl && {
+      'reused-flow': { path: `${reusedUrl}/?flow=order` },
+      'reused-all': { path: `${reusedUrl}/` },
+      'reused-source': { path: `${reusedUrl}/?flow=sign-up`, afterOpen: openPlaces },
+      'reused-detail': { path: `${reusedUrl}/?flow=order&card=sign-up-1&usein=order&use=join` },
+      'reused-list': { path: `${reusedUrl}/?flow=order&view=list`, afterOpen: showPlace },
     }),
     ...(checksUrl && {
       linked: { path: `${checksUrl}/`, afterOpen: pickPayment },

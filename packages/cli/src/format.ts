@@ -7,8 +7,11 @@ import type {
   FieldChanges,
   FlowChange,
   JudgedCheck,
+  QueryLink,
   QueryMatch,
   QueryResult,
+  QueryUse,
+  UseChange,
 } from '@featuremap/schema'
 import { describeCandidates, describeStaleFiles, describeUnknownFreshness, type CheckedQueryResult } from './checks.js'
 
@@ -60,12 +63,17 @@ function edgeLine(change: EdgeChange): string {
   return `- **${change.type}** \`${change.from}\` → \`${change.to}\`${label}`
 }
 
+function useLines(change: UseChange): string[] {
+  return [`- **${change.type}** \`${change.id}\` (flow \`${change.flow}\`)`, ...fieldLines(change.fields, '    ')]
+}
+
 function flowLines(flow: FlowChange): string[] {
   return [
     `### ${flow.type === 'changed' ? '' : `${flow.type}: `}${flow.title} (\`${flow.id}\`)`,
     '',
     ...fieldLines(flow.fields, ''),
     ...(flow.cards.length > 0 ? ['**Cards**', '', ...flow.cards.flatMap(cardLines), ''] : []),
+    ...(flow.uses ? ['**Reused flows**', '', ...flow.uses.flatMap(useLines), ''] : []),
     ...(flow.edges.length > 0 ? ['**Edges**', '', ...flow.edges.map(edgeLine), ''] : []),
   ]
 }
@@ -80,6 +88,7 @@ export function formatDiffMarkdown(from: string, to: string, diff: FeatureMapDif
     `- flows: ${count(summary.flows)}`,
     `- cards: ${count(summary.cards)}`,
     `- edges: ${count(summary.edges)}`,
+    ...(summary.uses ? [`- reused flows: ${count(summary.uses)}`] : []),
     '',
   ]
   if (diff.flows.length === 0) return `${[...lines, 'No changes.'].join('\n')}\n`
@@ -137,6 +146,16 @@ function checkLines(check: JudgedCheck): string[] {
   return [`- **${check.verdict}** \`${check.id}\` (version ${check.version}) → ${check.to}: ${check.action}`, ...details.map((line) => `  - ${line}`)]
 }
 
+function describeLink({ card, flow, use, label }: QueryLink): string {
+  const place = use === undefined ? '' : `${card === undefined ? '' : ' in '}reused flow ${flow} (${use})`
+  return `${card ?? ''}${place}${label ? ` ("${label}")` : ''}`
+}
+
+function useLine({ flowId, id, flow, flowTitle, subtitle, enter, exit }: QueryUse): string {
+  const ends = [...(enter ? [`enter at ${enter.join(', ')}`] : []), ...(exit ? [`leave from ${exit.join(', ')}`] : [])]
+  return `- ${flowId} → \`${id}\` reuses flow \`${flow}\` (${flowTitle})${subtitle ? `: ${subtitle}` : ''}${ends.length > 0 ? `; ${ends.join(', ')}` : ''}`
+}
+
 function matchLines(match: QueryMatch & { checks?: JudgedCheck[] }): string[] {
   const conditions = match.conditions
   const lines = [`## ${match.title} (\`${match.id}\`) — ${match.flowTitle}`]
@@ -156,8 +175,9 @@ function matchLines(match: QueryMatch & { checks?: JudgedCheck[] }): string[] {
   if (match.agent?.codeRefs) lines.push(`- code: ${match.agent.codeRefs.join(', ')}`)
   if (match.agent?.guards) lines.push(`- guards: ${match.agent.guards.join(', ')}`)
   if (match.agent?.testRefs) lines.push(`- tests: ${match.agent.testRefs.join(', ')}`)
-  if (match.from) lines.push(`- from: ${match.from.map((link) => link.card + (link.label ? ` ("${link.label}")` : '')).join(', ')}`)
-  if (match.to) lines.push(`- to: ${match.to.map((link) => link.card + (link.label ? ` ("${link.label}")` : '')).join(', ')}`)
+  if (match.from) lines.push(`- from: ${match.from.map(describeLink).join(', ')}`)
+  if (match.to) lines.push(`- to: ${match.to.map(describeLink).join(', ')}`)
+  if (match.usedIn) lines.push(`- this flow is also used in: ${match.usedIn.map(({ flow, use }) => `${flow} (${use})`).join(', ')}`)
   if (match.note) lines.push(`- note: ${match.note}`)
   if (match.checks && match.checks.length > 0) lines.push('', '### Checks', ...match.checks.flatMap(checkLines))
   return [...lines, '']
@@ -166,5 +186,6 @@ function matchLines(match: QueryMatch & { checks?: JudgedCheck[] }): string[] {
 export function formatQueryMarkdown(result: QueryResult | CheckedQueryResult): string {
   const header = `# featuremap query: ${result.total} card${result.total === 1 ? '' : 's'}`
   const share = 'checks' in result ? ['', describeRunShare(result.checks), ...describeStaleShare(result.checks)] : []
-  return `${[header, ...share, '', ...result.matches.flatMap(matchLines)].join('\n').trimEnd()}\n`
+  const uses = result.uses ? ['', 'Reused flows:', ...result.uses.map(useLine)] : []
+  return `${[header, ...share, ...uses, '', ...result.matches.flatMap(matchLines)].join('\n').trimEnd()}\n`
 }

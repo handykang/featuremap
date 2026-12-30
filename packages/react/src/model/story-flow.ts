@@ -1,4 +1,4 @@
-import type { Card, CardChange, EdgeChange, Flow, FlowChange, LocalizedEdge, Story } from '@featuremap/schema/browser'
+import { listCardLinks, type Card, type CardChange, type EdgeChange, type Flow, type FlowChange, type LocalizedEdge, type Story } from '@featuremap/schema/browser'
 import { linkBetween, resolveStory, type StoryStep } from './storyline'
 import { cardKey, edgeKeyIn, type VersionViewModel } from './versions'
 
@@ -61,13 +61,13 @@ export function storyToFlow(story: Story, flows: readonly Flow[]): StoryFlow | n
 
   const id = storyFlowId(story.id)
   const stops = placed.map(({ stop }) => stop)
-  const mapEdges = flows.flatMap((flow) => flow.edges.map((edge: LocalizedEdge) => ({ ...edge, flowId: flow.id })))
+  const mapLinks = listCardLinks(flows)
   const links = stops.slice(1).map((to, index) => {
     const from = stops[index]!
-    const edge = linkBetween(from.cardId, to.cardId, mapEdges)
-    const { label, sourceLabel }: Partial<LocalizedEdge> = edge ?? {}
+    const link = linkBetween(from.cardId, to.cardId, mapLinks)
+    const { label, sourceLabel }: Partial<LocalizedEdge> = link?.edge ?? {}
     const name = { ...(label !== undefined ? { label } : {}), ...(sourceLabel !== undefined ? { sourceLabel } : {}) }
-    return { edge: { from: from.id, to: to.id, ...name }, source: edge }
+    return { edge: { from: from.id, to: to.id, ...name }, source: link }
   })
   return {
     story,
@@ -82,7 +82,7 @@ export function storyToFlow(story: Story, flows: readonly Flow[]): StoryFlow | n
     sourceEdgeKeys: new Map(
       links.flatMap(({ edge, source }) =>
         source
-          ? [[edgeKeyIn(id, edge), edgeKeyIn(source.flowId, source)]]
+          ? [[edgeKeyIn(id, edge), edgeKeyIn(source.flowId, source.edge)]]
           : [],
       ),
     ),
@@ -140,6 +140,8 @@ export function viewModelOfStory(storyFlow: StoryFlow, viewModel: VersionViewMod
     cardChangesByKey: cardChangesIn(storyFlow, viewModel.cardChangesByKey),
     edgeChangesByKey,
     removedCardsByFlow: new Map(),
+    useChangesByKey: new Map(),
+    removedUsesByFlow: new Map(),
   }
 }
 

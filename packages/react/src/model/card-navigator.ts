@@ -17,6 +17,7 @@ export interface NavigatorCard {
 export interface CanvasPlace {
   flowId: string
   cardKey: string | null
+  reused?: { useKey: string; cardId: string }
 }
 
 function resolveCardStatus(
@@ -45,8 +46,9 @@ export function describeCard({ node, status }: NavigatorCard, text: ViewerText):
   return status ? `${name}, ${text(status)}` : name
 }
 
-export function stepIndex(current: number, step: 1 | -1, count: number): number {
+export function stepIndex(current: number, step: 1 | -1, count: number, beside = -1): number {
   if (count === 0) return -1
+  if (current < 0 && beside >= 0) return beside
   if (current < 0) return step === 1 ? 0 : count - 1
   return Math.min(count - 1, Math.max(0, current + step))
 }
@@ -83,7 +85,7 @@ export function nearestCardIndex(cards: NavigatorCard[], view: Rect): number {
 }
 
 export function hasVisibleCard(layout: CanvasLayout, view: Rect): boolean {
-  return layout.nodes.some(
+  return [...layout.nodes, ...layout.uses].some(
     (node) =>
       node.x < view.x + view.width &&
       node.x + node.width > view.x &&

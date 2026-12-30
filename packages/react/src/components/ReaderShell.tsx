@@ -7,7 +7,7 @@ import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { isPhoneScreen } from '../lib/phone'
 import { ReaderProvider } from '../lib/reader'
 import { cn } from '../lib/utils'
-import { ALL_FLOWS, type ViewerLinkState } from '../model/deep-link'
+import { ALL_FLOWS, resolveUse, type UseRef, type ViewerLinkState } from '../model/deep-link'
 import { listNextPlaces, listReaderPlaces, openReader, type ReaderPlace } from '../model/reader'
 import { listStoryFlows, stopOf, withoutUnmappedLinks } from '../model/story-flow'
 import { CanvasView } from './CanvasView'
@@ -32,6 +32,8 @@ export type ReaderShellProps = Pick<
   | 'defaultView'
   | 'defaultFlowId'
   | 'defaultSelectedCardId'
+  | 'defaultUsedInFlowId'
+  | 'defaultUseId'
   | 'defaultStorylineId'
   | 'defaultStorylineStep'
   | 'defaultReplayId'
@@ -54,6 +56,8 @@ export function ReaderShell({
   defaultView = 'canvas',
   defaultFlowId = ALL_FLOWS,
   defaultSelectedCardId = null,
+  defaultUsedInFlowId,
+  defaultUseId,
   defaultStorylineId,
   defaultStorylineStep,
   defaultReplayId,
@@ -76,12 +80,14 @@ export function ReaderShell({
   const [isSearchOpen, setIsSearchOpen] = useState(defaultCommandPaletteOpen)
   const defaultReplay = replays.find(({ id }) => id === defaultReplayId) ?? null
   const { session, open: openReplay, close: closeReplay } = useReplaySession(replays, defaultReplay, true)
+  const [usedAt, setUsedAt] = useState(() => resolveUse(flows, defaultSelectedCardId, { flowId: defaultUsedInFlowId, useId: defaultUseId }))
   const [opening] = useState(() =>
     openReader({
       flows,
       savedStories,
       flowId: defaultFlowId,
       cardId: defaultSelectedCardId,
+      usedAt,
       storylineId: defaultStorylineId,
       storylineStep: defaultStorylineStep,
       isReplaying: defaultReplay !== null,
@@ -102,10 +108,11 @@ export function ReaderShell({
   const isReplaying = session !== null && viewMode === 'canvas'
 
   const show = useCallback(
-    ({ flow, card }: ReaderPlace) => {
+    ({ flow, card, usedAt = null }: ReaderPlace & { usedAt?: UseRef | null }) => {
       session?.player.pause()
-      setRequestedFlowId((current) => (current === flow.id ? current : ALL_FLOWS))
+      setRequestedFlowId((current) => (current === flow.id || current === usedAt?.flowId ? current : ALL_FLOWS))
       setSelectedCardId(card.id)
+      setUsedAt(usedAt)
     },
     [session],
   )
@@ -114,9 +121,10 @@ export function ReaderShell({
     setRequestedFlowId(flowId)
   }
   const selectOnMap = useCallback(
-    (_: string, cardId: string) => {
+    (_: string, cardId: string, usedAt?: UseRef) => {
       session?.player.pause()
       setSelectedCardId(cardId)
+      setUsedAt(usedAt ?? null)
     },
     [session],
   )
@@ -146,6 +154,7 @@ export function ReaderShell({
 
   const storyStop = place ? stopOf(savedStory, place.card.id) : undefined
   const cardId = storyStop?.cardId ?? place?.card.id ?? null
+  const shownUse = cardId !== null && !savedStory ? usedAt : null
   const storylineId = savedStory?.story.id
   const storylineStep = storyStop?.step
 
@@ -153,6 +162,7 @@ export function ReaderShell({
     () => ({
       flowId: storylineId === undefined ? flowId : ALL_FLOWS,
       cardId,
+      ...(shownUse ? { usedAt: shownUse } : {}),
       view: viewMode,
       version: meta.currentVersion,
       diffBase: null,
@@ -161,7 +171,7 @@ export function ReaderShell({
       ...(session ? { replayId: session.replay.id } : {}),
       ...(languageChoices.length > 0 ? { language } : {}),
     }),
-    [language, languageChoices, flowId, cardId, storylineId, storylineStep, viewMode, meta.currentVersion, session],
+    [language, languageChoices, flowId, cardId, shownUse, storylineId, storylineStep, viewMode, meta.currentVersion, session],
   )
   useEffect(() => {
     onLinkStateChange?.(linkState)
@@ -199,9 +209,10 @@ export function ReaderShell({
               key={flowId}
               meta={meta}
               flows={shownFlows}
+              allFlows={flows}
               storyFlow={savedStory}
               flowMenu={
-                storyFlows.length > 0 && (
+                (storyFlows.length > 0 || flows.some(({ uses = [] }) => uses.length > 0)) && (
                   <ReaderFlowMenu
                     meta={meta}
                     flows={flows}
@@ -214,6 +225,8 @@ export function ReaderShell({
               }
               resolveImageUrl={resolveImageUrl}
               onSelect={show}
+              onSelectReused={selectOnMap}
+              onOpenFlow={selectFlow}
             />
           ) : (
             <CanvasView
@@ -224,6 +237,7 @@ export function ReaderShell({
               storyFlow={savedStory}
               selectedFlowId={flowId}
               selectedCardId={place?.card.id ?? null}
+              selectedUse={shownUse}
               coveredWidth={place ? READER_CARD_WIDTH : 0}
               isDiffEnabled={false}
               diffSummary={NO_DIFF}
@@ -254,7 +268,7 @@ export function ReaderShell({
           place={place}
           position={position}
           total={places.length}
-          nextPlaces={place ? listNextPlaces(places, place) : []}
+          nextPlaces={place ? listNextPlaces(places, place, shownUse) : []}
           resolveImageUrl={resolveImageUrl}
           onShow={show}
           onStep={step}

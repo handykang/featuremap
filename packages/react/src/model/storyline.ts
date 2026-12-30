@@ -1,4 +1,4 @@
-import type { Card, CardChange, Column, Edge, Flow, Meta } from '@featuremap/schema/browser'
+import { listCardLinks, type Card, type CardChange, type Column, type Edge, type Flow, type Meta } from '@featuremap/schema/browser'
 import { listImageColumns, pickCover, type Cover } from './cover'
 import { cardKey, type VersionViewModel } from './versions'
 import { VIEWER_TEXT, type ViewerText } from './viewer-text'
@@ -50,12 +50,16 @@ function storyFlows(viewModel: VersionViewModel): Flow[] {
   return [...viewModel.targetFlows, ...viewModel.baseFlows]
 }
 
+function linksBetweenCards(flows: readonly Flow[]): Edge[] {
+  return listCardLinks(flows).map(({ from, to, edge }) => ({ ...edge, from, to }))
+}
+
 export function storyEdges({ targetFlows, baseFlows }: VersionViewModel): Edge[] {
   const targetIds = new Set(targetFlows.flatMap(({ cards }) => cards.map(({ id }) => id)))
-  const targetEdges = targetFlows.flatMap(({ edges }) => edges)
-  const edgesOfRemovedCards = baseFlows
-    .flatMap(({ edges }) => edges)
-    .filter(({ from, to }) => !targetIds.has(from) || !targetIds.has(to))
+  const targetEdges = linksBetweenCards(targetFlows)
+  const edgesOfRemovedCards = linksBetweenCards(baseFlows).filter(
+    ({ from, to }) => !targetIds.has(from) || !targetIds.has(to),
+  )
   return [...targetEdges, ...edgesOfRemovedCards]
 }
 
