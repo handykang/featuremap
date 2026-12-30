@@ -27,7 +27,7 @@ const UI_DEFAULTS = {
   themeToggle: themeToggleMessages,
 }
 
-const PLACEHOLDERS_AND_NAMES = /\{\w+\}|\bv(?=\{)|\bv\d|\b(?:featuremap|JSON|PNG|Git|Home|End)(?![A-Za-z])/g
+const PLACEHOLDERS_AND_NAMES = /\{\w+\}|\bv(?=\{)|\bv\d|\b(?:featuremap|JSON|PNG|GIF|MP4|MB|Shift|Git|Home|End)(?![A-Za-z])/g
 
 const textsOf = (messages: object) => Object.values(messages).flatMap((value) => (typeof value === 'string' ? [value] : Object.values(value as object)))
 

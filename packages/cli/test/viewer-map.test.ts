@@ -82,6 +82,11 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
       'move-several phone',
       'move-after desktop',
       'move-after phone',
+      'story-film desktop',
+      'story-film phone',
+      'story-film-area desktop',
+      'story-film-area phone',
+      'story-film-dark desktop',
     ])
   })
 

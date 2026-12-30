@@ -1,5 +1,6 @@
 import type { Size } from '../model/minimap'
 import type { StoryDrawing, StoryFont, StoryInk, MeasureText } from '../model/story-layout'
+import type { StoryPanel } from '../model/storyline'
 
 export type LoadedImages = ReadonlyMap<string, HTMLImageElement>
 
@@ -19,7 +20,7 @@ const FONT_STYLE: Record<StoryFont, { weight: number; size: number; isMono: bool
   number: { weight: 700, size: 12, isMono: false },
 }
 
-interface StoryTheme {
+export interface StoryTheme {
   background: string
   line: string
   frameFill: string
@@ -93,12 +94,33 @@ async function loadPastStaleCache(src: string): Promise<HTMLImageElement> {
   }
 }
 
-export async function loadReadableImage(src: string): Promise<HTMLImageElement | null> {
+async function loadReadableImage(src: string): Promise<HTMLImageElement | null> {
   try {
     return await loadImageElement(src)
   } catch {
     return loadPastStaleCache(src).catch(() => null)
   }
+}
+
+export type ImageCache = Map<string, Promise<HTMLImageElement | null>>
+
+export async function loadPanelImages(
+  panels: readonly StoryPanel[],
+  resolveImageUrl: ((path: string) => string) | undefined,
+  cache: ImageCache,
+): Promise<{ images: LoadedImages; unreadableCount: number }> {
+  const paths = [...new Set(panels.flatMap(({ frames }) => frames.flatMap(({ image }) => image ?? [])))]
+  const images = new Map<string, HTMLImageElement>()
+  await Promise.all(
+    paths.map(async (path) => {
+      const url = resolveImageUrl ? resolveImageUrl(path) : path
+      const loading = cache.get(url) ?? loadReadableImage(url)
+      cache.set(url, loading)
+      const image = await loading
+      if (image) images.set(path, image)
+    }),
+  )
+  return { images, unreadableCount: paths.length - images.size }
 }
 
 export function sizeOfImage({ naturalWidth, naturalHeight }: HTMLImageElement): Size {

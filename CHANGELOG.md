@@ -4,6 +4,20 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## 0.9.0 (2026-12-30)
+
+A storyline can be played one screen at a time and saved as a GIF or a video.
+
+### Before you upgrade
+
+Map files, capture configs and commands need no edits. The file format is the same as in 0.8.0, and the side by side preview and its PNG work as before.
+
+- **If you copy the built `@featuremap/react` by hand, copy the whole `dist` folder.** It used to be one script; the **In order** view is now a second file that loads when it is opened. Nothing changes if you install the package.
+
+### Added
+
+- Play a storyline one screen at a time with **In order** in its preview, and save it as a GIF or an MP4 video. The part with content is enlarged, and you can choose it yourself. Nothing leaves your browser. See [Save a storyline as a GIF or a video](README.md#save-a-storyline-as-a-gif-or-a-video).
+
 ## 0.8.0 (2026-12-30)
 
 You can move the cards on the canvas, and only your browser remembers where you put them.

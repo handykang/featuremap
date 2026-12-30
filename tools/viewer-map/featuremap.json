@@ -800,6 +800,71 @@
               "packages/react/src/model/card-places.ts"
             ]
           }
+        },
+        {
+          "id": "story-film",
+          "title": "스토리라인, 순서대로",
+          "subtitle": "한 장면씩 크게 넘겨 보고 GIF 와 영상으로 저장할 때",
+          "position": {
+            "col": 0,
+            "row": 8
+          },
+          "views": {
+            "desktop": {
+              "path": "/?storyline=first-order&storylineview=1"
+            },
+            "phone": {
+              "path": "/?storyline=first-order&storylineview=1"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/StoryFilm.tsx",
+              "packages/react/src/lib/film/painter.ts"
+            ]
+          }
+        },
+        {
+          "id": "story-film-area",
+          "title": "스토리라인, 영역 고치기",
+          "subtitle": "크게 보일 부분을 직접 고를 때",
+          "position": {
+            "col": 1,
+            "row": 8
+          },
+          "views": {
+            "desktop": {
+              "path": "/?storyline=first-order&storylineview=1"
+            },
+            "phone": {
+              "path": "/?storyline=first-order&storylineview=1"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/FilmAreaEditor.tsx"
+            ]
+          }
+        },
+        {
+          "id": "story-film-dark",
+          "title": "스토리라인, 어두운 테마",
+          "subtitle": "어두운 테마에서 넘겨 볼 때",
+          "position": {
+            "col": 2,
+            "row": 8
+          },
+          "views": {
+            "desktop": {
+              "path": "/?storyline=first-order&storylineview=1"
+            },
+            "phone": null
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/StoryFilm.tsx"
+            ]
+          }
         }
       ],
       "edges": [
@@ -898,6 +963,18 @@
         {
           "from": "move-dragging",
           "to": "move-after"
+        },
+        {
+          "from": "story-preview",
+          "to": "story-film"
+        },
+        {
+          "from": "story-film",
+          "to": "story-film-area"
+        },
+        {
+          "from": "story-film",
+          "to": "story-film-dark"
         }
       ]
     }
