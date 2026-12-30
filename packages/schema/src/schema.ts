@@ -150,6 +150,19 @@ export const EdgeSchema = z
   })
   .strict()
 
+export const FlowUseSchema = z
+  .object({
+    id: KeySchema,
+    flow: KeySchema,
+    subtitle: z.string().optional(),
+    enter: KeySchema.optional(),
+    exit: KeySchema.optional(),
+    position: PositionSchema.optional(),
+  })
+  .strict()
+
+export const USE_FIELDS = ['flow', 'subtitle', 'enter', 'exit', 'position'] as const
+
 export const FlowSchema = z
   .object({
     id: KeySchema,
@@ -158,6 +171,7 @@ export const FlowSchema = z
     group: z.string().optional(),
     starts: z.array(KeySchema).min(1).optional(),
     cards: z.array(CardSchema),
+    uses: z.array(FlowUseSchema).optional(),
     edges: z.array(EdgeSchema).default([]),
   })
   .strict()
@@ -255,6 +269,7 @@ export const LocaleSchema = z
           .object({
             title: TranslationSchema.optional(),
             subtitle: TranslationSchema.optional(),
+            uses: z.record(KeySchema, z.object({ subtitle: TranslationSchema.optional() }).strict()).optional(),
             edges: z.record(KeySchema, z.record(KeySchema, z.record(KeySchema, TranslationSchema))).optional(),
           })
           .strict(),
@@ -345,6 +360,7 @@ export type View = z.infer<typeof ViewSchema>
 export type Agent = z.infer<typeof AgentSchema>
 export type Card = z.infer<typeof CardSchema>
 export type Edge = z.infer<typeof EdgeSchema>
+export type FlowUse = z.infer<typeof FlowUseSchema>
 export type Flow = z.infer<typeof FlowSchema>
 export type ReplayAction = z.infer<typeof ReplayActionSchema>
 export type ReplayStep = z.infer<typeof ReplayStepSchema>

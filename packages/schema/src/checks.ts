@@ -1,6 +1,7 @@
 import type { ChecksFile, Scenario, ScenarioRun } from './checks-schema.js'
 import type { ValidationIssue } from './errors.js'
 import type { Edge, FeatureMapDocument } from './schema.js'
+import { listCardLinks } from './uses.js'
 
 export interface NamedChecksFile {
   file: string
@@ -179,7 +180,9 @@ function toCandidate({ label, surface }: Edge): EdgeCandidate {
 }
 
 export function findScenarioEdge({ from, to }: Pick<Scenario, 'from' | 'to'>, doc: FeatureMapDocument): ScenarioEdge {
-  const candidates = doc.flows.flatMap(({ edges }) => edges.filter((edge) => edge.from === from && edge.to === to).map(toCandidate))
+  const candidates = listCardLinks(doc.flows)
+    .filter((link) => link.from === from && link.to === to)
+    .map(toCandidate)
   const [first, ...others] = candidates
   if (!first) return { status: 'missing' }
   return others.length === 0 ? { status: 'linked', ...first } : { status: 'ambiguous', candidates }

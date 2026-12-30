@@ -1,4 +1,4 @@
-import type { FeatureMapDocument } from '@featuremap/schema'
+import { listCardLinks, type FeatureMapDocument } from '@featuremap/schema'
 import { ownValue, resolveSettings, type CaptureConfig, type ReplayPlan, type ResolvedSettings } from '../capture/config.js'
 import { assertKnown, joinUrl } from '../capture/plan.js'
 import { UsageError } from '../io.js'
@@ -51,7 +51,7 @@ export function planRecordings(
 }
 
 export function findMissingConnections(document: FeatureMapDocument, plan: RecordingPlan): MissingConnection[] {
-  const edges = document.flows.flatMap((flow) => flow.edges)
+  const edges = listCardLinks(document.flows)
   return plan.replay.steps.flatMap(({ card: to }, index) => {
     const from = plan.replay.steps[index - 1]?.card
     if (from === undefined || from === to) return []

@@ -55,17 +55,17 @@ export function validateMeta(meta: Meta): ValidationIssue[] {
 
 function validateEdges(
   edges: Edge[],
-  cardIds: Set<string>,
+  endIds: ReadonlySet<string>,
   surfaces: string[],
   flowPath: string,
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   for (const [index, edge] of edges.entries()) {
     const edgePath = `${flowPath}.edges[${index}]`
-    if (!cardIds.has(edge.from)) {
+    if (!endIds.has(edge.from)) {
       issues.push({ path: `${edgePath}.from`, message: `card "${edge.from}" does not exist in this flow` })
     }
-    if (!cardIds.has(edge.to)) {
+    if (!endIds.has(edge.to)) {
       issues.push({ path: `${edgePath}.to`, message: `card "${edge.to}" does not exist in this flow` })
     }
     if (edge.surface && edge.surface !== 'both' && !surfaces.includes(edge.surface)) {
@@ -76,6 +76,26 @@ function validateEdges(
     }
   }
   return issues
+}
+
+function validateUses(flow: Flow, flows: readonly Flow[], flowPath: string): ValidationIssue[] {
+  const uses = flow.uses ?? []
+  const cardIds = new Set(flow.cards.map(({ id }) => id))
+  const repeated = duplicates(uses.map(({ id }) => id)).map((id) => ({ path: `${flowPath}.uses`, message: `duplicate id "${id}" in uses` }))
+  const issues = uses.flatMap((use, index): ValidationIssue[] => {
+    const usePath = `${flowPath}.uses[${index}]`
+    const shadowed = cardIds.has(use.id) ? [{ path: `${usePath}.id`, message: `"${use.id}" is already the id of a card in this flow` }] : []
+    if (use.flow === flow.id) return [...shadowed, { path: `${usePath}.flow`, message: `flow "${flow.id}" cannot use itself` }]
+    const source = flows.find(({ id }) => id === use.flow)
+    if (!source) return [...shadowed, { path: `${usePath}.flow`, message: `flow "${use.flow}" does not exist` }]
+    const unknownCards = (['enter', 'exit'] as const).flatMap((end) => {
+      const cardId = use[end]
+      const isKnown = cardId === undefined || source.cards.some(({ id }) => id === cardId)
+      return isKnown ? [] : [{ path: `${usePath}.${end}`, message: `card "${cardId}" does not exist in flow "${use.flow}"` }]
+    })
+    return [...shadowed, ...unknownCards]
+  })
+  return [...repeated, ...issues]
 }
 
 export function validateFlows(flows: Flow[], meta: Meta | null): ValidationIssue[] {
@@ -96,7 +116,9 @@ export function validateFlows(flows: Flow[], meta: Meta | null): ValidationIssue
   for (const [flowIndex, flow] of flows.entries()) {
     const flowPath = `flows[${flowIndex}]`
     const cardIds = new Set(flow.cards.map((card) => card.id))
-    issues.push(...validateEdges(flow.edges, cardIds, surfaces, flowPath))
+    const endIds = new Set([...cardIds, ...(flow.uses ?? []).map(({ id }) => id)])
+    issues.push(...validateUses(flow, flows, flowPath))
+    issues.push(...validateEdges(flow.edges, endIds, surfaces, flowPath))
     for (const [index, start] of (flow.starts ?? []).entries()) {
       if (!cardIds.has(start)) {
         issues.push({ path: `${flowPath}.starts[${index}]`, message: `card "${start}" does not exist in this flow` })

@@ -2,12 +2,14 @@ import {
   AGENT_FIELDS,
   CONDITION_FIELDS,
   LIFECYCLE_FIELDS,
+  USE_FIELDS,
   type Agent,
   type Card,
   type Conditions,
   type Edge,
   type FeatureMapDocument,
   type Flow,
+  type FlowUse,
   type Lifecycle,
   type View,
 } from './schema.js'
@@ -45,12 +47,22 @@ export interface EdgeChange {
   after?: Edge
 }
 
+export interface UseChange {
+  id: string
+  flow: string
+  type: 'added' | 'removed' | 'changed'
+  fields?: FieldChanges
+  before?: FlowUse
+  after?: FlowUse
+}
+
 export interface FlowChange {
   id: string
   title: string
   type: 'added' | 'removed' | 'changed'
   fields?: FieldChanges
   cards: CardChange[]
+  uses?: UseChange[]
   edges: EdgeChange[]
 }
 
@@ -58,6 +70,7 @@ export interface DiffSummary {
   flows: { added: number; removed: number; changed: number }
   cards: { added: number; removed: number; changed: number }
   edges: { added: number; removed: number; changed: number }
+  uses?: { added: number; removed: number; changed: number }
 }
 
 export interface FeatureMapDiff {
@@ -188,12 +201,26 @@ function diffEdges(before: Edge[], after: Edge[]): EdgeChange[] {
   return changes
 }
 
+function diffUses(before: readonly FlowUse[] = [], after: readonly FlowUse[] = []): UseChange[] {
+  const added = after.flatMap((use): UseChange[] => {
+    const previous = before.find(({ id }) => id === use.id)
+    if (!previous) return [{ id: use.id, flow: use.flow, type: 'added', after: use }]
+    const fields = diffFields(previous, use, USE_FIELDS)
+    return fields ? [{ id: use.id, flow: use.flow, type: 'changed', fields, before: previous, after: use }] : []
+  })
+  const removed = before
+    .filter(({ id }) => !after.some((use) => use.id === id))
+    .map((use): UseChange => ({ id: use.id, flow: use.flow, type: 'removed', before: use }))
+  return [...added, ...removed]
+}
+
 function diffFlow(before: Flow, after: Flow): FlowChange | null {
   const fields = diffFields(before, after, FLOW_FIELDS)
   const cards = diffCards(after.id, before.cards, after.cards)
   const edges = diffEdges(before.edges, after.edges)
-  if (!fields && cards.length === 0 && edges.length === 0) return null
-  return { id: after.id, title: after.title, type: 'changed', ...(fields ? { fields } : {}), cards, edges }
+  const uses = diffUses(before.uses, after.uses)
+  if (!fields && cards.length === 0 && uses.length === 0 && edges.length === 0) return null
+  return { id: after.id, title: after.title, type: 'changed', ...(fields ? { fields } : {}), cards, ...(uses.length > 0 ? { uses } : {}), edges }
 }
 
 function wholeFlow(type: 'added' | 'removed', flow: Flow): FlowChange {
@@ -205,7 +232,8 @@ function wholeFlow(type: 'added' | 'removed', flow: Flow): FlowChange {
     card,
   }))
   const edges = flow.edges.map((edge) => edgeChange(type, edge, type === 'added' ? { after: edge } : { before: edge }))
-  return { id: flow.id, title: flow.title, type, cards, edges }
+  const uses = type === 'added' ? diffUses([], flow.uses) : diffUses(flow.uses, [])
+  return { id: flow.id, title: flow.title, type, cards, ...(uses.length > 0 ? { uses } : {}), edges }
 }
 
 function countByType(items: Array<{ type: 'added' | 'removed' | 'changed' }>) {
@@ -235,12 +263,14 @@ export function diffFeatureMaps(
     if (!toById.has(flow.id)) flows.push(wholeFlow('removed', flow))
   }
 
+  const uses = flows.flatMap((flow) => flow.uses ?? [])
   return {
     flows,
     summary: {
       flows: countByType(flows),
       cards: countByType(flows.flatMap((flow) => flow.cards)),
       edges: countByType(flows.flatMap((flow) => flow.edges)),
+      ...(uses.length > 0 ? { uses: countByType(uses) } : {}),
     },
   }
 }

@@ -27,12 +27,14 @@ import { requirePath, type CliIo } from '../io.js'
 import { describeTranslationSummary, describeTranslationWarnings, measureTranslations } from '../translations.js'
 
 function summarize(doc: FeatureMapDocument) {
+  const uses = doc.flows.reduce((total, flow) => total + (flow.uses?.length ?? 0), 0)
   return {
     name: doc.meta.name,
     currentVersion: doc.meta.currentVersion,
     flows: doc.flows.length,
     cards: doc.flows.reduce((total, flow) => total + flow.cards.length, 0),
     edges: doc.flows.reduce((total, flow) => total + flow.edges.length, 0),
+    ...(uses > 0 ? { uses } : {}),
     versions: doc.versions.length,
   }
 }
@@ -91,7 +93,7 @@ export async function validateCommand(args: string[], io: CliIo): Promise<number
       io.stdout(`${JSON.stringify({ valid: true, summary, issues: [], staleCodeRefs, coverage, checks, translations }, null, 2)}\n`)
     } else {
       io.stdout(
-        `✓ valid: ${summary.name} (current ${summary.currentVersion}) — ${summary.flows} flows, ${summary.cards} cards, ${summary.edges} edges, ${summary.versions} versions\n`,
+        `✓ valid: ${summary.name} (current ${summary.currentVersion}) — ${summary.flows} flows, ${summary.cards} cards, ${summary.edges} edges, ${summary.uses ? `${summary.uses} reused flow${summary.uses === 1 ? '' : 's'}, ` : ''}${summary.versions} versions\n`,
       )
       if (translations) io.stdout(describeTranslationSummary(translations))
       if (coverage) io.stdout(formatCoverage(coverage, doc.meta))

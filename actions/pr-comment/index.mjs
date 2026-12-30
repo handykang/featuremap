@@ -19833,6 +19833,15 @@ var EdgeSchema = external_exports.object({
   label: external_exports.string().optional(),
   surface: KeySchema.optional()
 }).strict();
+var FlowUseSchema = external_exports.object({
+  id: KeySchema,
+  flow: KeySchema,
+  subtitle: external_exports.string().optional(),
+  enter: KeySchema.optional(),
+  exit: KeySchema.optional(),
+  position: PositionSchema.optional()
+}).strict();
+var USE_FIELDS = ["flow", "subtitle", "enter", "exit", "position"];
 var FlowSchema = external_exports.object({
   id: KeySchema,
   title: TextSchema,
@@ -19840,6 +19849,7 @@ var FlowSchema = external_exports.object({
   group: external_exports.string().optional(),
   starts: external_exports.array(KeySchema).min(1).optional(),
   cards: external_exports.array(CardSchema),
+  uses: external_exports.array(FlowUseSchema).optional(),
   edges: external_exports.array(EdgeSchema).default([])
 }).strict();
 var SnapshotBodySchema = external_exports.object({
@@ -19902,6 +19912,7 @@ var LocaleSchema = external_exports.object({
   flows: external_exports.record(KeySchema, external_exports.object({
     title: TranslationSchema.optional(),
     subtitle: TranslationSchema.optional(),
+    uses: external_exports.record(KeySchema, external_exports.object({ subtitle: TranslationSchema.optional() }).strict()).optional(),
     edges: external_exports.record(KeySchema, external_exports.record(KeySchema, external_exports.record(KeySchema, TranslationSchema))).optional()
   }).strict()).optional(),
   cards: external_exports.record(KeySchema, external_exports.object({
@@ -20047,6 +20058,7 @@ function mapFlow(flow, visitor) {
     ...mapFields(flow, ["title", "subtitle"], ["flows", flow.id], visitor),
     ...group === void 0 || isBlank(group) ? {} : { group: visitor.text(["groups", group], group) },
     cards: flow.cards.map((card) => mapCard(card, visitor)),
+    ...flow.uses ? { uses: flow.uses.map((use) => mapFields(use, ["subtitle"], ["flows", flow.id, "uses", use.id], visitor)) } : {},
     edges: flow.edges.map((edge) => mapEdge(edge, flow.id, visitor))
   };
 }
@@ -20124,6 +20136,8 @@ function findUnknownTarget(path4, { meta: meta3, flows, stories = [], replays = 
       const flow = flows.find((candidate) => candidate.id === id);
       if (!flow)
         return unknown2(2, `flow "${id}" does not exist`);
+      if (part === "uses" && !flow.uses?.some((use) => use.id === key))
+        return unknown2(4, `"${key}" is not in uses of this flow`);
       const isKnownEdge = part !== "edges" || flow.edges.some(({ from, to }) => from === key && to === target);
       return isKnownEdge ? null : unknown2(5, `no edge goes from "${key}" to "${target}" in this flow`);
     }
@@ -20235,14 +20249,14 @@ function validateMeta(meta3) {
   }
   return issues;
 }
-function validateEdges(edges, cardIds, surfaces, flowPath) {
+function validateEdges(edges, endIds, surfaces, flowPath) {
   const issues = [];
   for (const [index, edge] of edges.entries()) {
     const edgePath = `${flowPath}.edges[${index}]`;
-    if (!cardIds.has(edge.from)) {
+    if (!endIds.has(edge.from)) {
       issues.push({ path: `${edgePath}.from`, message: `card "${edge.from}" does not exist in this flow` });
     }
-    if (!cardIds.has(edge.to)) {
+    if (!endIds.has(edge.to)) {
       issues.push({ path: `${edgePath}.to`, message: `card "${edge.to}" does not exist in this flow` });
     }
     if (edge.surface && edge.surface !== "both" && !surfaces.includes(edge.surface)) {
@@ -20253,6 +20267,27 @@ function validateEdges(edges, cardIds, surfaces, flowPath) {
     }
   }
   return issues;
+}
+function validateUses(flow, flows, flowPath) {
+  const uses = flow.uses ?? [];
+  const cardIds = new Set(flow.cards.map(({ id }) => id));
+  const repeated = duplicates(uses.map(({ id }) => id)).map((id) => ({ path: `${flowPath}.uses`, message: `duplicate id "${id}" in uses` }));
+  const issues = uses.flatMap((use, index) => {
+    const usePath = `${flowPath}.uses[${index}]`;
+    const shadowed = cardIds.has(use.id) ? [{ path: `${usePath}.id`, message: `"${use.id}" is already the id of a card in this flow` }] : [];
+    if (use.flow === flow.id)
+      return [...shadowed, { path: `${usePath}.flow`, message: `flow "${flow.id}" cannot use itself` }];
+    const source = flows.find(({ id }) => id === use.flow);
+    if (!source)
+      return [...shadowed, { path: `${usePath}.flow`, message: `flow "${use.flow}" does not exist` }];
+    const unknownCards = ["enter", "exit"].flatMap((end) => {
+      const cardId = use[end];
+      const isKnown = cardId === void 0 || source.cards.some(({ id }) => id === cardId);
+      return isKnown ? [] : [{ path: `${usePath}.${end}`, message: `card "${cardId}" does not exist in flow "${use.flow}"` }];
+    });
+    return [...shadowed, ...unknownCards];
+  });
+  return [...repeated, ...issues];
 }
 function validateFlows(flows, meta3) {
   const issues = [];
@@ -20269,7 +20304,9 @@ function validateFlows(flows, meta3) {
   for (const [flowIndex, flow] of flows.entries()) {
     const flowPath = `flows[${flowIndex}]`;
     const cardIds = new Set(flow.cards.map((card) => card.id));
-    issues.push(...validateEdges(flow.edges, cardIds, surfaces, flowPath));
+    const endIds = /* @__PURE__ */ new Set([...cardIds, ...(flow.uses ?? []).map(({ id }) => id)]);
+    issues.push(...validateUses(flow, flows, flowPath));
+    issues.push(...validateEdges(flow.edges, endIds, surfaces, flowPath));
     for (const [index, start] of (flow.starts ?? []).entries()) {
       if (!cardIds.has(start)) {
         issues.push({ path: `${flowPath}.starts[${index}]`, message: `card "${start}" does not exist in this flow` });
@@ -20728,13 +20765,25 @@ function diffEdges(before, after) {
   }
   return changes;
 }
+function diffUses(before = [], after = []) {
+  const added = after.flatMap((use) => {
+    const previous = before.find(({ id }) => id === use.id);
+    if (!previous)
+      return [{ id: use.id, flow: use.flow, type: "added", after: use }];
+    const fields = diffFields(previous, use, USE_FIELDS);
+    return fields ? [{ id: use.id, flow: use.flow, type: "changed", fields, before: previous, after: use }] : [];
+  });
+  const removed = before.filter(({ id }) => !after.some((use) => use.id === id)).map((use) => ({ id: use.id, flow: use.flow, type: "removed", before: use }));
+  return [...added, ...removed];
+}
 function diffFlow(before, after) {
   const fields = diffFields(before, after, FLOW_FIELDS);
   const cards = diffCards(after.id, before.cards, after.cards);
   const edges = diffEdges(before.edges, after.edges);
-  if (!fields && cards.length === 0 && edges.length === 0)
+  const uses = diffUses(before.uses, after.uses);
+  if (!fields && cards.length === 0 && uses.length === 0 && edges.length === 0)
     return null;
-  return { id: after.id, title: after.title, type: "changed", ...fields ? { fields } : {}, cards, edges };
+  return { id: after.id, title: after.title, type: "changed", ...fields ? { fields } : {}, cards, ...uses.length > 0 ? { uses } : {}, edges };
 }
 function wholeFlow(type, flow) {
   const cards = flow.cards.map((card) => ({
@@ -20745,7 +20794,8 @@ function wholeFlow(type, flow) {
     card
   }));
   const edges = flow.edges.map((edge) => edgeChange(type, edge, type === "added" ? { after: edge } : { before: edge }));
-  return { id: flow.id, title: flow.title, type, cards, edges };
+  const uses = type === "added" ? diffUses([], flow.uses) : diffUses(flow.uses, []);
+  return { id: flow.id, title: flow.title, type, cards, ...uses.length > 0 ? { uses } : {}, edges };
 }
 function countByType(items) {
   const counts = { added: 0, removed: 0, changed: 0 };
@@ -20771,12 +20821,14 @@ function diffFeatureMaps(from, to) {
     if (!toById.has(flow.id))
       flows.push(wholeFlow("removed", flow));
   }
+  const uses = flows.flatMap((flow) => flow.uses ?? []);
   return {
     flows,
     summary: {
       flows: countByType(flows),
       cards: countByType(flows.flatMap((flow) => flow.cards)),
-      edges: countByType(flows.flatMap((flow) => flow.edges))
+      edges: countByType(flows.flatMap((flow) => flow.edges)),
+      ...uses.length > 0 ? { uses: countByType(uses) } : {}
     }
   };
 }
