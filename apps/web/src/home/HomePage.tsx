@@ -12,6 +12,7 @@ import { mediaUrl } from './media'
 import { ReplayVideo } from './ReplayVideo'
 import { Terminal } from './Terminal'
 import { ThemedPicture } from './ThemedPicture'
+import { UseCaseSection } from './UseCaseSection'
 import { useHomeTheme } from './use-home-theme'
 
 const ROOT_FROM: Record<Language, string> = { en: './', ko: '../' }
@@ -26,6 +27,7 @@ function demoLinks(language: Language, theme: Theme) {
     replay: link('replay=date-organize'),
     compare: link('card=landing&diff=1.1.0'),
     story: link('story=landing&story=date-result&story=date-folders&storyview=1'),
+    chulgang: link('dataset=chulgang'),
   }
 }
 
@@ -170,6 +172,8 @@ function HomeSections({ language, theme }: { language: Language; theme: Theme })
             </div>
           </div>
         </section>
+
+        <UseCaseSection text={text.useCase} sampleHref={demo.chulgang} />
 
         <FeatureSection id="start" label={text.start.label} title={text.start.title} description={text.start.description}>
           <div className="terminal relative p-5 pr-14 text-sm sm:p-7 sm:pr-24" role="group" aria-label={text.start.commandsLabel}>

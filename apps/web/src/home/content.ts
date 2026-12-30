@@ -103,6 +103,35 @@ const ko = {
       output: '- when: 사이트에 처음 들어왔을 때\n- routes: /, /?demo\n- code: apps/web/src/app/start/StartScreen.jsx, …',
     },
   },
+  useCase: {
+    label: '실제 사용 예',
+    title: '출강이오에서는 이렇게 씁니다.',
+    description: '출강업체 회원가입 화면을 지도로 잇고, 디자인과 비교하고, 그림 한 장으로 정리했습니다. 사진은 이전 버전의 featuremap 화면입니다.',
+    swipeHint: '사진을 옆으로 밀면 나머지가 보입니다.',
+    map: {
+      title: '가입 순서를 지도로 봅니다',
+      description: '약관 동의에서 아이디 입력, 중복확인으로 이어집니다. 이미 있는 아이디일 때 다시 입력하러 돌아가는 길도 보입니다.',
+      alt: '출강업체 회원가입 지도. 약관 동의, 아이디, 중복확인 카드가 화살표로 이어지고, 이미 있는 아이디 카드에서 아이디 카드로 화살표가 돌아간다',
+      enlarge: '지도 크게 보기',
+    },
+    compare: {
+      title: '디자인과 실제 화면을 비교합니다',
+      description: '같은 약관 동의 화면을 Figma 원본, 모바일 웹, 앱 순서로 나란히 놓았습니다.',
+      alt: '약관 동의 카드 하나에 Figma 원본, 모바일 웹, 앱 화면이 나란히 놓인 모습',
+      enlarge: '비교 화면 크게 보기',
+    },
+    storyline: {
+      title: '그림 한 장으로 공유합니다',
+      description: '화면 네 개를 순서대로 이은 스토리라인입니다. 지도를 열지 않아도 흐름을 볼 수 있습니다.',
+      alt: '약관 동의, 아이디 빈 값 검증, 이미 있는 아이디, 사용 가능한 아이디 화면을 순서대로 이은 스토리라인',
+      enlarge: '스토리라인 크게 보기',
+    },
+    sample: {
+      title: '열어 볼 수 있는 샘플',
+      description: '데모의 출강이오 샘플은 위의 회원가입 지도와 다른 지도입니다. 로그인 없이 볼 수 있는 공개 화면만 담았습니다.',
+      link: '공개 화면 샘플 열기',
+    },
+  },
   start: {
     label: '시작하기',
     title: '내려받아 바로 실행하세요.',
@@ -210,6 +239,35 @@ const en: HomeContent = {
       description: 'The JSON behind the map works for AI agents too. Hand them only the cards they need.',
       command: 'featuremap query examples/photosorter --card landing --format md',
       output: '- who: visitor\n- routes: /, /?demo\n- code: apps/web/src/app/start/StartScreen.jsx, …',
+    },
+  },
+  useCase: {
+    label: 'In real use',
+    title: 'How Chulgang uses it.',
+    description: 'Chulgang mapped its partner sign-up, compared it with the design and put it in one picture. The screens are in Korean and show an earlier version of featuremap.',
+    swipeHint: 'Swipe a picture sideways to see the rest.',
+    map: {
+      title: 'See the sign-up order on a map',
+      description: 'Terms lead to the ID, then to the duplicate check. If the ID is taken, an arrow shows the way back to enter another.',
+      alt: 'The partner sign-up map: terms, ID and duplicate check cards joined by arrows, with an arrow from the “ID already taken” card back to the ID card',
+      enlarge: 'View the map larger',
+    },
+    compare: {
+      title: 'Compare the design with the real screens',
+      description: 'The same terms screen side by side: the Figma original, the mobile web and the app.',
+      alt: 'One card for the terms screen with the Figma original, the mobile web and the app side by side',
+      enlarge: 'View the comparison larger',
+    },
+    storyline: {
+      title: 'Share it as one picture',
+      description: 'A storyline joins the four screens in order, so people can follow the flow without opening the map.',
+      alt: 'A storyline of four screens in order: terms, empty ID check, ID already taken and ID available',
+      enlarge: 'View the storyline larger',
+    },
+    sample: {
+      title: 'A sample you can open',
+      description: 'The Chulgang sample in the demo is a different map from the sign-up above. It has only public screens that need no login.',
+      link: 'Open the public screens sample',
     },
   },
   start: {

@@ -36,6 +36,29 @@ describe.each(['en', 'ko'] as const)('home page in %s', (language) => {
 
     expect(page.querySelectorAll(`a[href^="${root}"]`).length).toBeGreaterThan(4)
   })
+
+  it('shows the real use between the features and the start guide', () => {
+    const sections = [...parse(language).querySelectorAll('main > section')].map((section) => section.getAttribute('aria-labelledby'))
+
+    expect(sections.slice(-3)).toEqual(['more-title', 'use-case-title', 'start-title'])
+  })
+
+  it('keeps the real use pictures out of the first load and reserves their space', () => {
+    const pictures = [...parse(language).querySelectorAll('#use-case img')]
+
+    expect(pictures).toHaveLength(3)
+    for (const picture of pictures) {
+      expect(picture.getAttribute('loading')).toBe('lazy')
+      expect(Number(picture.getAttribute('width'))).toBeGreaterThan(0)
+      expect(Number(picture.getAttribute('height'))).toBeGreaterThan(0)
+    }
+  })
+
+  it('links the real use to the public Chulgang sample', () => {
+    const link = parse(language).querySelector('#use-case a[href*="demo/"]')!
+
+    expect(new URL(link.getAttribute('href')!, 'https://example.com/').searchParams.get('dataset')).toBe('chulgang')
+  })
 })
 
 describe('home page text', () => {

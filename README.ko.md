@@ -146,7 +146,7 @@ export function Flows() {
 빠른 시작은 `main` 의 최신 코드를 받습니다. 프로젝트에서는 릴리스를 쓰세요. 직접 올리기 전에는 아무것도 바뀌지 않습니다.
 
 ```sh
-git clone --branch v0.7.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.8.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -856,7 +856,7 @@ jobs:
           path: featuremap
 ```
 
-액션은 릴리스의 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/v0.7.0 --jq .sha`. `@v0.7.0` 도 되지만, 태그는 옮겨질 수 있고 커밋은 그렇지 않습니다. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
+액션은 릴리스의 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/v0.8.0 --jq .sha`. `@v0.8.0` 도 되지만, 태그는 옮겨질 수 있고 커밋은 그렇지 않습니다. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
 
 - **댓글은 하나입니다.** 다시 푸시하면 같은 댓글을 고칩니다. 변경을 되돌리면 "바뀐 화면 없음"으로 바뀌고, 카드를 건드리지 않은 PR 에는 달지 않습니다. `paths` 조건은 넣지 마세요. 되돌린 것을 알아채지 못합니다.
 - **비교 기준:** 브랜치가 갈라진 지점과 비교합니다. 파일 이름이 같아도 그림이 바뀌면 변경입니다. `checkedAt`, `shot`, `cover`, 캔버스 위치는 보지 않습니다. 설명만 바뀐 카드는 그림 없이 이름만 적습니다.

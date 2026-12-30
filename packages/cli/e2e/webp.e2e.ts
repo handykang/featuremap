@@ -41,7 +41,7 @@ async function makeWorkspace(cards: Array<{ id: string; path: string; image?: st
   return { ...workspace, featuremap, capture, statuses, read }
 }
 
-it('turns a map of PNG files into small WebP files that the next capture leaves alone', async () => {
+async function makeConvertedShop() {
   const shop = await makeWorkspace([
     { id: 'dense', path: '/dense', image: 'shots/dense.png' },
     { id: 'login', path: '/login', image: 'shots/login.png' },
@@ -49,8 +49,12 @@ it('turns a map of PNG files into small WebP files that the next capture leaves 
   expect(await shop.statuses()).toEqual(['saved', 'saved'])
   shop.save()
   shop.git('branch', '--force', 'main')
-
   const { stdout } = await shop.featuremap('webp', '--json')
+  return { ...shop, stdout }
+}
+
+it('turns a map of PNG files into small WebP files that the next capture leaves alone', async () => {
+  const { stdout, ...shop } = await makeConvertedShop()
   const converted = await Promise.all(['featuremap.json', 'shots/dense.webp', 'shots/login.webp'].map(shop.read))
 
   expect(JSON.parse(stdout).converted.map(({ to }: { to: string }) => to)).toEqual(['shots/dense.webp', 'shots/login.webp'])
@@ -59,6 +63,10 @@ it('turns a map of PNG files into small WebP files that the next capture leaves 
   expect((await shop.featuremap('webp')).stdout).toContain('nothing to convert')
   expect(await Promise.all(['featuremap.json', 'shots/dense.webp', 'shots/login.webp'].map(shop.read))).toEqual(converted)
   expect((await shop.featuremap('pr-table', '--out', 'table')).stderr).toMatch(/^no screenshot changed/)
+})
+
+it('takes a changed screen again after the replaced PNG files are deleted', async () => {
+  const shop = await makeConvertedShop()
 
   expect((await shop.featuremap('webp', '--delete-originals')).stdout).toContain('deleted 2 replaced files')
   await expect(access(path.join(shop.root, 'shots/dense.png'))).rejects.toThrow()
@@ -93,35 +101,48 @@ it('follows imageFormat', async () => {
   expect(images[0]!.length).toBeLessThan(images[2]!.length / 2)
 })
 
-it('takes the screens of three languages, however the site chooses its language', async () => {
-  const click = (name: string) => `{ afterOpen: ({ page }) => page.getByRole('button', { name: '${name}' }).click() }`
-  const shop = await makeWorkspace(
-    [
-      { id: 'greeting', path: '/greeting' },
-      { id: 'cart', path: '/cart' },
-      { id: 'settings', path: '/settings' },
-      { id: 'colors', path: '/colors' },
-    ],
-    `languages: { en: { path: (address, { cardId }) => cardId === 'cart' ? '/en' + address : address }, ja: { path: (address, { cardId }) => cardId === 'cart' ? '/ja' + address : address } },
-    cards: { settings: { languages: { en: ${click('EN')}, ja: ${click('JA')} } } }`,
-  )
-  const languages = ['--lang', 'ko', '--lang', 'en', '--lang', 'ja']
+const LANGUAGES = ['--lang', 'ko', '--lang', 'en', '--lang', 'ja']
+const BY_ADDRESS = `languages: { en: { path: (address, { cardId }) => cardId === 'cart' ? '/en' + address : address }, ja: { path: (address, { cardId }) => cardId === 'cart' ? '/ja' + address : address } }`
+const click = (name: string) => `{ afterOpen: ({ page }) => page.getByRole('button', { name: '${name}' }).click() }`
+const BY_BUTTON = `cards: { settings: { languages: { en: ${click('EN')}, ja: ${click('JA')} } } }`
 
-  expect(await shop.statuses(...languages)).toEqual([...Array(10).fill('saved'), 'unchanged', 'unchanged'])
+async function makeTranslatedShop(ids: string[], config: string) {
+  const shop = await makeWorkspace(ids.map((id) => ({ id, path: `/${id}` })), config)
+  const imagesOf = async (id: string) => {
+    const { locales } = await loadFeatureMap(path.join(shop.root, 'featuremap.json'))
+    return ['en', 'ja'].map((language) => locales![language as 'en' | 'ja']!.cards![id]!.views!.web!.image ?? 'default')
+  }
+  const coverage = async () => JSON.parse((await shop.featuremap('validate', '--coverage', '--json')).stdout).coverage.languages
+  return { ...shop, imagesOf, coverage }
+}
 
-  const { locales } = await loadFeatureMap(path.join(shop.root, 'featuremap.json'))
-  const imagesOf = (language: 'en' | 'ja') => Object.fromEntries(Object.entries(locales![language]!.cards!).map(([id, { views }]) => [id, views!.web!.image ?? 'default']))
-  expect(imagesOf('en')).toEqual({ greeting: 'shots/en/greeting-web.webp', cart: 'shots/en/cart-web.webp', settings: 'shots/en/settings-web.webp', colors: 'default' })
-  expect(imagesOf('ja')).toEqual({ greeting: 'shots/ja/greeting-web.webp', cart: 'shots/ja/cart-web.webp', settings: 'shots/ja/settings-web.webp', colors: 'default' })
-  const greetings = await Promise.all(['shots/greeting-web.webp', 'shots/en/greeting-web.webp', 'shots/ja/greeting-web.webp'].map(shop.read))
-  expect(new Set(greetings.map((image) => image.toString('base64'))).size).toBe(3)
+it.each([
+  ['the browser', 'greeting', ''],
+  ['the address', 'cart', BY_ADDRESS],
+  ['a button', 'settings', BY_BUTTON],
+])('takes the screens of three languages when %s chooses the language', async (_, id, config) => {
+  const shop = await makeTranslatedShop([id], config)
+
+  expect(await shop.statuses(...LANGUAGES)).toEqual(['saved', 'saved', 'saved'])
+  expect(await shop.imagesOf(id)).toEqual([`shots/en/${id}-web.webp`, `shots/ja/${id}-web.webp`])
+  const images = await Promise.all([`shots/${id}-web.webp`, `shots/en/${id}-web.webp`, `shots/ja/${id}-web.webp`].map(shop.read))
+  expect(new Set(images.map((image) => image.toString('base64'))).size).toBe(3)
 
   const before = await shop.read('featuremap.json')
-  expect(new Set(await shop.statuses(...languages))).toEqual(new Set(['unchanged']))
+  expect(await shop.statuses(...LANGUAGES)).toEqual(['unchanged', 'unchanged', 'unchanged'])
   expect(await shop.read('featuremap.json')).toEqual(before)
-  const { coverage } = JSON.parse((await shop.featuremap('validate', '--coverage', '--json')).stdout)
-  expect(coverage.languages).toMatchObject([
-    { language: 'en', own: 3, sameAsDefault: 1, missing: [] },
-    { language: 'ja', own: 3, sameAsDefault: 1, missing: [] },
-  ])
+  expect(await shop.coverage()).toMatchObject(['en', 'ja'].map((language) => ({ language, own: 1, sameAsDefault: 0, missing: [] })))
+})
+
+it('uses the default image for a screen that looks the same in every language, next to one that does not', async () => {
+  const shop = await makeTranslatedShop(['cart', 'colors'], BY_ADDRESS)
+
+  expect(await shop.statuses(...LANGUAGES)).toEqual([...Array(4).fill('saved'), 'unchanged', 'unchanged'])
+  expect(await shop.imagesOf('cart')).toEqual(['shots/en/cart-web.webp', 'shots/ja/cart-web.webp'])
+  expect(await shop.imagesOf('colors')).toEqual(['default', 'default'])
+
+  const before = await shop.read('featuremap.json')
+  expect(await shop.statuses('--card', 'colors', ...LANGUAGES)).toEqual(['unchanged', 'unchanged', 'unchanged'])
+  expect(await shop.read('featuremap.json')).toEqual(before)
+  expect(await shop.coverage()).toMatchObject(['en', 'ja'].map((language) => ({ language, own: 1, sameAsDefault: 1, missing: [] })))
 })
