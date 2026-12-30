@@ -1,6 +1,7 @@
 /* Source: https://beui.dev/r/switch (MIT) */
 "use client";
-import { animate, motion, MotionConfig, useReducedMotion } from "motion/react";
+import { animate, motion, MotionConfig } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSound } from "../lib/sound";
 import { toggleOffSound, toggleOnSound } from "../lib/sounds/toggle";

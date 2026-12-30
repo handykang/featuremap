@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_ZOOM, placeBeside, zoomAt } from '../src/model/canvas-camera'
+import { findCenterSpot, keepSpotCentered, MAX_ZOOM, placeBeside, zoomAt } from '../src/model/canvas-camera'
 
 describe('zoomAt', () => {
   it('does not move the camera once the zoom limit is reached', () => {
@@ -22,5 +22,41 @@ describe('placeBeside', () => {
 
   it('stays inside the stage when neither side fits', () => {
     expect(placeBeside({ x: 100, y: -50, width: 800, height: 170 }, popover, stage)).toEqual({ left: 692, top: 8 })
+  })
+})
+
+describe('keeping the middle of the screen while cards change size', () => {
+  const stage = { width: 1000, height: 600 }
+  const small = [
+    { key: 'a', x: 0, y: 0, width: 320, height: 252 },
+    { key: 'b', x: 500, y: 0, width: 320, height: 252 },
+  ]
+  const large = [
+    { key: 'a', x: 0, y: 0, width: 640, height: 450 },
+    { key: 'b', x: 820, y: 0, width: 640, height: 450 },
+  ]
+  const middleOf = (camera: { x: number; y: number; zoom: number }) => ({ x: (500 - camera.x) / camera.zoom, y: (300 - camera.y) / camera.zoom })
+
+  it('keeps the zoom and the same point of the card in the middle', () => {
+    const camera = { zoom: 0.8, x: 500 - 580 * 0.8, y: 300 - 63 * 0.8 }
+    const spot = findCenterSpot(camera, stage, small)!
+    const after = keepSpotCentered(camera.zoom, spot, large[1]!, stage)
+
+    expect(spot.key).toBe('b')
+    expect(after.zoom).toBe(0.8)
+    expect(middleOf(after).x).toBeCloseTo(820 + 640 / 4)
+    expect(middleOf(after).y).toBeCloseTo(450 / 4)
+  })
+
+  it('keeps the distance to the nearest card when the middle is empty', () => {
+    const camera = { zoom: 1, x: 500 - 480, y: 300 - 100 }
+    const spot = findCenterSpot(camera, stage, small)!
+
+    expect(spot.key).toBe('b')
+    expect(middleOf(keepSpotCentered(1, spot, large[1]!, stage)).x).toBeCloseTo(800)
+  })
+
+  it('has nothing to hold on an empty canvas', () => {
+    expect(findCenterSpot({ zoom: 1, x: 0, y: 0 }, stage, [])).toBeNull()
   })
 })

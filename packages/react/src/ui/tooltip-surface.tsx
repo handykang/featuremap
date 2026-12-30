@@ -1,6 +1,7 @@
 /* Source: https://beui.dev/r/code-block (MIT) */
 "use client";
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { motion, type Variants } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { EASE_OUT } from "../lib/ease";
 import { cn } from "../lib/utils";
@@ -25,7 +26,7 @@ export function TooltipSurface({ children, className, ref, ready = true, instant
     instant?: boolean;
     ref?: Ref<HTMLSpanElement>;
 }) {
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     return (<motion.span ref={ref} role="tooltip" custom={instant} variants={variants(reduce)} initial="closed" animate={ready ? "open" : "closed"} exit="closed" style={{ transformOrigin: "var(--tooltip-origin, center)", ...style }} className={cn("block whitespace-nowrap rounded-[13px] border border-border bg-background px-3 py-1 text-xs font-medium text-foreground shadow-[0_8px_24px_-8px_rgb(0_0_0/0.16)]", className)} {...props}>
       {children}
     </motion.span>);

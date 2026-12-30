@@ -191,7 +191,7 @@ describe('storyline', () => {
     }
     const url = applyViewerLink('https://example.com/?dataset=shop&story=old', state, doc)
 
-    expect(parseViewerLink(new URL(url).search, doc)).toEqual(state)
+    expect(parseViewerLink(new URL(url).search, doc)).toEqual({ ...state, viewInAddress: 'absent' })
     expect(new URL(url).searchParams.get('v')).toBe(doc.meta.currentVersion)
     expect(parseViewerLink('?story=missing', doc).story).toBeUndefined()
     expect(toViewerDefaults(state)).toMatchObject({ defaultStory: state.story, defaultStoryOpen: true })

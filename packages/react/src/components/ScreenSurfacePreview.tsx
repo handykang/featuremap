@@ -9,6 +9,7 @@ import {
 import { useFailedImages } from '../lib/hooks/use-failed-images'
 import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useViewSettings } from '../lib/view-settings'
 import { cn } from '../lib/utils'
 import { columnTagClass, WithoutImage } from './badges'
 import { ImageFailed } from './CardImage'
@@ -43,6 +44,7 @@ function resolveViewMeta(column: Column, view: View | null | undefined, text: Vi
 
 export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }: ScreenSurfaceGridProps) {
   const t = useViewerText()
+  const { areWhoAndRouteShown } = useViewSettings()
   const { hasFailed, markFailed } = useFailedImages()
   const [lightboxId, setLightboxId] = useState<string | null>(null)
 
@@ -83,7 +85,8 @@ export function ScreenSurfaceGrid({ card, columns, metaFrame, resolveImageUrl }:
     >
       <div className="flex flex-wrap items-start gap-2.5">
         {columns.map((column) => {
-          const view = card.views?.[column.key]
+          const givenView = card.views?.[column.key]
+          const view = givenView && !areWhoAndRouteShown ? { ...givenView, path: undefined } : givenView
           const realImage = imageByColumn.get(column.key)
           const isExplicitNull = view === null
           const hasBrokenImage = Boolean(view?.image && resolveImageUrl && !realImage)

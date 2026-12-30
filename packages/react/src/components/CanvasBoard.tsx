@@ -9,6 +9,7 @@ import { isUnmappedLink, stopOf, type StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { JoinedMapTexts, useLangOf } from '../lib/map-text'
+import { useViewSettings } from '../lib/view-settings'
 import { cn } from '../lib/utils'
 import { GatherMark, LIFTED, LIFTED_ALONE, MovedMark, OTHER_FLOW, type GatherState, type Lift } from './ArrangeMarks'
 import { CanvasCardFace } from './CanvasCardFace'
@@ -278,6 +279,8 @@ function CanvasEdges({ layout, storyFlow, path }: { layout: CanvasLayout; storyF
 }
 
 function CanvasEdgeLabels({ edges, path }: { edges: readonly PositionedEdge[]; path: LinkedPath | null }) {
+  const { areLineNamesShown } = useViewSettings()
+  if (!areLineNamesShown) return null
   return edges.map((edge) => {
     const isLinked = path?.edges.has(edge) ?? false
     if (!edge.label) return null

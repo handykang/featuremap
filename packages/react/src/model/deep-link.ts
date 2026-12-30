@@ -20,6 +20,7 @@ export interface ViewerLinkState {
   cardId: string | null
   usedAt?: UseRef | null
   view: ViewerMode
+  viewInAddress?: 'absent' | 'always'
   version: string
   diffBase: string | null
   story?: readonly string[]
@@ -34,6 +35,7 @@ export interface ViewerLinkState {
 
 export interface ViewerLinkDefaults {
   defaultView: ViewerMode
+  opensInSavedView?: boolean
   defaultFlowId: string
   defaultSelectedCardId: string | null
   defaultUsedInFlowId?: string
@@ -179,11 +181,13 @@ export function parseViewerLink(
   const usedAt = storyline.storylineId ? null : resolveVersionUse(document, [version, diffBase], cardId, { flowId: params.get('usein'), useId: params.get('use') })
   const columnKey = document.meta.columns.find(({ key }) => key === params.get('column'))?.key
   const requestedView = VIEWS.find((view) => view === params.get('view'))
+  const isViewAbsent = requestedView === undefined && replayId === undefined && defaultView === undefined
   return {
     flowId: storyline.storylineId ? ALL_FLOWS : flowId,
     cardId,
     ...(usedAt ? { usedAt } : {}),
     view: requestedView ?? impliedView(replayId !== undefined, defaultView),
+    ...(isViewAbsent ? { viewInAddress: 'absent' as const } : {}),
     version,
     diffBase,
     ...(story.length > 0 ? { story, isStoryOpen: params.get('storyview') === '1' } : {}),
@@ -197,6 +201,7 @@ export function parseViewerLink(
 export function toViewerDefaults(state: ViewerLinkState): ViewerLinkDefaults {
   return {
     defaultView: state.view,
+    ...(state.viewInAddress === 'absent' ? { opensInSavedView: true } : {}),
     defaultFlowId: state.flowId,
     defaultSelectedCardId: state.cardId,
     ...(state.usedAt ? { defaultUsedInFlowId: state.usedAt.flowId, defaultUseId: state.usedAt.useId } : {}),
@@ -232,7 +237,7 @@ export function applyViewerLink(
     url.searchParams.set('usein', state.usedAt.flowId)
     url.searchParams.set('use', state.usedAt.useId)
   }
-  if (state.view !== impliedView(Boolean(state.replayId), options.defaultView)) url.searchParams.set('view', state.view)
+  if (state.viewInAddress === 'always' || state.view !== impliedView(Boolean(state.replayId), options.defaultView)) url.searchParams.set('view', state.view)
   const story = state.story ?? []
   const isMadeToShare = story.length > 0 || Boolean(state.storylineId && state.isStorylineOpen)
   if (state.version !== document.meta.currentVersion || isMadeToShare) url.searchParams.set('v', state.version)

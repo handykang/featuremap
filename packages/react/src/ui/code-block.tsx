@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/code-block (MIT) */
 "use client";
 import { Check, Copy, FileCode2, LoaderCircle } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 import { type AgentCodeLanguage, AgentCodeLine, useAgentCodeTokens, } from "./agent-code";
 import { IconSwap } from "./icon-swap";
@@ -36,7 +37,7 @@ export interface CodeBlockProps {
 }
 export function CodeBlock({ code, language = "typescript", filename, status = "complete", showLineNumbers = true, highlightLines = NO_LINES, maxHeight = 280, wrap = false, copyable = true, onCopy, className, labels, }: CodeBlockProps) {
     const t = useMessages("codeBlock", codeBlockMessages, labels);
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     const viewportRef = useRef<HTMLDivElement>(null);
     const { copied, copy: handleCopy } = useCopy({ text: code, onCopy });
     const streaming = status === "streaming";

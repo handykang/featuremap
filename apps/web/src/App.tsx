@@ -42,7 +42,7 @@ const PRESET_ORDER: readonly PresetKey[] = ['photosorter', 'shopfront', 'single'
 
 interface DemoQueryState {
   chosenLanguage: Language | null
-  theme: ThemeMode
+  theme: ThemeMode | undefined
   cmdk: boolean
 }
 
@@ -58,7 +58,7 @@ function readDemoQueryState(): DemoQueryState {
   const cmdk = params.get('cmdk')
   return {
     chosenLanguage: chosenDemoLanguage({ search: window.location.search, savedLanguage: readSaved(LANGUAGE_KEY) }),
-    theme: params.get('theme') === 'dark' ? 'dark' : 'light',
+    theme: (['light', 'dark'] as const).find((theme) => theme === params.get('theme')),
     cmdk: cmdk === '1' || cmdk === 'true',
   }
 }

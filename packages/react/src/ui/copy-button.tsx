@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/copy-button (MIT) */
 "use client";
 import { Copy } from "lucide-react";
-import { AnimatePresence, type HTMLMotionProps, motion, useReducedMotion, } from "motion/react";
+import { AnimatePresence, type HTMLMotionProps, motion } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { useEffect, useRef, useState } from "react";
 import { TextMorph } from "./text-morph";
 import { EASE_OUT, SPRING_PRESS, SPRING_SWAP } from "../lib/ease";
@@ -41,7 +42,7 @@ const ICON_VARIANTS = {
 };
 export function CopyButton({ value, onCopy, timeout = 1600, showLabel = false, labels, sound = false, className, onClick, ...rest }: CopyButtonProps) {
     const t = useMessages("CopyButton", copyButtonMessages, labels);
-    const reduce = Boolean(useReducedMotion());
+    const reduce = useReducedMotion();
     const [copied, setCopied] = useState(false);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const play = useSound(copySound, { enabled: sound });

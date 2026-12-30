@@ -76,11 +76,23 @@ async function showInOrderInTheDark({ page }) {
   await showInOrder({ page })
 }
 
+async function openSettings({ page }) {
+  await page.getByRole('button', { name: '보기 설정', exact: true }).click()
+  await page.getByRole('dialog', { name: '보기 설정' }).waitFor()
+}
+
+async function enlargeImages({ page }) {
+  await openSettings({ page })
+  await page.getByRole('slider', { name: '이미지 크기' }).fill('150')
+}
+
 export default {
   launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL },
   waitFor: '[data-featuremap-viewer]',
   columns: { desktop: { viewport: { width: 1440, height: 900 } } },
   cards: {
+    'view-settings': { afterOpen: openSettings },
+    'view-settings-large': { afterOpen: enlargeImages },
     'story-film': { afterOpen: showInOrder },
     'story-film-area': { afterOpen: chooseFilmArea },
     'story-film-dark': { afterOpen: showInOrderInTheDark },
@@ -93,6 +105,7 @@ export default {
       'reader-broken': { path: `${readerUrl}/?card=receipt` },
       'reader-story': { path: `${readerUrl}/?storyline=first-order&card=product-list&step=3` },
       'reader-story-list': { path: `${readerUrl}/?storyline=first-order` },
+      'reader-settings': { path: `${readerUrl}/?view=canvas`, afterOpen: openSettings },
       'phone-list': { path: `${readerUrl}/` },
     }),
     ...(manyUrl && { 'many-cards': { path: `${manyUrl}/` } }),

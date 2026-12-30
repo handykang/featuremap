@@ -1,5 +1,4 @@
 import type { CardChange, DiffSummary, EdgeChange, Flow, FlowChange, Language, Meta, UseChange } from '@featuremap/schema/browser'
-import { useReducedMotion } from 'motion/react'
 import {
   useCallback,
   useEffect,
@@ -13,16 +12,27 @@ import {
   type ReactNode,
 } from 'react'
 import type { CellById } from '../model/board-plan'
-import { dotGapOnScreen, frameRect, zoomAt, type CanvasCamera, type Insets } from '../model/canvas-camera'
 import {
-  computeCanvasLayout,
+  dotGapOnScreen,
+  findCenterSpot,
+  frameFromStart,
+  frameRect,
+  keepSpotCentered,
+  zoomAt,
+  type CanvasCamera,
+  type CenterSpot,
+  type Insets,
+} from '../model/canvas-camera'
+import {
+  drawCanvas,
+  planCanvas,
   type CanvasLayout,
   type EdgeStyle,
   type FlowDirection,
   type PositionedCard,
 } from '../model/canvas-layout'
 import { acceptsCanvasShortcut, resolveCanvasShortcut, type CanvasShortcut } from '../model/canvas-shortcuts'
-import { chooseCardShape } from '../model/card-shape'
+import { chooseCardShape, enlargeImages } from '../model/card-shape'
 import { labelScaleAt } from '../model/label-size'
 import {
   hasVisibleCard,
@@ -42,6 +52,7 @@ import type { StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import { usePlayerCardKey, useReplayFocus } from '../lib/hooks/use-replay-focus'
+import { useReducedMotion } from '../lib/hooks/use-reduced-motion'
 import { useReplayCamera } from '../lib/hooks/use-replay-camera'
 import type { ReplayControls, ReplaySession } from '../lib/hooks/use-replay-session'
 import { useArranging, type HeldSpot } from '../lib/hooks/use-arranging'
@@ -52,6 +63,7 @@ import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useAreChecksShown } from '../lib/checks'
 import { useCoverChoice } from '../lib/cover'
 import { useIsReader } from '../lib/reader'
+import { useViewSettings } from '../lib/view-settings'
 import { cn } from '../lib/utils'
 import { CanvasBoard } from './CanvasBoard'
 import { CanvasLocation } from './CanvasLocation'
@@ -115,9 +127,16 @@ interface ShownCanvas {
   selectedUseKey: string | null
   cardRequest: CardRequest | null
   language: Language
+  imagePercent: number
+}
+
+interface HeldCenter {
+  spot: CenterSpot
+  camera: CanvasCamera
 }
 
 const NO_FLOWS: readonly Flow[] = []
+const keyedItemsOf = (layout: CanvasLayout) => listPlaced(layout).map((item) => ({ ...item, key: cardKey(item.flowId, item.id) }))
 const useKeyOf = ({ flowId, useId }: UseRef) => cardKey(flowId, useId)
 const doNothing = () => undefined
 const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
@@ -248,7 +267,7 @@ export function CanvasView({
   const t = useViewerText()
   const language = useLanguage()
   const camera = useCanvasCamera(DEFAULT_CAMERA)
-  const shouldReduceMotion = useReducedMotion() ?? false
+  const shouldReduceMotion = useReducedMotion()
   const { stageRef, stageSize, isMeasured } = useStageSize()
   const popoverId = useId()
   const isReader = useIsReader()
@@ -264,6 +283,8 @@ export function CanvasView({
   const shownCanvas = useRef<ShownCanvas | null>(null)
   const cardOpenedHere = useRef<string | null>(null)
   const fittedCamera = useRef<CanvasCamera | null>(null)
+  const heldCenter = useRef<HeldCenter | null>(null)
+  const cameraAfterReplay = useRef<CanvasCamera | null>(null)
   const cameraBeforeReplay = useRef<{ camera: CanvasCamera; stageWidth: number } | null>(null)
 
   const visibleChanges = isDiffEnabled ? cardChangesByKey : NO_CHANGES
@@ -275,6 +296,11 @@ export function CanvasView({
   const cardShape = useMemo(
     () => chooseCardShape(flows.flatMap((flow) => flow.cards), meta, coverChoice, areChecksShown),
     [flows, meta, coverChoice, areChecksShown],
+  )
+  const { imagePercent } = useViewSettings()
+  const enlargedShape = useMemo(
+    () => enlargeImages(cardShape, flows.flatMap((flow) => flow.cards), meta, coverChoice, imagePercent / 100),
+    [cardShape, flows, meta, coverChoice, imagePercent],
   )
   const settledStage = useSettledStage(stageSize)
   const nameArea = useMemo(
@@ -291,10 +317,11 @@ export function CanvasView({
     const redrawn = moving?.isRedrawn ? places.byFlow.get(moving.flowId) : undefined
     return redrawn ? new Map([...places.arranged, [redrawn.flowId, redrawn.current] as const]) : places.arranged
   }, [places.byFlow, places.arranged, moving])
-  const layout = useMemo(
-    () => computeCanvasLayout(flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea, useSources, arranged),
+  const plan = useMemo(
+    () => planCanvas({ flows, edgeChangesByKey: visibleEdgeChanges, edgeStyle, shape: cardShape, direction, area: nameArea, sources: useSources, arranged }),
     [flows, visibleEdgeChanges, edgeStyle, cardShape, direction, nameArea, useSources, arranged],
   )
+  const layout = useMemo(() => drawCanvas(plan, enlargedShape), [plan, enlargedShape])
   const cards = useMemo(
     () => listNavigatorCards(layout, visibleChanges, isDiffEnabled),
     [layout, visibleChanges, isDiffEnabled],
@@ -379,8 +406,17 @@ export function CanvasView({
 
   const frameAll = () => frameArea(computeContentBounds(layout.lanes, layout))
 
-  const frameStart = (area: Rect, first: PositionedCard | undefined): CanvasCamera => {
-    const whole = frameArea(area)
+  const usualSizeLayout = () => (enlargedShape === cardShape ? layout : drawCanvas(plan))
+
+  const areaOf = (flowId: string | null, shown: CanvasLayout): Rect =>
+    shown.lanes.find((lane) => lane.flowId === flowId) ?? computeContentBounds(shown.lanes, shown)
+
+  const frameAtUsualZoom = (area: Rect, zoom: number) => frameFromStart(area, zoom, { stage: stageSize, insets })
+
+  const frameStart = (flowId: string | null): CanvasCamera => {
+    const area = areaOf(flowId, layout)
+    const first = layout.nodes.find((node) => flowId === null || node.flowId === flowId)
+    const whole = enlargedShape === cardShape ? frameArea(area) : frameAtUsualZoom(area, frameArea(areaOf(flowId, usualSizeLayout())).zoom)
     const isReadable = !isReader || stageSize.width >= PHONE_MAX_STAGE_WIDTH || whole.zoom >= READER_READABLE_ZOOM
     if (isReadable || !first) return whole
     const middle = (insets.top + stageSize.height - insets.bottom) / 2
@@ -391,13 +427,14 @@ export function CanvasView({
     }
   }
 
-  const frameFirstCard = () => frameStart(computeContentBounds(layout.lanes, layout), layout.nodes[0])
+  const frameFirstCard = () => frameStart(null)
 
   const openingCamera = (): CanvasCamera => {
     if (isReader) return frameFirstCard()
     const bounds = computeContentBounds(layout.lanes, layout)
-    const { kind, zoom } = chooseOpeningView(bounds, areaInside(stageSize, insets), cardShape.width, direction)
-    if (kind === 'whole') return frameAll()
+    const usualBounds = areaOf(null, usualSizeLayout())
+    const { kind, zoom } = chooseOpeningView(usualBounds, areaInside(stageSize, insets), cardShape.width, direction)
+    if (kind === 'whole') return enlargedShape === cardShape ? frameAll() : frameAtUsualZoom(bounds, zoom)
     return { zoom, x: insets.left - bounds.x * zoom, y: insets.top - bounds.y * zoom }
   }
 
@@ -461,7 +498,7 @@ export function CanvasView({
       fitAll()
     } else if (lane) {
       setPlace({ flowId, cardKey: null })
-      travelTo(frameStart(lane, layout.nodes.find((node) => node.flowId === flowId)))
+      travelTo(frameStart(flowId))
     } else {
       onSelectFlow(flowId)
     }
@@ -547,6 +584,21 @@ export function CanvasView({
     })
   }
 
+  const centeredAfterResize = (from: CanvasCamera, previousLayout: CanvasLayout, held: HeldCenter | null): HeldCenter | null => {
+    const spot = held && isSameCamera(held.camera, from) ? held.spot : findCenterSpot(from, stageSize, keyedItemsOf(previousLayout))
+    const item = keyedItemsOf(layout).find(({ key }) => key === spot?.key)
+    return spot && item ? { spot, camera: keepSpotCentered(from.zoom, spot, item, stageSize) } : null
+  }
+
+  const keepCenter = (previousLayout: CanvasLayout) => {
+    const from = camera.destination()
+    heldCenter.current = centeredAfterResize(from, previousLayout, heldCenter.current)
+    fittedCamera.current = null
+    cameraBeforeReplay.current = null
+    if (cameraAfterReplay.current) cameraAfterReplay.current = centeredAfterResize(cameraAfterReplay.current, previousLayout, null)?.camera ?? null
+    if (heldCenter.current) camera.moveTo(heldCenter.current.camera)
+  }
+
   const keepAtSpot = ({ key, x, y }: HeldSpot) => {
     const item = listPlaced(layout).find(({ flowId, id }) => cardKey(flowId, id) === key)
     const from = camera.get()
@@ -561,7 +613,7 @@ export function CanvasView({
   const showChangedCanvas = () => {
     if (!isMeasured) return
     const previous = shownCanvas.current
-    shownCanvas.current = { layout, arranged, nameArea, direction, selectedFlowId, selectedCardId, selectedUseKey, cardRequest, language }
+    shownCanvas.current = { layout, arranged, nameArea, direction, selectedFlowId, selectedCardId, selectedUseKey, cardRequest, language, imagePercent }
     const wasOpenedHere = cardOpenedHere.current === selectedCardId
     cardOpenedHere.current = null
     const isOtherSelection = selectedCardId !== previous?.selectedCardId || selectedUseKey !== previous?.selectedUseKey
@@ -600,6 +652,11 @@ export function CanvasView({
       return
     }
     if (layout === previous.layout) return
+    if (imagePercent !== previous.imagePercent) {
+      keepCenter(previous.layout)
+      return
+    }
+    heldCenter.current = null
     if (place && !isOnCanvas(place)) {
       setFocusSession(null)
       setPlace(null)
@@ -666,6 +723,7 @@ export function CanvasView({
     track,
     framing,
     camera,
+    returnTo: cameraAfterReplay,
     ease: replayEase,
     isInstant: shouldReduceMotion || isPresenting,
   })

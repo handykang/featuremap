@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/sortable-stack (MIT) */
 "use client";
 import { GripVertical, Undo2 } from "lucide-react";
-import { type HTMLMotionProps, Reorder, useDragControls, useReducedMotion, } from "motion/react";
+import { type HTMLMotionProps, Reorder, useDragControls } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { type ComponentPropsWithRef, createContext, type ReactNode, useContext, useId, useLayoutEffect, useRef, useState, } from "react";
 import { SPRING_LAYOUT } from "../lib/ease";
 import { useMessages } from "../lib/i18n";
@@ -225,7 +226,7 @@ export interface SortableListItemProps extends Omit<HTMLMotionProps<"li">, "id" 
 export function SortableListItem({ id, children, className, onDragStart, onDragEnd, ...props }: SortableListItemProps) {
     const context = useListContext("SortableListItem");
     const controls = useDragControls();
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     const [dragging, setDragging] = useState(false);
     const label = context.labels.get(id);
     if (label === undefined)

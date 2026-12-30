@@ -7,6 +7,7 @@ import {
   gridMetrics,
   listFlowEdges,
   placeOnGrid,
+  planBoard,
   planRoomyBoard,
   turnSize,
   type Board,
@@ -167,10 +168,26 @@ export function planCanvas(content: CanvasContent): CanvasPlan | null {
   return { content, sized, board, nameScale: scale }
 }
 
-export function drawCanvas(plan: CanvasPlan | null): CanvasLayout {
+export function drawCanvas(plan: CanvasPlan | null, shape?: CardShape): CanvasLayout {
   if (!plan) return EMPTY_LAYOUT
-  const { sized, board, nameScale } = plan
+  const { content, nameScale } = plan
+  const isPlannedSize = !shape || (shape.width === content.shape.width && shape.height === content.shape.height)
+  const { sized, board } = isPlannedSize ? plan : resizeBoard(plan, shape)
   return drawBoard(sized.grid, board, sized.bundles, nameScale)
+}
+
+function resizeBoard({ content, board }: CanvasPlan, shape: CardShape): Pick<CanvasPlan, 'sized' | 'board'> {
+  const { grid, bundles } = sizeGrid(content, shape)
+  const { nodeWidth, nodeHeight } = grid.metrics
+  const resized = { ...grid, metrics: { ...board.plan.metrics, nodeWidth, nodeHeight } }
+  return {
+    sized: { grid: resized, bundles },
+    board: planBoard(
+      resized,
+      board.labels,
+      board.places.map(({ band }) => band),
+    ),
+  }
 }
 
 const NO_BUNDLES: ReadonlyMap<string, ReusedBundle> = new Map()

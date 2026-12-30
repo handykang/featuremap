@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/dropdown-menu (MIT) */
 "use client";
 import { Check, ChevronRight } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { cloneElement, createContext, isValidElement, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, } from "react";
 import { enabledItems } from "./menu/use-menu-navigation";
 import { SPRING_PANEL } from "../lib/ease";
@@ -41,7 +42,7 @@ export function DropdownMenu({ children, open: controlledOpen, defaultOpen = fal
     const triggerRef = useRef<HTMLElement | null>(null);
     const menuId = useId();
     const triggerId = useId();
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     const playOpen = useSound(openSound, { enabled: sound });
     const playClose = useSound(closeSound, { enabled: sound });
     const playSelect = useSound(selectSound, { enabled: sound });

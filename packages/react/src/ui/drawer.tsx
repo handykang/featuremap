@@ -1,6 +1,7 @@
 /* Source: https://beui.dev/r/drawer (MIT) */
 "use client";
-import { AnimatePresence, motion, type PanInfo, useDragControls, useReducedMotion, } from "motion/react";
+import { AnimatePresence, motion, type PanInfo, useDragControls } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { type PointerEvent, type ReactNode, useRef } from "react";
 import { EASE_DRAWER, EASE_OUT } from "../lib/ease";
 import { useFocusTrap } from "../lib/hooks/use-focus-trap";

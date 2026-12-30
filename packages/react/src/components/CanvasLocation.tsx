@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Card, Meta } from '@featuremap/schema/browser'
 import { ChevronDown, Layers } from 'lucide-react'
+import { useViewSettings } from '../lib/view-settings'
 import { useIsReader } from '../lib/reader'
 import { formatCardCount, type FlowSummary } from '../model/card-navigator'
 import { ALL_FLOWS } from '../model/deep-link'
@@ -45,7 +46,9 @@ export function CanvasLocation({
   const isReader = useIsReader()
   const currentFlow = [...flows, ...storyFlows].find((flow) => flow.id === currentFlowId)
   const flowTitle = currentFlow?.title ?? t('allFlows')
-  const cardTitle = currentCard && (currentCard.code ? `${currentCard.code} ${currentCard.title}` : currentCard.title)
+  const { areCodesShown } = useViewSettings()
+  const code = areCodesShown ? currentCard?.code : undefined
+  const cardTitle = currentCard && (code ? `${code} ${currentCard.title}` : currentCard.title)
 
   const flowItems = (group: readonly FlowSummary[]) =>
     group.map((flow) => (
@@ -80,7 +83,7 @@ export function CanvasLocation({
                 /
               </span>
               <span className="min-w-0 truncate font-semibold">
-                {currentCard?.code && `${currentCard.code} `}
+                {code && `${code} `}
                 <MapText>{currentCard?.title}</MapText>
               </span>
             </>

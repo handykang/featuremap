@@ -16,6 +16,8 @@ function stateOf(overrides: Partial<ViewerLinkState> = {}): ViewerLinkState {
   return { flowId: 'all', cardId: null, view: 'canvas', version: doc.meta.currentVersion, diffBase: null, ...overrides }
 }
 
+const openedWithoutView = (overrides: Partial<ViewerLinkState> = {}) => stateOf({ viewInAddress: 'absent', ...overrides })
+
 describe('parseViewerLink', () => {
   it('restores flow, card, view, version and diff from the query', () => {
     const state = parseViewerLink('?flow=login&card=login-form&view=list&v=1.1.0&diff=1.0.0', doc)
@@ -24,7 +26,7 @@ describe('parseViewerLink', () => {
   })
 
   it('falls back to defaults for an empty query', () => {
-    expect(parseViewerLink('', doc)).toEqual(stateOf())
+    expect(parseViewerLink('', doc)).toEqual(openedWithoutView())
   })
 
   it.each([
@@ -96,13 +98,13 @@ describe('the chosen column', () => {
     const url = applyViewerLink(base, stateOf({ columnKey }), doc)
 
     expect(new URL(url).searchParams.get('column')).toBe(columnKey)
-    expect(parseViewerLink(new URL(url).search, doc)).toEqual(stateOf({ columnKey }))
+    expect(parseViewerLink(new URL(url).search, doc)).toEqual(openedWithoutView({ columnKey }))
     expect(toViewerDefaults(stateOf({ columnKey })).defaultColumnKey).toBe(columnKey)
     expect(applyViewerLink(url, stateOf(), doc)).toBe(base)
   })
 
   it('is ignored when the map has no such column', () => {
-    expect(parseViewerLink('?column=nope', doc)).toEqual(stateOf())
+    expect(parseViewerLink('?column=nope', doc)).toEqual(openedWithoutView())
   })
 
   it('makes two link states different', () => {
@@ -149,7 +151,7 @@ describe('a saved storyline', () => {
     const url = new URL(applyViewerLink(base, state, withStory()))
 
     expect(url.searchParams.get('card')).toBe('login-form')
-    expect(parseViewerLink(url.search, withStory())).toEqual(state)
+    expect(parseViewerLink(url.search, withStory())).toEqual({ ...state, viewInAddress: 'absent' })
     expect(toViewerDefaults(state)).toMatchObject({ defaultStorylineId: 'try', defaultStorylineStep: 3, defaultStorylineOpen: true })
   })
 
@@ -205,7 +207,22 @@ describe('the language of a translated map', () => {
   })
 
   it('leaves the lang of a page alone when the map has one language', () => {
-    expect(parseViewerLink('?lang=ko', doc, { savedLanguage: 'ko' })).toEqual(stateOf())
+    expect(parseViewerLink('?lang=ko', doc, { savedLanguage: 'ko' })).toEqual(openedWithoutView())
     expect(new URL(applyViewerLink(`${base}&lang=ko`, stateOf(), doc)).searchParams.get('lang')).toBe('ko')
+  })
+})
+
+describe('the way of viewing in an address', () => {
+  it.each([
+    ['no view', '', undefined, true],
+    ['a list view', '?view=list', undefined, undefined],
+    ['a canvas view', '?view=canvas', undefined, undefined],
+    ['a view the page chose', '', 'list' as const, undefined],
+  ])('with %s decides whether the saved opening view applies', (_, search, defaultView, opensInSavedView) => {
+    expect(toViewerDefaults(parseViewerLink(search, doc, { defaultView })).opensInSavedView).toBe(opensInSavedView)
+  })
+
+  it('is written even when it is the usual one once the state asks for it', () => {
+    expect(new URL(applyViewerLink(base, stateOf({ viewInAddress: 'always' }), doc)).searchParams.get('view')).toBe('canvas')
   })
 })

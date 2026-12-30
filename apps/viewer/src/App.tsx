@@ -78,7 +78,7 @@ export function App() {
 
   const shownDocument = shown?.document
   const isPhone = useIsPhone()
-  const defaultView = shown?.reader && isPhone ? 'list' : 'canvas'
+  const defaultView = shown?.reader && isPhone ? 'list' : undefined
   const viewerDefaults = useMemo(
     () => (shownDocument ? toViewerDefaults(parseViewerLink(window.location.search, shownDocument, { defaultView, savedLanguage: readSavedLanguage() })) : null),
     [shownDocument, defaultView],

@@ -4,6 +4,7 @@ import { placeBeside } from '../model/canvas-camera'
 import { formatConditionValue } from '../model/conditions'
 import type { Rect, Size } from '../model/minimap'
 import { ConditionText, MapText } from '../lib/map-text'
+import { useViewSettings } from '../lib/view-settings'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 
@@ -27,6 +28,7 @@ export interface CardConditionsPopoverProps {
 
 export function CardConditionsPopover({ id, meta, card, leavingLines, anchor, stage }: CardConditionsPopoverProps) {
   const t = useViewerText()
+  const { areCodesShown, areWhoAndRouteShown } = useViewSettings()
   const ref = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0)
 
@@ -44,11 +46,11 @@ export function CardConditionsPopover({ id, meta, card, leavingLines, anchor, st
       style={{ width: POPOVER_WIDTH, ...placeBeside(anchor, { width: POPOVER_WIDTH, height }, stage) }}
     >
       <div className="border-b border-border px-3 py-2 text-[12px] font-semibold">
-        {card.code && `${card.code} · `}
+        {areCodesShown && card.code && `${card.code} · `}
         <MapText>{card.title}</MapText>
       </div>
       <dl>
-        {POPOVER_FIELDS.map((field) => {
+        {POPOVER_FIELDS.filter((field) => field !== 'who' || areWhoAndRouteShown).map((field) => {
           const value = formatConditionValue(card.conditions?.[field], meta)
           return (
             <div

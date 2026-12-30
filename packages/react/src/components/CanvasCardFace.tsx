@@ -6,15 +6,16 @@ import { useFailedImages } from '../lib/hooks/use-failed-images'
 import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useIsReader } from '../lib/reader'
+import { useViewSettings } from '../lib/view-settings'
 import { cn } from '../lib/utils'
-import { hasPhoneCover, routeOf } from '../model/card-shape'
+import { hasPhoneCover, PHONE_SCREEN, routeOf } from '../model/card-shape'
 import { pickCover, type NoImageReason } from '../model/cover'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import { ImageFailed } from './CardImage'
 import { CardCheckCounts, CardProblemMark } from './CheckMarks'
 import { StepNumber } from './StepNumber'
 
-const PHONE_SCREEN_RATIO = 422 / 195
+const PHONE_SCREEN_RATIO = PHONE_SCREEN.height / PHONE_SCREEN.width
 const LONG_PAGE_RATIO = 1.35
 
 const CHANGE_MARK: Record<CardChange['type'], { icon: LucideIcon; className: string }> = {
@@ -42,11 +43,12 @@ export interface CanvasCardFaceProps {
 
 export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurrent, resolveImageUrl }: CanvasCardFaceProps): ReactNode {
   const isPhone = hasPhoneCover(card, meta, useCoverChoice()) && resolveImageUrl !== undefined
+  const { areCodesShown } = useViewSettings()
   const tags = (
     <>
       {isStart && step === undefined && <StartTag />}
       <StepNumber step={step} />
-      {card.code && (
+      {areCodesShown && card.code && (
         <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground group-data-[small]/world:sr-only">
           {card.code}
         </span>
@@ -156,9 +158,10 @@ export function ChangeMark({ type, className: place }: { type: CardChange['type'
 
 function CardDetails({ meta, card, isStacked }: { meta: Meta; card: Card; isStacked: boolean }) {
   const isReader = useIsReader()
+  const { areWhoAndRouteShown } = useViewSettings()
   const route = routeOf(card, meta, useCoverChoice())
   const who = card.conditions?.who ?? []
-  if (isReader || (!route && who.length === 0)) return null
+  if (isReader || !areWhoAndRouteShown || (!route && who.length === 0)) return null
   return (
     <div
       data-card-details=""
@@ -190,6 +193,7 @@ interface ScreenProps {
 export function Screen({ meta, card, className, isDecorative = false, resolveImageUrl }: ScreenProps) {
   const t = useViewerText()
   const cover = pickCover(card, meta, useCoverChoice())
+  const { imageFit } = useViewSettings()
   const { hasFailed, markFailed } = useFailedImages()
   const [isLongPage, setIsLongPage] = useState(false)
   const frame = cn(
@@ -213,7 +217,7 @@ export function Screen({ meta, card, className, isDecorative = false, resolveIma
         setIsLongPage(image.naturalHeight / image.naturalWidth > Math.max(box, PHONE_SCREEN_RATIO) * LONG_PAGE_RATIO)
       }}
       onError={() => markFailed(src)}
-      className={cn('bg-muted dark:bg-black/40', isLongPage ? 'object-cover object-top' : 'object-contain', frame)}
+      className={cn('bg-muted dark:bg-black/40', isLongPage || imageFit === 'fill' ? 'object-cover object-top' : 'object-contain', frame)}
     />
   )
 }

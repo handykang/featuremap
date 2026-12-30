@@ -1,7 +1,7 @@
 /* Source: https://beui.dev/r/theme-toggle (MIT) */
 "use client";
 import { Moon, Sun } from "lucide-react";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { useTheme } from "../lib/theme";
 import { type ComponentPropsWithoutRef, useEffect, useState } from "react";
 import { ActionSwapIcon } from "./action-swap";
@@ -113,7 +113,7 @@ export function useThemeToggle({ variant = "rectangle", start = "bottom-up", }: 
     start?: RectStart;
 } = {}) {
     const { setTheme, resolvedTheme } = useTheme();
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     const [mounted, setMounted] = useState(false);
     useEffect(() => setMounted(true), []);
     useEffect(() => {

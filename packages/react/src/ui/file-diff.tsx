@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/file-diff (MIT) */
 "use client";
 import { Check, ChevronDown, Copy, FileCode2, LoaderCircle, } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { type AgentCodeLanguage, AgentCodeLine, useAgentCodeTokens, } from "./agent-code";
 import { AgentDisclosure } from "./agent-disclosure";
@@ -74,7 +75,7 @@ function DiffStat({ additions, deletions }: {
 }
 export function FileDiff({ file, lines, status = "streaming", open, defaultOpen = true, onOpenChange, collapseOnComplete = true, maxHeight = 220, language = "typescript", copyText, onCopy, labels, className, }: FileDiffProps) {
     const t = useMessages("fileDiff", fileDiffMessages, labels);
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     const baseId = useId();
     const triggerId = `${baseId}-trigger`;
     const contentId = `${baseId}-content`;

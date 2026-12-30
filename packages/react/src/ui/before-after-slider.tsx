@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/before-after-slider (MIT) */
 "use client";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type AnimationPlaybackControls, animate, motion, useInView, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity, } from "motion/react";
+import { type AnimationPlaybackControls, animate, motion, useInView, useMotionValue, useSpring, useTransform, useVelocity } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState, } from "react";
 import { EASE_IN_OUT, SPRING_GLIDE, SPRING_MOUSE, SPRING_PRESS } from "../lib/ease";
 import { useHoverCapable } from "../lib/hooks/use-hover-capable";
