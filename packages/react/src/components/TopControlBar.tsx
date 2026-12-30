@@ -34,6 +34,7 @@ export interface TopControlBarProps {
   languageSelect?: ReactNode
   headerExtra?: ReactNode
   shareAction?: ReactNode
+  settingsButton?: ReactNode
 }
 
 export function TopControlBar({
@@ -56,6 +57,7 @@ export function TopControlBar({
   languageSelect,
   headerExtra,
   shareAction,
+  settingsButton,
 }: TopControlBarProps) {
   const t = useViewerText()
   const { isFixed: isThemeFixed } = useTheme()
@@ -63,7 +65,7 @@ export function TopControlBar({
   const canCompare = comparableBaseVersions.length > 0
 
   return (
-    <header className="relative z-30 flex h-[52px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border bg-card px-3.5 max-md:gap-1.5 max-md:px-2.5 max-md:scrollbar-hide max-md:overflow-x-auto">
+    <header className="relative z-30 flex h-[52px] shrink-0 flex-nowrap items-center justify-between gap-2 overflow-hidden border-b border-border bg-card px-3.5 max-md:gap-1 max-md:px-2.5">
       <button
         type="button"
         aria-label={t('openSidebar')}
@@ -72,7 +74,7 @@ export function TopControlBar({
       >
         <Menu className="size-4" />
       </button>
-      <div className="hidden min-w-0 shrink-0 items-center gap-2 md:flex">
+      <div className="hidden min-w-0 items-center gap-2 md:flex">
         <Brand link={brandLink} />
         <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border-strong" />
         <nav aria-label={t('breadcrumb')} className="flex min-w-0 items-center gap-1.5">
@@ -90,7 +92,7 @@ export function TopControlBar({
         </nav>
       </div>
 
-      <div className="flex min-w-0 flex-nowrap items-center gap-1.5 max-md:min-w-max max-md:flex-1 md:shrink-0">
+      <div className="flex min-w-0 flex-nowrap items-center gap-1.5 max-md:h-full max-md:flex-1 max-md:gap-1 max-md:scrollbar-hide max-md:overflow-x-auto max-md:[&>*]:shrink-0 md:shrink-0">
         <Select value={targetVersion} onValueChange={onTargetVersionChange}>
           <SelectTrigger className="h-8 min-w-[96px] gap-1 max-md:min-w-[68px] max-md:gap-0.5 max-md:px-1.5 rounded-lg border-border-strong bg-card px-2 font-mono text-[12px] font-semibold shadow-xs">
             <SelectValue placeholder={t('version')} />
@@ -133,7 +135,7 @@ export function TopControlBar({
             )}
           >
             <GitCompareArrows className="size-3.5 text-muted-foreground" />
-            <span className={cn(languageSelect && 'max-md:hidden')}>{t('diff')}</span>
+            <span className="max-md:hidden">{t('diff')}</span>
           </span>
 
           {isDiffEnabled && canCompare && baseVersion && (
@@ -169,7 +171,7 @@ export function TopControlBar({
         {coverSelect}
       </div>
 
-      <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+      <div className="flex shrink-0 flex-nowrap items-center gap-1.5 max-md:gap-1">
         {languageSelect}
         {headerExtra}
         {shareAction}
@@ -198,6 +200,7 @@ export function TopControlBar({
             />
           </Tooltip>
         )}
+        {settingsButton}
       </div>
     </header>
   )

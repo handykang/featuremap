@@ -65,8 +65,8 @@ describe.each(ZOOM_IN_0_3_0)('a map of %i cards, %s', (size, lang, sideways, dow
 })
 
 describe.each(DIRECTIONS)('the names on the lines, %s', (direction) => {
-  it('cover no card, no arrow, no turn, no other line and no other name at any size', () => {
-    const problems = Array.from({ length: 80 }, (_, seed) => seed + 1).flatMap((seed) => {
+  it.each([1, 21, 41, 61])('cover no card, no arrow, no turn, no other line and no other name at any size, 20 maps from number %i', (firstSeed) => {
+    const problems = Array.from({ length: 20 }, (_, index) => firstSeed + index).flatMap((seed) => {
       const layout = layoutOf([randomFlow(seed)], direction)
       return [...findProblems(layout), ...SHOWN_SCALES.flatMap((scale) => findCrowdedLabels(layout, scale))].map((problem) => `${seed}: ${problem}`)
     })

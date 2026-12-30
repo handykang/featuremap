@@ -1,6 +1,7 @@
 /* Source: https://beui.dev/r/file-diff (MIT) */
 "use client";
-import { motion, type HTMLMotionProps, useReducedMotion } from "motion/react";
+import { motion, type HTMLMotionProps } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { type CSSProperties, useState } from "react";
 import { EASE_OUT } from "../lib/ease";
 import { cn } from "../lib/utils";
@@ -9,7 +10,7 @@ export interface AgentDisclosureProps extends Omit<HTMLMotionProps<"div">, "anim
     openHeight?: CSSProperties["height"];
 }
 export function AgentDisclosure({ open, openHeight = "auto", className, style, transition, onAnimationComplete, ...props }: AgentDisclosureProps) {
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     const [collapsed, setCollapsed] = useState(!open);
     if (open && collapsed)
         setCollapsed(false);

@@ -865,6 +865,114 @@
               "packages/react/src/components/StoryFilm.tsx"
             ]
           }
+        },
+        {
+          "id": "view-settings",
+          "title": "보기 설정",
+          "subtitle": "상단의 보기 설정 버튼을 누름",
+          "position": {
+            "col": 0,
+            "row": 9
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ViewSettingsPanel.tsx",
+              "packages/react/src/ui/range-slider.tsx",
+              "packages/react/src/lib/view-settings.tsx",
+              "packages/react/src/model/view-settings.ts"
+            ]
+          }
+        },
+        {
+          "id": "view-settings-large",
+          "title": "보기 설정, 이미지 200%",
+          "subtitle": "카드 그림만 커지고 글자는 그대로",
+          "position": {
+            "col": 1,
+            "row": 9
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ViewSettingsPanel.tsx",
+              "packages/react/src/ui/range-slider.tsx",
+              "packages/react/src/lib/view-settings.tsx",
+              "packages/react/src/model/view-settings.ts",
+              "packages/react/src/model/card-shape.ts",
+              "packages/react/src/model/canvas-layout.ts",
+              "packages/react/src/model/canvas-camera.ts"
+            ]
+          }
+        },
+        {
+          "id": "view-settings-small",
+          "title": "보기 설정, 이미지 50%",
+          "subtitle": "그림이 작아져도 제목은 그대로 읽힘",
+          "position": {
+            "col": 3,
+            "row": 9
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ViewSettingsPanel.tsx",
+              "packages/react/src/ui/range-slider.tsx",
+              "packages/react/src/lib/view-settings.tsx",
+              "packages/react/src/model/view-settings.ts",
+              "packages/react/src/model/card-shape.ts",
+              "packages/react/src/model/canvas-layout.ts",
+              "packages/react/src/model/canvas-camera.ts"
+            ]
+          }
+        },
+        {
+          "id": "reader-settings",
+          "title": "읽기 모드, 보기 설정",
+          "subtitle": "읽는 사람에게 필요한 것만",
+          "position": {
+            "col": 2,
+            "row": 9
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/ViewSettingsPanel.tsx",
+              "packages/react/src/ui/range-slider.tsx",
+              "packages/react/src/lib/view-settings.tsx",
+              "packages/react/src/model/view-settings.ts",
+              "packages/react/src/components/ReaderShell.tsx",
+              "packages/react/src/components/ReaderBar.tsx"
+            ]
+          }
         }
       ],
       "edges": [
@@ -975,6 +1083,22 @@
         {
           "from": "story-film",
           "to": "story-film-dark"
+        },
+        {
+          "from": "canvas",
+          "to": "view-settings"
+        },
+        {
+          "from": "view-settings",
+          "to": "view-settings-large"
+        },
+        {
+          "from": "view-settings",
+          "to": "view-settings-small"
+        },
+        {
+          "from": "reader",
+          "to": "reader-settings"
         }
       ]
     }

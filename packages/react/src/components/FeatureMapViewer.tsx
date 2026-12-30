@@ -34,7 +34,8 @@ import { ChecksProvider } from '../lib/checks'
 import { CoverColumnProvider } from '../lib/cover'
 import { useStoryline, type StoryPicking } from '../lib/hooks/use-storyline'
 import { useReplaySession, type ReplayControls } from '../lib/hooks/use-replay-session'
-import { useThemeSetting, type ThemeSetting } from '../lib/hooks/use-theme-setting'
+import { useChosenTheme } from '../lib/hooks/use-chosen-theme'
+import type { ThemeSetting } from '../lib/hooks/use-theme-setting'
 import { useLanguage } from '../lib/hooks/use-language'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { LocaleProvider } from '../lib/i18n'
@@ -42,6 +43,7 @@ import { FallbackTextsProvider } from '../lib/map-text'
 import { ThemeProvider, type ThemeMode } from '../lib/theme'
 import { UI_MESSAGES } from '../lib/ui-messages'
 import { cn } from '../lib/utils'
+import { useViewSettingsControls, ViewSettingsProvider } from '../lib/view-settings'
 import { Tooltip, TooltipProvider } from '../ui/tooltip'
 import { CopyButton } from '../ui/copy-button'
 import { Drawer } from '../ui/drawer'
@@ -58,11 +60,13 @@ import { StoryPreview } from './StoryPreview'
 import { StoryTray } from './StoryTray'
 import { TopControlBar, type ViewerMode } from './TopControlBar'
 import { ViewModeToggle } from './ViewModeToggle'
+import { ViewSettingsButton, ViewSettingsPanel } from './ViewSettingsPanel'
 
 export interface FeatureMapViewerProps {
   document: FeatureMapDocument
   checks?: ShownChecks
   defaultView?: ViewerMode
+  opensInSavedView?: boolean
   isReader?: boolean
   language?: Language
   theme?: ThemeSetting
@@ -134,7 +138,7 @@ function ViewerShell({
   languageChoices,
   onPickLanguage,
   checks,
-  defaultView = 'canvas',
+  defaultView,
   defaultDiffEnabled = false,
   defaultTargetVersion,
   defaultBaseVersion,
@@ -149,6 +153,7 @@ function ViewerShell({
   defaultStorylineStep,
   defaultStorylineOpen = false,
   defaultReplayId,
+  opensInSavedView = defaultView === undefined && defaultReplayId === undefined,
   defaultColumnKey,
   isPresenting = false,
   resolveImageUrl,
@@ -167,7 +172,11 @@ function ViewerShell({
   const effectiveNow = useMemo(() => now ?? new Date(), [now])
   const versionOptions = useMemo(() => listVersionOptions(document), [document])
 
-  const [viewMode, setViewMode] = useState<ViewerMode>(defaultView)
+  const { settings, readSaved } = useViewSettingsControls()
+  const { openingView } = settings
+  const [chosenView, setViewMode] = useState<ViewerMode | null>(opensInSavedView && defaultView !== 'list' ? null : (defaultView ?? 'canvas'))
+  const viewMode = chosenView ?? openingView
+  useEffect(() => setViewMode((current) => current ?? readSaved().openingView), [readSaved])
   const [targetVersion, setTargetVersion] = useState<string>(
     defaultTargetVersion ?? document.meta.currentVersion,
   )
@@ -187,6 +196,8 @@ function ViewerShell({
   )
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(defaultCommandPaletteOpen)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [isSettingsOpen, setSettingsOpen] = useState(false)
+  const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const [columnKey, setColumnKey] = useState<string | null>(defaultColumnKey ?? null)
 
   useEffect(() => setColumnKey(defaultColumnKey ?? null), [sourceDocument, defaultColumnKey])
@@ -375,14 +386,19 @@ function ViewerShell({
     ],
   )
 
+  const hasOwnOpeningView = openingView !== 'canvas'
+  const addressState = useMemo<ViewerLinkState>(
+    () => (hasOwnOpeningView ? { ...linkState, viewInAddress: 'always' } : linkState),
+    [linkState, hasOwnOpeningView],
+  )
   useEffect(() => {
-    onLinkStateChange?.(linkState)
-  }, [linkState, onLinkStateChange])
+    onLinkStateChange?.(addressState)
+  }, [addressState, onLinkStateChange])
 
   const shareAction = buildShareUrl ? (
     <Tooltip content={t('copyLink')} side="bottom">
       <CopyButton
-        value={() => buildShareUrl(linkState)}
+        value={() => buildShareUrl(addressState)}
         labels={{ copy: t('copyLink'), copied: t('linkCopied') }}
         className="h-8 rounded-lg bg-muted/70"
       />
@@ -451,7 +467,7 @@ function ViewerShell({
   const drawerChange = drawerKey ? viewModel.cardChangesByKey.get(drawerKey) : undefined
 
   const isDrawerOpen = Boolean(selection && drawerFlow && (drawerCard || drawerBaseCard))
-  const hasOverlay = isDrawerOpen || isSearchOpen || isSidebarOpen || isPreviewOpen || isSavedPreviewOpen
+  const hasOverlay = isDrawerOpen || isSearchOpen || isSidebarOpen || isSettingsOpen || isPreviewOpen || isSavedPreviewOpen
 
   useEffect(() => {
     if (!keyboardShortcuts || hasOverlay || isReplaying) return
@@ -538,6 +554,9 @@ function ViewerShell({
             }
             headerExtra={headerExtra}
             shareAction={shareAction}
+            settingsButton={
+              <ViewSettingsButton isOpen={isSettingsOpen} buttonRef={settingsButtonRef} onToggle={() => setSettingsOpen((isOpen) => !isOpen)} />
+            }
           />
         )}
 
@@ -629,6 +648,16 @@ function ViewerShell({
                 replays={replays}
                 onOpenReplay={handleOpenReplay}
                 onPreviewStory={savedStory ? () => setSavedPreviewRequested(true) : undefined}
+              />
+            )}
+            {isSettingsOpen && (
+              <ViewSettingsPanel
+                buttonRef={settingsButtonRef}
+                languages={languageChoices}
+                language={language}
+                defaultLanguage={sourceDocument.meta.lang}
+                onPickLanguage={onPickLanguage}
+                onClose={() => setSettingsOpen(false)}
               />
             )}
           </div>
@@ -733,7 +762,10 @@ export function FeatureMapViewer({
   onLanguageChange,
   ...props
 }: FeatureMapViewerProps) {
-  const fixedTheme = useThemeSetting(theme ?? (isReader ? (defaultTheme ?? 'system') : undefined))
+  const { mode: themeMode, choice: themeChoice } = useChosenTheme({
+    fixed: theme ?? (isReader ? (defaultTheme ?? 'system') : undefined),
+    opensWith: defaultTheme ?? (props.isPresenting ? 'light' : undefined),
+  })
   const sourceDocument = useMemo(() => (isReader ? toReaderDocument(document) : document), [document, isReader])
   const [picked, setPicked] = useState<{ language: Language; insteadOf: Language | undefined } | null>(null)
   const wanted = picked && picked.insteadOf === language ? picked.language : language
@@ -756,12 +788,14 @@ export function FeatureMapViewer({
   }
   return (
     <LocaleProvider locale={locale} messages={UI_MESSAGES[locale]}>
-      <ThemeProvider defaultTheme={defaultTheme} theme={fixedTheme}>
-        <TooltipProvider>
-          <FallbackTextsProvider value={fallbackTexts}>
-            {isReader ? <ReaderShell {...shellProps} logoUrl={logoUrl} /> : <ViewerShell {...shellProps} />}
-          </FallbackTextsProvider>
-        </TooltipProvider>
+      <ThemeProvider theme={themeMode} onThemeChange={themeChoice?.pick}>
+        <ViewSettingsProvider audience={isReader ? 'reader' : props.isPresenting ? 'recording' : 'team'} theme={themeChoice}>
+          <TooltipProvider>
+            <FallbackTextsProvider value={fallbackTexts}>
+              {isReader ? <ReaderShell {...shellProps} logoUrl={logoUrl} /> : <ViewerShell {...shellProps} />}
+            </FallbackTextsProvider>
+          </TooltipProvider>
+        </ViewSettingsProvider>
       </ThemeProvider>
     </LocaleProvider>
   )

@@ -6,16 +6,19 @@ import { useFailedImages } from '../lib/hooks/use-failed-images'
 import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { useIsReader } from '../lib/reader'
+import { useViewSettings } from '../lib/view-settings'
 import { cn } from '../lib/utils'
-import { hasPhoneCover, routeOf } from '../model/card-shape'
+import { hasPhoneCover, PHONE_SCREEN, routeOf } from '../model/card-shape'
 import { pickCover, type NoImageReason } from '../model/cover'
+import { isImageShrunk } from '../model/view-settings'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import { ImageFailed } from './CardImage'
 import { CardCheckCounts, CardProblemMark } from './CheckMarks'
 import { StepNumber } from './StepNumber'
 
-const PHONE_SCREEN_RATIO = 422 / 195
+const PHONE_SCREEN_RATIO = PHONE_SCREEN.height / PHONE_SCREEN.width
 const LONG_PAGE_RATIO = 1.35
+const SHORT_TITLE = 'line-clamp-2 group-data-[zoom=tiny]/world:line-clamp-1 group-data-[zoom=micro]/world:line-clamp-1'
 
 const CHANGE_MARK: Record<CardChange['type'], { icon: LucideIcon; className: string }> = {
   added: { icon: Plus, className: 'bg-emerald-600' },
@@ -42,11 +45,13 @@ export interface CanvasCardFaceProps {
 
 export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurrent, resolveImageUrl }: CanvasCardFaceProps): ReactNode {
   const isPhone = hasPhoneCover(card, meta, useCoverChoice()) && resolveImageUrl !== undefined
+  const settings = useViewSettings()
+  const isShrunk = isImageShrunk(settings)
   const tags = (
     <>
       {isStart && step === undefined && <StartTag />}
       <StepNumber step={step} />
-      {card.code && (
+      {settings.areCodesShown && card.code && (
         <span className="inline-flex shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground group-data-[small]/world:sr-only">
           {card.code}
         </span>
@@ -57,7 +62,7 @@ export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurren
   const details = isCurrent && <CardDetails meta={meta} card={card} isStacked={isPhone} />
   const checks = (
     <div className="flex h-5 shrink-0 items-center [--fm-check:var(--fm-tag)] [--fm-check-icon:1.15em] empty:hidden group-data-[small]/world:sr-only">
-      <CardCheckCounts cardId={card.id} />
+      <CardCheckCounts cardId={card.id} isShrunk={isShrunk} />
     </div>
   )
 
@@ -71,7 +76,7 @@ export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurren
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">{tags}</div>
               {marks}
             </div>
-            <CardTitle title={card.title} className="line-clamp-4 keep-words" />
+            <CardTitle title={card.title} className={cn('keep-words', isShrunk ? SHORT_TITLE : 'line-clamp-4', isShrunk && isCurrent && 'line-clamp-1')} />
             {details}
           </div>
         </div>
@@ -156,9 +161,10 @@ export function ChangeMark({ type, className: place }: { type: CardChange['type'
 
 function CardDetails({ meta, card, isStacked }: { meta: Meta; card: Card; isStacked: boolean }) {
   const isReader = useIsReader()
+  const { areWhoAndRouteShown } = useViewSettings()
   const route = routeOf(card, meta, useCoverChoice())
   const who = card.conditions?.who ?? []
-  if (isReader || (!route && who.length === 0)) return null
+  if (isReader || !areWhoAndRouteShown || (!route && who.length === 0)) return null
   return (
     <div
       data-card-details=""
@@ -189,7 +195,10 @@ interface ScreenProps {
 
 export function Screen({ meta, card, className, isDecorative = false, resolveImageUrl }: ScreenProps) {
   const t = useViewerText()
-  const cover = pickCover(card, meta, useCoverChoice())
+  const coverChoice = useCoverChoice()
+  const cover = pickCover(card, meta, coverChoice)
+  const settings = useViewSettings()
+  const isShrunk = isImageShrunk(settings)
   const { hasFailed, markFailed } = useFailedImages()
   const [isLongPage, setIsLongPage] = useState(false)
   const frame = cn(
@@ -197,10 +206,10 @@ export function Screen({ meta, card, className, isDecorative = false, resolveIma
     className,
   )
   if (cover.status !== 'image' || !resolveImageUrl) {
-    return <Placeholder reason={cover.status === 'image' ? undefined : cover.status} note={card.subtitle} isIconOnly={isDecorative} className={frame} />
+    return <Placeholder reason={cover.status === 'image' ? undefined : cover.status} note={card.subtitle} isIconOnly={isDecorative} isShrunk={isShrunk} className={frame} />
   }
   const src = resolveImageUrl(cover.image)
-  if (hasFailed(src)) return <ImageFailed isTiny={isDecorative} className={cn(frame, 'px-3 keep-words text-(length:--fm-tag) [&>svg]:size-8', isDecorative && 'px-1 [&>svg]:size-6')} />
+  if (hasFailed(src)) return <ImageFailed isTiny={isDecorative || (isShrunk && hasPhoneCover(card, meta, coverChoice))} className={cn(frame, 'px-3 keep-words text-(length:--fm-tag) [&>svg]:size-8', isDecorative && 'px-1 [&>svg]:size-6', isShrunk && 'px-1 [&>svg]:size-5')} />
   return (
     <img
       data-card-screen=""
@@ -213,7 +222,7 @@ export function Screen({ meta, card, className, isDecorative = false, resolveIma
         setIsLongPage(image.naturalHeight / image.naturalWidth > Math.max(box, PHONE_SCREEN_RATIO) * LONG_PAGE_RATIO)
       }}
       onError={() => markFailed(src)}
-      className={cn('bg-muted dark:bg-black/40', isLongPage ? 'object-cover object-top' : 'object-contain', frame)}
+      className={cn('bg-muted dark:bg-black/40', isLongPage || settings.imageFit === 'fill' ? 'object-cover object-top' : 'object-contain', frame)}
     />
   )
 }
@@ -222,10 +231,11 @@ interface PlaceholderProps {
   reason: NoImageReason | undefined
   note?: string
   isIconOnly: boolean
+  isShrunk: boolean
   className: string
 }
 
-function Placeholder({ reason, note, isIconOnly, className }: PlaceholderProps) {
+function Placeholder({ reason, note, isIconOnly, isShrunk, className }: PlaceholderProps) {
   const t = useViewerText()
   const Icon = reason ? PLACEHOLDER_ICON[reason] : AppWindow
   const isGuide = reason === 'guide'
@@ -234,15 +244,16 @@ function Placeholder({ reason, note, isIconOnly, className }: PlaceholderProps) 
       data-no-image={reason}
       className={cn(
         className,
-        'flex flex-col items-center justify-center gap-2 px-4 text-center shadow-none',
+        'flex flex-col items-center justify-center px-4 text-center shadow-none',
+        isShrunk ? 'gap-1' : 'gap-2',
         isGuide
           ? 'border-transparent bg-accent text-accent-foreground dark:border-transparent'
           : 'border-dashed [border-width:calc(var(--fm-edge)*0.6)] border-zinc-400 bg-muted/60 text-muted-foreground dark:border-zinc-500',
       )}
     >
-      <Icon aria-hidden className={isIconOnly ? 'size-6' : 'size-8'} strokeWidth={1.75} />
+      <Icon aria-hidden className={isShrunk ? 'size-5' : isIconOnly ? 'size-6' : 'size-8'} strokeWidth={1.75} />
       {reason && <span className={cn('text-(length:--fm-tag) leading-tight font-semibold', isIconOnly && 'sr-only')}>{t(reason)}</span>}
-      {isGuide && note && !isIconOnly && <span className="line-clamp-2 text-[13px] leading-snug group-data-[small]/world:sr-only"><MapText>{note}</MapText></span>}
+      {isGuide && note && !isIconOnly && <span className={cn('text-[13px] leading-snug group-data-[small]/world:sr-only', isShrunk ? 'line-clamp-1' : 'line-clamp-2')}><MapText>{note}</MapText></span>}
     </div>
   )
 }

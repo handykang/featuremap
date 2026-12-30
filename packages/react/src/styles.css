@@ -1,5 +1,15 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+
+  &:where([data-featuremap-reduced-motion] *) {
+    @slot;
+  }
+}
+
 @utility keep-words {
   word-break: keep-all;
 

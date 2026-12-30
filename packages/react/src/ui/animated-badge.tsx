@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/animated-badge (MIT) */
 "use client";
 import { AlertTriangle, Check, Circle, Info, LoaderCircle, X, type LucideIcon, } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion, type HTMLMotionProps, type Variants, } from "motion/react";
+import { AnimatePresence, motion, type HTMLMotionProps, type Variants } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import type { ReactNode } from "react";
 import { EASE_IN_OUT, EASE_OUT, SPRING_LAYOUT, SPRING_SWAP } from "../lib/ease";
 import { cn } from "../lib/utils";

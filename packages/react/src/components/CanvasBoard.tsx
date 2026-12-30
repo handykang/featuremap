@@ -7,8 +7,10 @@ import { findLinkedPath, findStartCards, type LinkedPath } from '../model/linked
 import type { UseRef } from '../model/deep-link'
 import { isUnmappedLink, stopOf, type StoryFlow } from '../model/story-flow'
 import { cardKey } from '../model/versions'
+import { isImageShrunk } from '../model/view-settings'
 import { Card as BeuiCard } from '../ui/card'
 import { JoinedMapTexts, useLangOf } from '../lib/map-text'
+import { useViewSettings } from '../lib/view-settings'
 import { cn } from '../lib/utils'
 import { GatherMark, LIFTED, LIFTED_ALONE, MovedMark, OTHER_FLOW, type GatherState, type Lift } from './ArrangeMarks'
 import { CanvasCardFace } from './CanvasCardFace'
@@ -116,6 +118,7 @@ export const CanvasBoard = memo(function CanvasBoard({
   onOpenFlow,
   onOpenUse,
 }: CanvasBoardProps) {
+  const isShrunk = isImageShrunk(useViewSettings())
   const starts = useMemo(() => findStartCards(layout), [layout])
   const linkedKey = !replay && !picking ? currentKey : null
   const path = useMemo(() => (linkedKey ? findLinkedPath(layout, linkedKey) : null), [layout, linkedKey])
@@ -156,6 +159,7 @@ export const CanvasBoard = memo(function CanvasBoard({
                 hostFlows={hostFlows}
                 sourceFlowId={lane.flowId}
                 className="pointer-events-auto mt-[0.3em] min-w-0 text-(length:--fm-lane) group-data-[small]/world:mt-0.5 group-data-[small]/world:py-0"
+                isShrunk={isShrunk}
                 onOpenUse={onOpenUse}
               />
             </div>
@@ -278,6 +282,8 @@ function CanvasEdges({ layout, storyFlow, path }: { layout: CanvasLayout; storyF
 }
 
 function CanvasEdgeLabels({ edges, path }: { edges: readonly PositionedEdge[]; path: LinkedPath | null }) {
+  const { areLineNamesShown } = useViewSettings()
+  if (!areLineNamesShown) return null
   return edges.map((edge) => {
     const isLinked = path?.edges.has(edge) ?? false
     if (!edge.label) return null

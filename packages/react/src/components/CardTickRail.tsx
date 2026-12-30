@@ -1,9 +1,11 @@
 import type { Meta } from '@featuremap/schema/browser'
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useSpring } from 'motion/react'
+import { useReducedMotion } from '../lib/hooks/use-reduced-motion'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { EASE_OUT, SPRING_GLIDE } from '../lib/ease'
 import { MapText } from '../lib/map-text'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
+import { useViewSettings } from '../lib/view-settings'
 import { cn } from '../lib/utils'
 import {
   describeCard,
@@ -55,7 +57,8 @@ export function CardTickRail({
   onPick,
 }: CardTickRailProps) {
   const t = useViewerText()
-  const shouldReduceMotion = useReducedMotion() ?? false
+  const { areCodesShown } = useViewSettings()
+  const shouldReduceMotion = useReducedMotion()
   const railRef = useRef<HTMLDivElement>(null)
   const pointerX = useRef<number | null>(null)
   const isScrubbing = useRef(false)
@@ -206,7 +209,7 @@ export function CardTickRail({
             </div>
             <div className="flex items-center justify-between gap-2 px-1 pt-2 text-[11px] font-medium text-muted-foreground">
               <span className="font-mono text-foreground">
-                {preview.node.card.code ?? `${previewIndex + 1}/${cards.length}`}
+                {(areCodesShown ? preview.node.card.code : undefined) ?? `${previewIndex + 1}/${cards.length}`}
               </span>
               {preview.status && (
                 <span className="inline-flex items-center gap-1.5">

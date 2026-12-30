@@ -18,11 +18,13 @@ export function UsedIn({
   hostFlows,
   sourceFlowId,
   className,
+  isShrunk = false,
   onOpenUse,
 }: {
   hostFlows: readonly Flow[]
   sourceFlowId: string
   className?: string
+  isShrunk?: boolean
   onOpenUse: (place: UseRef) => void
 }): ReactNode {
   const t = useViewerText()
@@ -30,13 +32,12 @@ export function UsedIn({
   const [first] = places
   if (!first) return null
   const open = ({ flow, use }: UsePlace) => onOpenUse({ flowId: flow.id, useId: use.id })
-  const label = <span className="shrink-0 font-medium text-muted-foreground">{t('usedIn')}</span>
 
   if (places.length === 1) {
     return (
       <button type="button" data-canvas-ui="true" data-used-in="" className={cn(CHIP, className)} onClick={() => open(first)}>
         <CornerDownRight aria-hidden className="size-[1.1em] shrink-0" />
-        {label}
+        <span className="shrink-0 font-medium text-muted-foreground">{t('usedIn')}</span>
         <span className="min-w-0 truncate">
           <MapText>{first.flow.title}</MapText>
         </span>
@@ -46,9 +47,9 @@ export function UsedIn({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger>
-        <button type="button" data-canvas-ui="true" data-used-in="" className={cn(CHIP, className)}>
+        <button type="button" data-canvas-ui="true" data-used-in="" className={cn(CHIP, className, isShrunk && 'min-w-[5em]')}>
           <CornerDownRight aria-hidden className="size-[1.1em] shrink-0" />
-          {label}
+          <span className={cn('font-medium text-muted-foreground', isShrunk ? 'min-w-0 truncate' : 'shrink-0')}>{t('usedIn')}</span>
           <span className="tabular-nums">{places.length}</span>
           <ChevronDown aria-hidden className="size-[1em] shrink-0" />
         </button>

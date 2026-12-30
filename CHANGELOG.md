@@ -4,6 +4,28 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## 0.10.0 (2026-12-30)
+
+**View settings** in the viewer lets you choose the size of the card images and what is shown.
+
+### Before you upgrade
+
+Map files, capture configs and commands need no edits. The file format is the same as in 0.9.0, and cards and lines look as before until you change a setting.
+
+- **If your app embeds `FeatureMapViewer`, check the theme.** Without `theme` or `defaultTheme` it always opened light. Now it opens in the theme last picked in that browser. Pass `defaultTheme="light"` to open light every time, or `theme="light"` to fix it.
+
+### Added
+
+- **View settings** in the top bar: smaller or larger card images (50% to 400%), image fit, screen numbers, users and addresses, action names, theme, opening view, less motion and language. They are saved only in your browser and do not change the map file, links or exports. See [View settings](README.md#view-settings).
+
+### Changed
+
+- The viewer remembers the theme you pick. It used to go back to light after a reload. The demo also follows the theme picked on the home page when the address has no `theme`.
+
+### Good to know
+
+- The map cannot be zoomed out below 10%. With card images at 400% and many cards, **Fit canvas** may not fit the whole map on the screen.
+
 ## 0.9.0 (2026-12-30)
 
 A storyline can be played one screen at a time and saved as a GIF or a video.

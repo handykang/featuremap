@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/command-palette (MIT) */
 "use client";
 import { observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { Search, type LucideIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState, } from "react";
 import { createPortal } from "react-dom";

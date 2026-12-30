@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { CanvasCamera } from '../../model/canvas-camera'
 import type { Easing } from '../../model/replay-easing'
 import { sceneAt, type ReplayFraming, type ReplayTrack } from '../../model/replay-scene'
@@ -11,13 +11,13 @@ export interface ReplayCameraOptions {
   track: ReplayTrack | null
   framing: ReplayFraming | null
   camera: CameraController
+  returnTo: RefObject<CanvasCamera | null>
   ease: Easing
   isInstant: boolean
 }
 
-export function useReplayCamera({ player, track, framing, camera, ease, isInstant }: ReplayCameraOptions) {
+export function useReplayCamera({ player, track, framing, camera, returnTo, ease, isInstant }: ReplayCameraOptions) {
   const isFollowing = useRef(true)
-  const returnTo = useRef<CanvasCamera | null>(null)
 
   useLayoutEffect(() => {
     if (!player) return
@@ -28,7 +28,7 @@ export function useReplayCamera({ player, track, framing, camera, ease, isInstan
       returnTo.current = null
       if (target) camera.moveTo(target)
     }
-  }, [player, camera])
+  }, [player, camera, returnTo])
 
   useLayoutEffect(() => {
     if (!player || !track || !framing) return

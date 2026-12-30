@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/alert (MIT) */
 "use client";
 import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from "lucide-react";
-import { AnimatePresence, type HTMLMotionProps, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, type HTMLMotionProps, motion } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { type ComponentProps, createContext, type RefObject, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import { EASE_OUT, EASE_OUT_CSS, SPRING_LAYOUT, SPRING_PRESS } from "../lib/ease";
 import { useMessages } from "../lib/i18n";
@@ -60,7 +61,7 @@ export function Alert({ variant = "default", open: controlledOpen, defaultOpen =
     const t = useMessages("alert", alertMessages, labels);
     const [internalOpen, setInternalOpen] = useState(defaultOpen);
     const open = controlledOpen ?? internalOpen;
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     const surfaceRef = useRef<HTMLDivElement>(null);
     const stateRef = useRef({ open, controlled: controlledOpen !== undefined, onOpenChange });
     useLayoutEffect(() => {

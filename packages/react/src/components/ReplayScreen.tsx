@@ -6,6 +6,7 @@ import { useCameraValue, type CameraController } from '../lib/hooks/use-canvas-c
 import { usePlayerValue } from '../lib/hooks/use-replay-player'
 import type { ReplayControls } from '../lib/hooks/use-replay-session'
 import { useSyncedVideo, useVideoSource, waitForVideoFrame } from '../lib/hooks/use-replay-video'
+import { useViewSettings } from '../lib/view-settings'
 import { MapText } from '../lib/map-text'
 import { cn } from '../lib/utils'
 import { pointerAt, type ReplayInput, type ReplayPointer } from '../model/replay-pointer'
@@ -23,6 +24,7 @@ export interface ReplayScreenProps extends ReplayLayerProps {
 
 export function ReplayScreen({ session, track, framing, ease, meta, camera, resolveImageUrl, onReady }: ReplayScreenProps) {
   const { replay, timeline, player } = session
+  const { areCodesShown } = useViewSettings()
   const videoRef = useRef<HTMLVideoElement>(null)
   const [isLoaded, setIsLoaded] = useState(false)
   const source = useVideoSource(resolveImageUrl?.(replay.video) ?? null)
@@ -69,7 +71,7 @@ export function ReplayScreen({ session, track, framing, ease, meta, camera, reso
       />
       <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-border-strong bg-card shadow-[0_24px_60px_-18px_rgb(0_0_0/0.4)]">
         <div className="flex shrink-0 items-center gap-2 border-b border-border px-3.5" style={{ height: SCREEN_HEADER_HEIGHT }}>
-          {card.code && (
+          {areCodesShown && card.code && (
             <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-foreground">
               {card.code}
             </span>

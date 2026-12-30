@@ -11,11 +11,12 @@ export interface ReaderBarProps {
   logoUrl?: string
   languageSelect?: ReactNode
   headerExtra?: ReactNode
+  settingsButton?: ReactNode
   onStart: () => void
   onOpenSearch: () => void
 }
 
-export function ReaderBar({ name, brandLink, logoUrl, languageSelect, headerExtra, onStart, onOpenSearch }: ReaderBarProps) {
+export function ReaderBar({ name, brandLink, logoUrl, languageSelect, headerExtra, settingsButton, onStart, onOpenSearch }: ReaderBarProps) {
   const t = useViewerText()
   const brand = (
     <>
@@ -51,6 +52,7 @@ export function ReaderBar({ name, brandLink, logoUrl, languageSelect, headerExtr
         >
           <Search className="size-4" />
         </button>
+        {settingsButton}
         <button
           type="button"
           onClick={onStart}

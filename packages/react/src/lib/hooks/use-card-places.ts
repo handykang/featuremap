@@ -3,7 +3,8 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import type { CellById } from '../../model/board-plan'
 import { arrangeFlow, withMovedCards, type FlowPlaces, type MapMoves, type MovePlan } from '../../model/card-places'
 import { cardKey } from '../../model/versions'
-import { claimFirstNotice, openPlacesStore, type PlacesStore, type SaveResult } from '../places-store'
+import type { SaveResult } from '../browser-store'
+import { claimFirstNotice, openPlacesStore, type PlacesStore } from '../places-store'
 
 export type PlacesNotice = { kind: SaveResult } | { kind: 'reset'; before: MapMoves }
 

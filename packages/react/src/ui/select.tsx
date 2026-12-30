@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/select (MIT) */
 "use client";
 import { Check, ChevronDown } from "lucide-react";
-import { AnimatePresence, animate, type MotionValue, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type Variants, } from "motion/react";
+import { AnimatePresence, animate, type MotionValue, motion, useMotionValue, useMotionValueEvent, useTransform, type Variants } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { createPortal } from "react-dom";
 import { createContext, type ReactNode, type RefObject, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import { MENU_ITEM_CLASS, MenuItemHighlight } from "./menu/menu-item-highlight";
@@ -92,7 +93,7 @@ export interface SelectProps {
     children: ReactNode;
 }
 export function Select({ value, defaultValue, onValueChange, open: openProp, defaultOpen = false, onOpenChange, disabled = false, sound = false, className, children, }: SelectProps) {
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     const baseId = useId();
     const rootRef = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);

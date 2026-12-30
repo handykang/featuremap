@@ -1,6 +1,7 @@
 /* Source: https://beui.dev/r/tabs (MIT) */
 "use client";
-import { cancelFrame, frame, motion, MotionConfig, useReducedMotion, useSpring, type MotionValue, type Transition } from "motion/react";
+import { cancelFrame, frame, motion, MotionConfig, useSpring, type MotionValue, type Transition } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useMemo, useState, type ButtonHTMLAttributes, type HTMLAttributes, type KeyboardEvent, type ReactNode, } from "react";
 import { EASE_OUT, SPRING_SWAP } from "../lib/ease";
 import { useMessages } from "../lib/i18n";

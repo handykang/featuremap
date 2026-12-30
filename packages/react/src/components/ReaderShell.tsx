@@ -1,6 +1,6 @@
 import type { DiffSummary, Replay } from '@featuremap/schema/browser'
 import { Layers } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useReplaySession } from '../lib/hooks/use-replay-session'
 import { useLanguage } from '../lib/hooks/use-language'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
@@ -20,6 +20,7 @@ import { ReaderList } from './ReaderList'
 import { ReaderSearch } from './ReaderSearch'
 import type { ViewerMode } from './TopControlBar'
 import { ReplayMenu, ViewTabs, VIEW_TOGGLE_PLACE } from './ViewModeToggle'
+import { ViewSettingsButton, ViewSettingsPanel } from './ViewSettingsPanel'
 
 const HOME_PAGE = 'https://featuremap.handykang.com/'
 const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
@@ -79,6 +80,8 @@ export function ReaderShell({
   const storyFlows = useMemo(() => savedStories.map(({ flow }) => flow), [savedStories])
   const [viewMode, setViewMode] = useState<ViewerMode>(defaultView)
   const [isSearchOpen, setIsSearchOpen] = useState(defaultCommandPaletteOpen)
+  const [isSettingsOpen, setSettingsOpen] = useState(false)
+  const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const defaultReplay = replays.find(({ id }) => id === defaultReplayId) ?? null
   const { session, open: openReplay, close: closeReplay } = useReplaySession(replays, defaultReplay, true)
   const [usedAt, setUsedAt] = useState(() => resolveUse(flows, defaultSelectedCardId, { flowId: defaultUsedInFlowId, useId: defaultUseId }))
@@ -201,6 +204,14 @@ export function ReaderShell({
             )
           }
           headerExtra={headerExtra}
+          settingsButton={
+            <ViewSettingsButton
+              isOpen={isSettingsOpen}
+              buttonRef={settingsButtonRef}
+              onToggle={() => setSettingsOpen((isOpen) => !isOpen)}
+              className={cn('size-9 rounded-xl pointer-coarse:size-10', !isSettingsOpen && 'border-transparent bg-transparent text-secondary-foreground')}
+            />
+          }
           onStart={start}
           onOpenSearch={() => setIsSearchOpen(true)}
         />
@@ -247,7 +258,7 @@ export function ReaderShell({
               flowChangesById={NO_CHANGES}
               cardChangesByKey={NO_CHANGES}
               edgeChangesByKey={NO_CHANGES}
-              areShortcutsEnabled={keyboardShortcuts && !place && !isSearchOpen}
+              areShortcutsEnabled={keyboardShortcuts && !place && !isSearchOpen && !isSettingsOpen}
               edgeStyle={edgeStyle}
               replaySession={session}
               resolveImageUrl={resolveImageUrl}
@@ -264,6 +275,16 @@ export function ReaderShell({
               </div>
               <MadeWith isRaised={viewMode === 'canvas'} />
             </>
+          )}
+          {isSettingsOpen && (
+            <ViewSettingsPanel
+              buttonRef={settingsButtonRef}
+              languages={languageChoices}
+              language={language}
+              defaultLanguage={sourceDocument.meta.lang}
+              onPickLanguage={onPickLanguage}
+              onClose={() => setSettingsOpen(false)}
+            />
           )}
         </div>
         <ReaderCard

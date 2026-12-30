@@ -1,6 +1,7 @@
 /* Source: https://beui.dev/r/card (MIT) */
 "use client";
-import { animate, isDragActive, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { animate, isDragActive, motion, useMotionValue } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { type ComponentPropsWithRef, createContext, useContext, useEffect, useRef } from "react";
 import { SPRING_PRESS } from "../lib/ease";
 import { cn } from "../lib/utils";

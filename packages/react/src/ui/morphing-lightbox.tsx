@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/morphing-lightbox (MIT) */
 "use client";
 import { ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
-import { type HTMLMotionProps, type Variants, AnimatePresence, LayoutGroup, motion, useMotionValue, useIsPresent, useReducedMotion, } from "motion/react";
+import { type HTMLMotionProps, type Variants, AnimatePresence, LayoutGroup, motion, useMotionValue, useIsPresent } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { type ComponentPropsWithRef, type ReactNode, createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, } from "react";
 import { createPortal } from "react-dom";
 import { EASE_DRAWER, EASE_OUT, SPRING_LAYOUT, SPRING_PRESS, } from "../lib/ease";
@@ -117,7 +118,7 @@ export function ImageViewer({ images, value: controlledValue, defaultValue = nul
     const index = images.findIndex((image) => image.id === value);
     const image = images[index];
     const groupId = useId();
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     if (new Set(images.map((item) => item.id)).size !== images.length)
         throw new Error("ImageViewer requires unique image ids.");
     if (images.some((item) => !Number.isFinite(item.width) ||

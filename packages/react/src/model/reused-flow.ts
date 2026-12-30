@@ -2,7 +2,7 @@ import { listEntryCards, type Card, type Flow, type FlowUse } from '@featuremap/
 import { drawGrid } from './board-drawing'
 import { connectItems, listFlowEdges, NO_LABEL, placeOnGrid, planBoard, turnSize, type Grid, type PlacedItem } from './board-plan'
 import type { FlowDirection } from './canvas-layout'
-import { WIDE_CARD, type CardShape } from './card-shape'
+import type { CardShape } from './card-shape'
 import type { GridMetrics } from './edge-router'
 import type { Rect, Size } from './minimap'
 import type { Point } from './rounded-path'
@@ -38,6 +38,7 @@ interface BundleOptions {
 }
 
 const REUSED_SCALE = 0.56
+const SMALLEST_REUSED_CARD = { width: 150, height: 104 }
 const NESTED_HEIGHT = 64
 const BUNDLE_MIN_WIDTH = 280
 const HEADER_HEIGHT = 56
@@ -49,8 +50,11 @@ const LINE_MARGIN = 10
 const MOST_COLUMNS = 4
 const NO_CHANGES: ReadonlyMap<string, never> = new Map<string, never>()
 
-function smallCardShape({ width }: CardShape): CardShape {
-  return { width: Math.round(width * REUSED_SCALE), height: Math.round(WIDE_CARD.height * REUSED_SCALE) }
+function smallCardShape({ width, height, checksRow = 0 }: CardShape): CardShape {
+  return {
+    width: Math.max(SMALLEST_REUSED_CARD.width, Math.round(width * REUSED_SCALE)),
+    height: Math.max(SMALLEST_REUSED_CARD.height, Math.round((height - checksRow) * REUSED_SCALE)),
+  }
 }
 
 function bundleMetrics({ width, height }: CardShape, direction: FlowDirection, hasNote: boolean): GridMetrics {

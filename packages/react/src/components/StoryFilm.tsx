@@ -1,5 +1,5 @@
 import { Crop, Film as FilmIcon, ImagePlay, LoaderCircle, Pause, Play, RotateCcw, X } from 'lucide-react'
-import { useReducedMotion } from 'motion/react'
+import { useReducedMotion } from '../lib/hooks/use-reduced-motion'
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useFilmPlayer } from '../lib/hooks/use-film-player'
 import { useCanSaveVideo, useFilmSaving, useGifSize, type FilmSaving } from '../lib/hooks/use-film-saving'
@@ -27,7 +27,7 @@ const CONTROL =
 
 export default function StoryFilm({ fileName, description, chosenAreas, onChooseAreas, heading, versionLabel, panels, fallbackAspect, mode, resolveImageUrl }: StoryFilmProps) {
   const t = useViewerText()
-  const shouldReduceMotion = useReducedMotion() ?? false
+  const shouldReduceMotion = useReducedMotion()
   const bodyRef = useRef<HTMLDivElement>(null)
   const [speed, setSpeed] = useState<FilmSpeed>('normal')
   const [isEnlarging, setIsEnlarging] = useState(true)

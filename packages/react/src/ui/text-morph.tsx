@@ -1,6 +1,7 @@
 /* Source: https://beui.dev/r/copy-button (MIT) */
 "use client";
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, animate, motion } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { useLayoutEffect, useRef, useState } from "react";
 import { EASE_OUT, SPRING_LAYOUT, SPRING_SWAP } from "../lib/ease";
 import { cn } from "../lib/utils";
@@ -123,7 +124,7 @@ function drawnX(el: HTMLElement) {
     return transform && transform !== "none" ? new DOMMatrixReadOnly(transform).m41 : 0;
 }
 export function TextMorph({ children: text, className }: TextMorphProps) {
-    const reduce = Boolean(useReducedMotion());
+    const reduce = useReducedMotion();
     const [morph, setMorph] = useState(() => firstMorph(text));
     let current = morph;
     if (morph.text !== text) {

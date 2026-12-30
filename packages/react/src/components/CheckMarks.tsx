@@ -9,6 +9,7 @@ import type { ViewerTextKey } from '../model/viewer-text'
 
 const MOST_LABELS_ON_CARD = 3
 const LABEL_ROOM_ON_CARD = 13
+const LABEL_ROOM_ON_SHRUNK_CARD = 9
 const LATIN_WIDTH = 0.55
 const FIRST_WIDE_CHAR = '\u1100'
 
@@ -46,13 +47,14 @@ export function CheckCounts({ checks, mostLabels = Infinity, className }: { chec
   )
 }
 
-export function CardCheckCounts({ cardId }: { cardId: string }): ReactNode {
+export function CardCheckCounts({ cardId, isShrunk = false }: { cardId: string; isShrunk?: boolean }): ReactNode {
   const t = useViewerText()
   const checks = useCardChecks(cardId)
   if (!checks) return null
   if (checks.length === 0) return <div className="truncate text-(length:--fm-check,10.5px) leading-tight text-muted-foreground">{t('noScenarios')}</div>
   const width = countCheckMarks(checks).reduce((sum, { mark }) => sum + widthInEms(t(MARKS[mark].label)), 0)
-  return <CheckCounts checks={checks} mostLabels={width > LABEL_ROOM_ON_CARD ? 0 : MOST_LABELS_ON_CARD} />
+  const room = isShrunk ? LABEL_ROOM_ON_SHRUNK_CARD : LABEL_ROOM_ON_CARD
+  return <CheckCounts checks={checks} mostLabels={width > room ? 0 : MOST_LABELS_ON_CARD} />
 }
 
 export function CardProblemMark({ cardId }: { cardId: string }): ReactNode {

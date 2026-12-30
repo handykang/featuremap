@@ -3,7 +3,7 @@ import { AlertCircle, Clock } from 'lucide-react'
 import { formatConditionValue } from '../model/conditions'
 import { cardMatchesAudience } from '../model/filter'
 import { evaluateFreshness, latestCheckedDate } from '../model/freshness'
-import { useReducedMotion } from 'motion/react'
+import { useReducedMotion } from '../lib/hooks/use-reduced-motion'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { StoryPicking } from '../lib/hooks/use-storyline'
 import type { UseRef } from '../model/deep-link'
@@ -14,6 +14,7 @@ import { Card as BeuiCard } from '../ui/card'
 import { Tooltip } from '../ui/tooltip'
 import { useAreChecksShown } from '../lib/checks'
 import { ConditionText, JoinedMapTexts, MapText } from '../lib/map-text'
+import { useViewSettings } from '../lib/view-settings'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
@@ -76,8 +77,9 @@ export function ListView({
   const t = useViewerText()
   const summaryText = (value: unknown) => formatConditionValue(value, meta) ?? t('missingValue')
   const areChecksShown = useAreChecksShown()
+  const { areCodesShown, areWhoAndRouteShown } = useViewSettings()
   const listRef = useRef<HTMLElement>(null)
-  const shouldReduceMotion = useReducedMotion() ?? false
+  const shouldReduceMotion = useReducedMotion()
   const activate = (flowId: string, cardId: string, isPath: boolean) => {
     if (picking) picking.pick(cardId, isPath ? 'path' : undefined)
     else onSelectCard(flowId, cardId)
@@ -199,7 +201,7 @@ export function ListView({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
                               <StepNumber step={stopOf(storyFlow, card.id)?.step} />
-                              {card.code && (
+                              {areCodesShown && card.code && (
                                 <span className="inline-flex shrink-0 items-center rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                                   {card.code}
                                 </span>
@@ -215,7 +217,7 @@ export function ListView({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {(card.conditions?.who ?? []).map((audienceKey) => (
+                              {(areWhoAndRouteShown ? (card.conditions?.who ?? []) : []).map((audienceKey) => (
                                 <AudienceBadge
                                   key={audienceKey}
                                   meta={meta}
@@ -267,21 +269,23 @@ export function ListView({
                             />
                           </div>
 
-                          <div className="grid grid-cols-1 gap-2 border-t border-border/70 pt-2.5 sm:grid-cols-3">
-                            <div className="min-w-0">
-                              <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
-                                {t('who')}
+                          <div className={cn('grid grid-cols-1 gap-2 border-t border-border/70 pt-2.5', areWhoAndRouteShown ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+                            {areWhoAndRouteShown && (
+                              <div className="min-w-0">
+                                <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
+                                  {t('who')}
+                                </div>
+                                <div
+                                  className={cn(
+                                    'mt-0.5 truncate text-[11.5px] text-secondary-foreground',
+                                    isWhoChanged &&
+                                      'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+                                  )}
+                                >
+                                  <ConditionText value={card.conditions?.who} meta={meta} />
+                                </div>
                               </div>
-                              <div
-                                className={cn(
-                                  'mt-0.5 truncate text-[11.5px] text-secondary-foreground',
-                                  isWhoChanged &&
-                                    'inline-block max-w-full rounded bg-amber-50 px-1.5 font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-                                )}
-                              >
-                                <ConditionText value={card.conditions?.who} meta={meta} />
-                              </div>
-                            </div>
+                            )}
                             <div className="min-w-0">
                               <div className="text-[9.5px] font-bold uppercase tracking-[0.05em] text-muted-foreground">
                                 {t('when')}
@@ -341,7 +345,7 @@ export function ListView({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            {card.code && (
+                            {areCodesShown && card.code && (
                               <span className="rounded border border-rose-200 bg-rose-100/70 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-800 line-through dark:border-rose-400/30 dark:bg-rose-500/20 dark:text-rose-200">
                                 {card.code}
                               </span>

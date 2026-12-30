@@ -52,6 +52,66 @@ export function frameRect(rect: Rect, { stage, insets, maxZoom }: CameraFrame): 
   }
 }
 
+export function frameFromStart(rect: Rect, zoom: number, { stage, insets }: Omit<CameraFrame, 'maxZoom'>): CanvasCamera {
+  const place = (start: number, length: number, from: number, room: number) => from + Math.max(0, (room - length * zoom) / 2) - start * zoom
+  return {
+    zoom,
+    x: place(rect.x, rect.width, insets.left, stage.width - insets.left - insets.right),
+    y: place(rect.y, rect.height, insets.top, stage.height - insets.top - insets.bottom),
+  }
+}
+
+const SHARE_OF_ROOM_TO_SHOW = 0.75
+
+export function showItem(camera: CanvasCamera, item: Rect, { stage, insets }: Omit<CameraFrame, 'maxZoom'>): CanvasCamera {
+  const place = (at: number, start: number, length: number, from: number, to: number) => {
+    const [itemStart, itemEnd] = [at + start * camera.zoom, at + (start + length) * camera.zoom]
+    const shown = Math.min(itemEnd, to) - Math.max(itemStart, from)
+    const isShown = shown >= Math.min(length * camera.zoom, (to - from) * SHARE_OF_ROOM_TO_SHOW)
+    return isShown ? at : from - start * camera.zoom
+  }
+  return {
+    zoom: camera.zoom,
+    x: place(camera.x, item.x, item.width, insets.left, stage.width - insets.right),
+    y: place(camera.y, item.y, item.height, insets.top, stage.height - insets.bottom),
+  }
+}
+
+export interface CenterSpot {
+  key: string
+  across: AxisSpot
+  down: AxisSpot
+}
+
+interface AxisSpot {
+  share: number
+  beyond: number
+}
+
+function spotOnAxis(at: number, start: number, length: number): AxisSpot {
+  const share = Math.min(1, Math.max(0, (at - start) / Math.max(length, 1)))
+  return { share, beyond: at - (start + share * length) }
+}
+
+export function findCenterSpot(camera: CanvasCamera, stage: Size, items: ReadonlyArray<Rect & { key: string }>): CenterSpot | null {
+  const center = { x: (stage.width / 2 - camera.x) / camera.zoom, y: (stage.height / 2 - camera.y) / camera.zoom }
+  const spots = items.map((item) => ({
+    key: item.key,
+    across: spotOnAxis(center.x, item.x, item.width),
+    down: spotOnAxis(center.y, item.y, item.height),
+  }))
+  const distanceOf = ({ across, down }: CenterSpot) => Math.hypot(across.beyond, down.beyond)
+  return spots.reduce<CenterSpot | null>((nearest, spot) => (nearest && distanceOf(nearest) <= distanceOf(spot) ? nearest : spot), null)
+}
+
+export function keepSpotCentered(zoom: number, { across, down }: CenterSpot, item: Rect, stage: Size): CanvasCamera {
+  return {
+    zoom,
+    x: stage.width / 2 - (item.x + across.share * item.width + across.beyond) * zoom,
+    y: stage.height / 2 - (item.y + down.share * item.height + down.beyond) * zoom,
+  }
+}
+
 const DOT_GAP = 22
 const MIN_DOT_GAP_ON_SCREEN = 13.2
 

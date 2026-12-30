@@ -147,7 +147,7 @@ The viewer fills its parent. For a full-screen page, give the parent `height: 10
 The Quick Start takes the newest code from `main`. For a project, use a release, so that nothing changes until you upgrade:
 
 ```sh
-git clone --branch v0.9.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.10.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -197,6 +197,19 @@ Pick a card, or point at it with a mouse, and drag the handle above it. On a pho
 - A [reused flow](#reuse-a-flow-inside-another-flow) moves as one piece.
 
 The places are saved **only in this browser**, for each map. The map file, links, exports and the order of the list do not change. **Back to the original layout** appears next to the toolbar when something was moved; it resets the flow you are looking at, or every flow when all are shown.
+
+### View settings
+
+The **View settings** button at the right end of the top bar changes how the map looks to you:
+
+- **Image size**, 50% to 400%. Only the screenshots change; text, badges and line names keep their size, and small cards stay wide enough for their titles. The zoom and the card in the middle of the screen stay.
+- **Image fit**. **Auto** shows the whole image, but only the top of a long page. **Fill** always covers the frame.
+- Screen numbers, users and addresses, and the action names on lines can be hidden. The lines stay.
+- Theme, whether the map opens as a canvas or a list, less motion, and the language when the map has more than one.
+
+The settings are saved **only in this browser** and, like the theme and the language, apply to every map opened there. The map file, copied links, exports and storyline images do not change. A view in the address wins over **When it opens**. **Reset** puts the settings back and leaves moved cards where they are. Readers get only the settings that help reading.
+
+In your own app the props win: `theme` fixes the theme and removes it from the panel, and `defaultTheme` and `defaultView` apply each time the viewer opens. Leave them out to use what the person saved.
 
 ## CLI reference
 
@@ -865,7 +878,7 @@ jobs:
           path: featuremap
 ```
 
-Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.9.0 --jq .sha`. `@v0.9.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
+Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.10.0 --jq .sha`. `@v0.10.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
 
 - **One comment.** Later pushes edit it. If the change is undone it says "No screen changes", and a pull request that touches no card gets no comment. Do not add a `paths` filter, or an undone change is never noticed.
 - **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt`, `shot`, `cover` and canvas positions do not. Cards whose text alone changed are listed without pictures.

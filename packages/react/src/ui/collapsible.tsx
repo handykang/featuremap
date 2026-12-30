@@ -1,7 +1,8 @@
 /* Source: https://beui.dev/r/collapsible (MIT) */
 "use client";
 import { ChevronDown } from "lucide-react";
-import { type HTMLMotionProps, isValidMotionProp, motion, useReducedMotion } from "motion/react";
+import { type HTMLMotionProps, isValidMotionProp, motion } from "motion/react";
+import { useReducedMotion } from "../lib/hooks/use-reduced-motion";
 import { cloneElement, createContext, type ReactElement, type Ref, type RefObject, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import { EASE_OUT, SPRING_LAYOUT } from "../lib/ease";
 import { cn } from "../lib/utils";
@@ -61,7 +62,7 @@ export interface CollapsibleProps extends Omit<HTMLMotionProps<"div">, "layout">
 export function Collapsible({ open: controlledOpen, defaultOpen = false, onOpenChange, disabled = false, className, contentClassName, children, style, ...props }: CollapsibleProps) {
     const [internalOpen, setInternalOpen] = useState(defaultOpen);
     const open = controlledOpen ?? internalOpen;
-    const reduce = useReducedMotion() ?? false;
+    const reduce = useReducedMotion();
     const id = useId();
     const triggerRef = useRef<HTMLButtonElement>(null);
     const stateRef = useRef({ open, controlled: controlledOpen !== undefined, disabled, onOpenChange });
