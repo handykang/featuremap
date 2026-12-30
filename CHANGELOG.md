@@ -4,6 +4,16 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## Unreleased
+
+### Added
+
+- **View settings** in the top bar: larger card images (100% to 200%), image fit, screen numbers, users and addresses, action names, theme, opening view, less motion and language. They are saved only in your browser and do not change the map file, links or exports. See [View settings](README.md#view-settings).
+
+### Changed
+
+- The viewer remembers the theme you pick. If your app passes `theme` or `defaultTheme`, that still wins when it opens.
+
 ## 0.9.0 (2026-12-30)
 
 A storyline can be played one screen at a time and saved as a GIF or a video.

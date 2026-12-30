@@ -198,6 +198,19 @@ Pick a card, or point at it with a mouse, and drag the handle above it. On a pho
 
 The places are saved **only in this browser**, for each map. The map file, links, exports and the order of the list do not change. **Back to the original layout** appears next to the toolbar when something was moved; it resets the flow you are looking at, or every flow when all are shown.
 
+### View settings
+
+The **View settings** button at the right end of the top bar changes how the map looks to you:
+
+- **Image size**, 100% to 200%. Only the screenshots grow; text, badges and line names keep their size. The zoom and the card in the middle of the screen stay.
+- **Image fit**. **Auto** shows the whole image, but only the top of a long page. **Fill** always covers the frame.
+- Screen numbers, users and addresses, and the action names on lines can be hidden. The lines stay.
+- Theme, whether the map opens as a canvas or a list, less motion, and the language when the map has more than one.
+
+The settings are saved **only in this browser** and, like the theme and the language, apply to every map opened there. The map file, copied links, exports and storyline images do not change. A view in the address wins over **When it opens**. **Reset** puts the settings back and leaves moved cards where they are. Readers get only the settings that help reading.
+
+In your own app the props win: `theme` fixes the theme and removes it from the panel, and `defaultTheme` and `defaultView` apply each time the viewer opens. Leave them out to use what the person saved.
+
 ## CLI reference
 
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.
