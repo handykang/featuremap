@@ -5,6 +5,7 @@ import { buildCommand } from './commands/build.js'
 import { captureCommand } from './commands/capture.js'
 import { devCommand } from './commands/dev.js'
 import { diffCommand } from './commands/diff.js'
+import { imageCommand } from './commands/image.js'
 import { migrateCommand } from './commands/migrate.js'
 import { prTableCommand } from './commands/pr-table.js'
 import { queryCommand } from './commands/query.js'
@@ -46,6 +47,8 @@ Commands:
   capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--lang <language>]...
            [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
            (--lang also takes the screens in other languages of the map)
+  image    <path> --flow <id> [--out <file.png>] [--theme light|dark] [--lang <language>] [--column <key>]
+           (saves one flow as a PNG, the same picture as "Save PNG" on the map; needs Playwright)
   webp     <path> [--dry-run] [--lossless] [--delete-originals] [--config <file>] [--json]
            (makes the PNG, JPG and lossless WebP images of the map smaller and changes every path to them;
            --delete-originals then deletes the replaced files that nothing in the repository mentions)
@@ -85,6 +88,7 @@ const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> =
   dev: devCommand,
   build: buildCommand,
   capture: (args, io) => captureCommand(args, io),
+  image: imageCommand,
   webp: (args, io) => webpCommand(args, io),
   affected: affectedCommand,
   'add-run': addRunCommand,

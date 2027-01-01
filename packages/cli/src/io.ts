@@ -36,3 +36,8 @@ export function assertHttpUrl(value: string | undefined, command: string): void 
   if (value === undefined || (URL.canParse(value) && /^https?:$/.test(new URL(value).protocol))) return
   throw new UsageError(`featuremap ${command}: --base-url must be an http(s) URL (got "${value}")`)
 }
+
+export function parseTheme(value: string): 'light' | 'dark' {
+  if (value === 'light' || value === 'dark') return value
+  throw new UsageError(`--theme must be "light" or "dark" (got "${value}")`)
+}

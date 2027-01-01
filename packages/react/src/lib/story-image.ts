@@ -94,7 +94,7 @@ async function loadPastStaleCache(src: string): Promise<HTMLImageElement> {
   }
 }
 
-async function loadReadableImage(src: string): Promise<HTMLImageElement | null> {
+export async function loadReadableImage(src: string): Promise<HTMLImageElement | null> {
   try {
     return await loadImageElement(src)
   } catch {

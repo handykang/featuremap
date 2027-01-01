@@ -15,6 +15,7 @@ import { cn } from '../lib/utils'
 import { GatherMark, LIFTED, LIFTED_ALONE, MovedMark, OTHER_FLOW, type GatherState, type Lift } from './ArrangeMarks'
 import { CanvasCardFace } from './CanvasCardFace'
 import { CURRENT_OUTLINE, DIMMED, NODE_FADE, NODE_RING, type ChangeType, type NodeFade } from './canvas-tones'
+import { FlowImageMenu, type FlowImageMenuProps } from './FlowImageMenu'
 import { ReusedFlowGroup } from './ReusedFlowGroup'
 import { UsedIn } from './UsedIn'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
@@ -54,6 +55,8 @@ const SPOTLIGHT_FADE = 'transition-opacity duration-200 motion-reduce:transition
 
 const ROOM_FOR_ANY_SIZE = 100
 
+const LANE_CHIP_PLACE = 'pointer-events-auto mt-[0.3em] text-(length:--fm-lane) group-data-[small]/world:mt-0.5 group-data-[small]/world:py-0'
+
 const REPLAY_BACKDROP = 'opacity-[calc(1-0.5*var(--fm-replay-others,1))]'
 
 export interface BoardReplay {
@@ -67,6 +70,11 @@ export interface BoardArranging {
   gathered: { flowId: string | null; keys: ReadonlySet<string> } | null
   onGather: (key: string) => void
   onPressUse: (key: string) => void
+}
+
+export interface BoardFlowImages {
+  busyFlowId: string | null
+  onPick: FlowImageMenuProps['onPick']
 }
 
 export interface CanvasBoardProps {
@@ -85,6 +93,7 @@ export interface CanvasBoardProps {
   replay?: BoardReplay | null
   movedKeys?: ReadonlySet<string>
   arranging?: BoardArranging | null
+  flowImages?: BoardFlowImages | null
   resolveImageUrl?: (path: string) => string
   onHoverCard: (key: string) => void
   onLeaveCard: (key: string) => void
@@ -111,6 +120,7 @@ export const CanvasBoard = memo(function CanvasBoard({
   replay = null,
   movedKeys = NO_KEYS,
   arranging = null,
+  flowImages = null,
   resolveImageUrl,
   onHoverCard,
   onLeaveCard,
@@ -158,10 +168,19 @@ export const CanvasBoard = memo(function CanvasBoard({
               <UsedIn
                 hostFlows={hostFlows}
                 sourceFlowId={lane.flowId}
-                className="pointer-events-auto mt-[0.3em] min-w-0 text-(length:--fm-lane) group-data-[small]/world:mt-0.5 group-data-[small]/world:py-0"
+                className={cn(LANE_CHIP_PLACE, 'min-w-0')}
                 isShrunk={isShrunk}
                 onOpenUse={onOpenUse}
               />
+              {flowImages && (
+                <FlowImageMenu
+                  flowId={lane.flowId}
+                  flowTitle={lane.title}
+                  isBusy={flowImages.busyFlowId === lane.flowId}
+                  className={LANE_CHIP_PLACE}
+                  onPick={flowImages.onPick}
+                />
+              )}
             </div>
           </div>
         ))}
