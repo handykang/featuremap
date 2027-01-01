@@ -75,6 +75,7 @@ import { CanvasNavigator } from './CanvasNavigator'
 import { CardConditionsPopover, type LeavingLine } from './CardConditionsPopover'
 import { FlowImageSheet } from './FlowImageSheet'
 import { FlowImageToast } from './FlowImageToast'
+import { NoScreens } from './NoScreens'
 import { OriginalPlacesButton, PlacesNoticeToast, type ResetPlace } from './PlacesControls'
 import { ReplayBar } from './ReplayBar'
 import { ReplayScreen } from './ReplayScreen'
@@ -939,6 +940,12 @@ export function CanvasView({
         {arranging.preview}
         {replayLayer && <ReplayDot {...replayLayer} />}
       </CanvasWorld>
+
+      {isReadyToDraw && cards.length === 0 && layout.uses.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <NoScreens isEmpty={allFlows.every((flow) => (selectedFlowId !== ALL_FLOWS && flow.id !== selectedFlowId) || (flow.cards.length === 0 && !flow.uses?.length))} />
+        </div>
+      )}
 
       {replayLayer && (
         <>

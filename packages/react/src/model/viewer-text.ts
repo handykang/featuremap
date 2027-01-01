@@ -95,6 +95,7 @@ const ENGLISH = {
   screenshotOf: '{title} screenshot',
   screenshotsOf: '{title} screenshots',
 
+  noScreensYet: 'No screens yet',
   noMatchingScreens: 'No screens match the active filters',
   clearFilters: 'Try clearing the audience filter or turning off Changed only.',
   screenCount: '{count} screens',
@@ -424,6 +425,7 @@ const KOREAN: Record<ViewerTextKey, string> = {
   screenshotOf: '{title} 화면',
   screenshotsOf: '{title} 화면 이미지',
 
+  noScreensYet: '아직 화면이 없습니다',
   noMatchingScreens: '조건에 맞는 화면이 없습니다',
   clearFilters: '사용자 필터를 풀거나 「바뀐 것만」을 꺼 보세요.',
   screenCount: '화면 {count}개',
@@ -751,6 +753,7 @@ const JAPANESE: Record<ViewerTextKey, string> = {
   screenshotOf: '{title}のスクリーンショット',
   screenshotsOf: '{title}のスクリーンショット一覧',
 
+  noScreensYet: 'まだ画面がありません',
   noMatchingScreens: '条件に合う画面がありません',
   clearFilters: '利用者の絞り込みを解除するか、「変更のみ」をオフにしてください。',
   screenCount: '{count}画面',
