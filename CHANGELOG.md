@@ -4,6 +4,19 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## 0.11.0 (2027-01-01)
+
+One flow of the map can be saved as an image.
+
+### Before you upgrade
+
+Map files, capture configs and commands need no edits. The file format is the same as in 0.10.0, and the canvas looks as before except for a small image button next to each flow name.
+
+### Added
+
+- The image button next to a flow name on the canvas saves that flow as one PNG, or copies it. The whole flow is in the picture, drawn from the original screenshots, in the language, theme and view settings you are looking at. See [Save one flow as an image](README.md#save-one-flow-as-an-image).
+- `featuremap image <path> --flow <id>` writes the same picture from the command line. It needs Playwright, like `capture`.
+
 ## 0.10.0 (2026-12-30)
 
 **View settings** in the viewer lets you choose the size of the card images and what is shown.

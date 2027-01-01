@@ -30,6 +30,10 @@ async function saveInstead(content: Promise<Blob>, fileName: string): Promise<De
   }
 }
 
+export function canCopyPng(): boolean {
+  return typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function'
+}
+
 export async function copyPngOrSave(png: Promise<Blob>, fileName: string): Promise<Delivery> {
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])

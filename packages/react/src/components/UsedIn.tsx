@@ -7,7 +7,7 @@ import { cn } from '../lib/utils'
 import type { UseRef } from '../model/deep-link'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
 
-const CHIP =
+export const LANE_CHIP =
   'inline-flex max-w-full cursor-pointer items-center gap-[0.35em] rounded-md border border-border bg-card px-[0.5em] py-[0.15em] leading-tight font-semibold text-secondary-foreground outline-none transition-colors hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
 
 function firstPlaceInEachFlow(places: readonly UsePlace[]): UsePlace[] {
@@ -35,7 +35,7 @@ export function UsedIn({
 
   if (places.length === 1) {
     return (
-      <button type="button" data-canvas-ui="true" data-used-in="" className={cn(CHIP, className)} onClick={() => open(first)}>
+      <button type="button" data-canvas-ui="true" data-used-in="" className={cn(LANE_CHIP, className)} onClick={() => open(first)}>
         <CornerDownRight aria-hidden className="size-[1.1em] shrink-0" />
         <span className="shrink-0 font-medium text-muted-foreground">{t('usedIn')}</span>
         <span className="min-w-0 truncate">
@@ -47,7 +47,7 @@ export function UsedIn({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger>
-        <button type="button" data-canvas-ui="true" data-used-in="" className={cn(CHIP, className, isShrunk && 'min-w-[5em]')}>
+        <button type="button" data-canvas-ui="true" data-used-in="" className={cn(LANE_CHIP, className, isShrunk && 'min-w-[5em]')}>
           <CornerDownRight aria-hidden className="size-[1.1em] shrink-0" />
           <span className={cn('font-medium text-muted-foreground', isShrunk ? 'min-w-0 truncate' : 'shrink-0')}>{t('usedIn')}</span>
           <span className="tabular-nums">{places.length}</span>

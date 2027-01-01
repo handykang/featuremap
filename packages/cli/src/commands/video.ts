@@ -6,7 +6,7 @@ import { loadFeatureMap, resolveTarget, type Replay } from '@featuremap/schema'
 import { resolveAssetPath } from '../bundle.js'
 import { loadCaptureConfig } from '../capture/config.js'
 import { startDevServer } from '../dev-server.js'
-import { requirePath, UsageError, type CliIo } from '../io.js'
+import { parseTheme, requirePath, UsageError, type CliIo } from '../io.js'
 import { startEncoder } from '../replay/encoder.js'
 import { filmReplay } from '../replay/film.js'
 import { chooseMapLanguage } from '../translations.js'
@@ -40,11 +40,6 @@ function parseFps(value: string): number {
     throw new UsageError(`--fps must be a whole number from 1 to ${MAX_FPS} (got "${value}")`)
   }
   return fps
-}
-
-function parseTheme(value: string): 'light' | 'dark' {
-  if (value === 'light' || value === 'dark') return value
-  throw new UsageError(`--theme must be "light" or "dark" (got "${value}")`)
 }
 
 export async function videoCommand(args: string[], io: CliIo): Promise<number> {

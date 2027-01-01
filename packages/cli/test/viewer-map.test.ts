@@ -95,6 +95,10 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
       'view-settings-small phone',
       'reader-settings desktop',
       'reader-settings phone',
+      'flow-image desktop',
+      'flow-image phone',
+      'flow-image-saved desktop',
+      'flow-image-saved phone',
     ])
   })
 

@@ -146,7 +146,7 @@ export function Flows() {
 빠른 시작은 `main` 의 최신 코드를 받습니다. 프로젝트에서는 릴리스를 쓰세요. 직접 올리기 전에는 아무것도 바뀌지 않습니다.
 
 ```sh
-git clone --branch v0.10.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.11.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -210,6 +210,24 @@ node packages/cli/dist/bin.js validate <내 지도>
 
 내 앱에 넣은 뷰어에서는 props 가 먼저입니다. `theme` 을 주면 테마가 고정되어 설정 창에서 빠지고, `defaultTheme` 과 `defaultView` 는 뷰어를 열 때마다 적용됩니다. 보는 사람이 저장한 값을 쓰려면 이 props 를 빼세요.
 
+## 흐름 하나를 이미지로 저장하기
+
+캔버스에서 흐름 이름 옆의 이미지 버튼을 누르고 **PNG 저장** 이나 **PNG 복사** 를 고르세요. 화면 밖에 있는 부분까지 흐름 전체가 한 장에 담깁니다. 흐름 이름, 카드, 연결선, 연결선 이름, [다시 쓴 흐름](#이미-있는-흐름을-다른-흐름에서-다시-쓰기)이 들어가고 버튼, 손잡이, 선택 표시, 다른 흐름은 빠집니다.
+
+- 지금 보고 있는 모습을 따릅니다. 언어, 테마, [보기 설정](#보기-설정), 옮긴 카드, 버전 비교가 그대로 나옵니다. 확대 비율은 상관없습니다. 찍어 둔 원본 화면으로 캔버스의 최대 4배까지 선명하게 그립니다.
+- 아주 큰 흐름은 한 장에 들어가도록 선명도를 낮춥니다. 그래도 안 들어가면 저장하지 않고 알려 줍니다. **이미지 크기** 를 줄이고 다시 해 보세요.
+- **PNG 복사** 는 브라우저가 이미지를 복사할 수 있을 때만 나옵니다. 브라우저가 막으면 파일로 저장합니다.
+- 모두 브라우저 안에서 만들고 이미지를 밖으로 보내지 않습니다. [파일 하나로 만든 지도](#지도를-파일-하나로-보내기)에서도 됩니다. 다른 사이트의 이미지는 그 사이트가 허용할 때만(CORS) 들어가고, 빠진 수를 알려 줍니다.
+- 읽기 모드에는 이 버튼이 없습니다.
+
+문서나 PR 에 넣을 때는 명령으로 같은 그림을 만듭니다. `build` 처럼 `--flow` 로 흐름을 고릅니다.
+
+```sh
+featuremap image featuremap --flow checkout --out docs/checkout.png --theme dark
+```
+
+[`capture`](#화면-다시-찍기) 처럼 Playwright 가 필요하고, 보기 설정은 새로 연 브라우저의 기본값입니다. `--out` 이 없으면 `<흐름 id>.png` 로 저장합니다.
+
 ## CLI 레퍼런스
 
 `<path>` 는 JSON 파일 또는 `featuremap.config.json` 이 있는 디렉터리입니다.
@@ -225,6 +243,7 @@ featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file
 featuremap build    <path> [--out <dir>] [--flow <id>]... [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> --single-file [--out <file.html>] [--flow <id>]... [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--lang <language>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
+featuremap image    <path> --flow <id> [--out <file.png>] [--theme light|dark] [--lang <language>] [--column <key>]
 featuremap webp     <path> [--dry-run] [--lossless] [--delete-originals] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
@@ -247,6 +266,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **build**: `<path>` 를 검증(실패 시 종료 코드 1)하고 `--out`(기본 `./featuremap-dist`)에 독립 실행형 정적 사이트(`index.html`, 뷰어 JS/CSS, `featuremap-bundle.json`, `featuremap-assets/`)를 만듭니다. `--checks` 를 붙이면 [화면마다 해 본 동작](#뷰어에서-기록-보기)도 보여 줍니다. 서버 없이 `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3 어디서나 동작합니다. 경로가 상대 경로라 하위 경로 호스팅도 그대로 되며 `--base /docs/featuremap/` 로 고정할 수도 있습니다. `--out` 은 비어 있거나 이전 featuremap 빌드여야 합니다. `--flow <id>` 를 붙이면 고른 흐름만 만듭니다. `--single-file` 은 폴더 대신 HTML 파일 하나를 만듭니다. [지도를 파일 하나로 보내기](#지도를-파일-하나로-보내기)를 보세요.
 - **add-run**: 방금 화면에서 해 본 결과를 확인 기록 파일에 더합니다. [기록 더하기](#기록-더하기)를 보세요.
 - **capture**: 스크린샷을 다시 찍습니다. [화면 다시 찍기](#화면-다시-찍기)를 보세요.
+- **image**: 흐름 하나를 PNG 로 저장합니다. [흐름 하나를 이미지로 저장하기](#흐름-하나를-이미지로-저장하기)를 보세요.
 - **webp**: 지도의 그림을 용량이 작은 WebP 로 바꿉니다. [그림 용량 줄이기](#그림-용량-줄이기)를 보세요.
 - **affected**, **pr-table**: 브랜치가 바꾼 화면을 찾아 PR 에 넣을 표를 만듭니다. [PR 을 열기 전에](#pr-을-열기-전에)를 보세요.
 - **record**, **video**: 흐름을 지도 위에서 재생합니다. [흐름 재생하기](#흐름-재생하기)를 보세요.
@@ -869,7 +889,7 @@ jobs:
           path: featuremap
 ```
 
-액션은 릴리스의 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/v0.10.0 --jq .sha`. `@v0.10.0` 도 되지만, 태그는 옮겨질 수 있고 커밋은 그렇지 않습니다. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
+액션은 릴리스의 전체 커밋 SHA 로 고정하세요: `gh api repos/handykang/featuremap/commits/v0.11.0 --jq .sha`. `@v0.11.0` 도 되지만, 태그는 옮겨질 수 있고 커밋은 그렇지 않습니다. `path` 는 `featuremap.config.json` 이 있는 폴더나 JSON 파일입니다. 댓글 언어는 `meta.lang` 을 따릅니다.
 
 - **댓글은 하나입니다.** 다시 푸시하면 같은 댓글을 고칩니다. 변경을 되돌리면 "바뀐 화면 없음"으로 바뀌고, 카드를 건드리지 않은 PR 에는 달지 않습니다. `paths` 조건은 넣지 마세요. 되돌린 것을 알아채지 못합니다.
 - **비교 기준:** 브랜치가 갈라진 지점과 비교합니다. 파일 이름이 같아도 그림이 바뀌면 변경입니다. `checkedAt`, `shot`, `cover`, 캔버스 위치는 보지 않습니다. 설명만 바뀐 카드는 그림 없이 이름만 적습니다.

@@ -58,6 +58,7 @@ import { useReplayCamera } from '../lib/hooks/use-replay-camera'
 import type { ReplayControls, ReplaySession } from '../lib/hooks/use-replay-session'
 import { useArranging, type HeldSpot } from '../lib/hooks/use-arranging'
 import { useCardPlaces } from '../lib/hooks/use-card-places'
+import { useFlowImage } from '../lib/hooks/use-flow-image'
 import { useCameraValue, useCanvasCamera, type CameraController } from '../lib/hooks/use-canvas-camera'
 import { useLanguage } from '../lib/hooks/use-language'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
@@ -71,6 +72,8 @@ import { CanvasLocation } from './CanvasLocation'
 import { CanvasMinimap } from './CanvasMinimap'
 import { CanvasNavigator } from './CanvasNavigator'
 import { CardConditionsPopover, type LeavingLine } from './CardConditionsPopover'
+import { FlowImageSheet } from './FlowImageSheet'
+import { FlowImageToast } from './FlowImageToast'
 import { OriginalPlacesButton, PlacesNoticeToast, type ResetPlace } from './PlacesControls'
 import { ReplayBar } from './ReplayBar'
 import { ReplayScreen } from './ReplayScreen'
@@ -391,6 +394,12 @@ export function CanvasView({
     onMovingChange: setMoving,
     onSelect: selectItem,
   })
+  const flowImage = useFlowImage(layout, meta.name)
+  const canSaveFlowImage = !isReader && !replaySession && !isPresenting && !picking
+  const boardFlowImages = useMemo(
+    () => (canSaveFlowImage ? { busyFlowId: flowImage.busyFlowId, onPick: flowImage.make } : null),
+    [canSaveFlowImage, flowImage.busyFlowId, flowImage.make],
+  )
   const movedCount = [...places.byFlow.values()].reduce(
     (sum, { flowId, movedIds }) => (selectedFlowId === ALL_FLOWS || flowId === selectedFlowId ? sum + movedIds.size : sum),
     0,
@@ -913,6 +922,7 @@ export function CanvasView({
           picking={picking}
           movedKeys={places.movedKeys}
           arranging={arranging.board}
+          flowImages={boardFlowImages}
           resolveImageUrl={resolveImageUrl}
           onHoverCard={handleHoverCard}
           onLeaveCard={handleLeaveCard}
@@ -995,13 +1005,21 @@ export function CanvasView({
               <OriginalPlacesButton count={movedCount} place={resetPlace} onReset={() => places.reset(selectedFlowId === ALL_FLOWS ? null : selectedFlowId)} />
             )}
           </CanvasNavigator>
-          {canArrange && <PlacesNoticeToast notice={places.notice} onUndo={places.undoReset} onDismiss={places.dismissNotice} />}
+          <FlowImageToast notice={flowImage.notice} onDismiss={flowImage.dismissNotice} />
+          {canArrange && <PlacesNoticeToast notice={flowImage.notice ? null : places.notice} onUndo={places.undoReset} onDismiss={places.dismissNotice} />}
         </>
       )}
 
       {arranging.overlay}
       {hoveredNode && (
         <HoveredCardPopover id={popoverId} meta={meta} node={hoveredNode} layout={layout} camera={camera} stageSize={stageSize} />
+      )}
+      {flowImage.sheet && (
+        <FlowImageSheet
+          {...flowImage.sheet}
+          board={{ meta, storyFlow, cardChangesByKey: visibleChanges, useChangesByKey: visibleUseChanges, resolveImageUrl }}
+          language={language}
+        />
       )}
     </main>
   )

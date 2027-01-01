@@ -4,6 +4,7 @@ import type { PlacesNotice } from '../lib/hooks/use-card-places'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import { cn } from '../lib/utils'
 import type { ViewerTextKey } from '../model/viewer-text'
+import { CanvasToast, CanvasToastArea } from './CanvasToast'
 
 export type ResetPlace = 'roomy' | 'crowded' | 'raised'
 
@@ -48,19 +49,14 @@ export function PlacesNoticeToast({ notice, onUndo, onDismiss }: { notice: Place
     return () => clearTimeout(timer)
   }, [notice, isHeld, onDismiss])
   return (
-    <div
-      role="status"
-      data-canvas-ui="true"
-      className="pointer-events-none absolute inset-x-4 bottom-[172px] z-40 flex justify-center @min-[900px]:bottom-[116px] @min-[1100px]:bottom-[72px]"
-    >
+    <CanvasToastArea>
       {notice && (
-        <div
+        <CanvasToast
           data-places-notice={notice.kind}
           onPointerEnter={() => setHeldNotice(notice)}
           onPointerLeave={() => setHeldNotice(null)}
           onFocus={() => setHeldNotice(notice)}
           onBlur={() => setHeldNotice(null)}
-          className="pointer-events-auto flex min-h-10 max-w-full items-center gap-3 rounded-xl bg-foreground px-4 text-[12.5px] font-medium text-background shadow-xl"
         >
           <span className="keep-words">{t(NOTICE_TEXT[notice.kind])}</span>
           {notice.kind === 'reset' && (
@@ -72,8 +68,8 @@ export function PlacesNoticeToast({ notice, onUndo, onDismiss }: { notice: Place
               {t('undo')}
             </button>
           )}
-        </div>
+        </CanvasToast>
       )}
-    </div>
+    </CanvasToastArea>
   )
 }
