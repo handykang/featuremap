@@ -16,7 +16,7 @@ export interface ReaderPayload {
 
 export type BundlePayload =
   | { ok: true; document: FeatureMapDocument; assetBase: string; files?: Record<string, string>; title?: string; reader?: ReaderPayload; checks?: ShownChecks }
-  | { ok: false; issues: ValidationIssue[] }
+  | { ok: false; issues: ValidationIssue[]; isUnreachable?: boolean }
 
 declare global {
   interface Window {
@@ -35,12 +35,16 @@ export async function loadBundle(fetchImpl: typeof fetch = fetch): Promise<Bundl
   const embedded = window.__FEATUREMAP_DATA__
   if (embedded) return embedded.ok && embedded.reader ? { ...embedded, reader: { logo: pageIconUrl(), ...embedded.reader } } : embedded
   const url = isDevMode() ? DEV_DATA_URL : STATIC_BUNDLE_URL
-  const response = await fetchImpl(url, { cache: 'no-store' })
-  if (!response.ok) {
-    return { ok: false, issues: [{ path: '', message: `failed to load ${url} (HTTP ${response.status})` }] }
+  try {
+    const response = await fetchImpl(url, { cache: 'no-store' })
+    if (!response.ok) return unreachable(`failed to load ${url} (HTTP ${response.status})`)
+    return (await response.json()) as BundlePayload
+  } catch (error) {
+    return unreachable(`failed to load ${url}: ${error instanceof Error ? error.message : String(error)}`)
   }
-  return (await response.json()) as BundlePayload
 }
+
+const unreachable = (message: string): BundlePayload => ({ ok: false, isUnreachable: true, issues: [{ path: '', message }] })
 
 export function makeImageResolver(assetBase: string): (imagePath: string) => string {
   const base = assetBase.endsWith('/') ? assetBase : `${assetBase}/`
@@ -53,7 +57,13 @@ export function makeImageResolver(assetBase: string): (imagePath: string) => str
 
 const objectUrls = new Map<string, string>()
 
+interface NativeBase64 {
+  fromBase64?: (text: string) => Uint8Array<ArrayBuffer>
+}
+
 function decodeBase64(text: string): Uint8Array<ArrayBuffer> {
+  const { fromBase64 } = Uint8Array as NativeBase64
+  if (fromBase64) return fromBase64.call(Uint8Array, text)
   const binary = atob(text)
   const bytes = new Uint8Array(binary.length)
   for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)

@@ -7,10 +7,11 @@ import {
   type ReplayControls,
   type ViewerLinkState,
 } from '@featuremap/react'
-import { formatIssue, localizeMap, type Language } from '@featuremap/schema/browser'
+import { localizeMap, type Language } from '@featuremap/schema/browser'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppButton } from './AppButton'
-import { PAGE_TEXT, pageLanguage, readSavedLanguage, saveLanguage } from './page-language'
+import { PageLoading, PageProblem, PageProblemNotice } from './PageStatus'
+import { pageLanguage, readSavedLanguage, saveLanguage } from './page-language'
 import {
   DEV_EVENTS_URL,
   hasShareableAddress,
@@ -35,30 +36,25 @@ const presentation = present
     }
   : undefined
 
-const LOADING_TEXT = PAGE_TEXT[pageLanguage()].loading
-
 export function App() {
   const [payload, setPayload] = useState<BundlePayload | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [isRetrying, setIsRetrying] = useState(false)
   const [revision, setRevision] = useState(0)
   const [lastGood, setLastGood] = useState<Extract<BundlePayload, { ok: true }> | null>(null)
 
   useEffect(() => {
     let cancelled = false
     const refresh = () => {
-      loadBundle()
-        .then((next) => {
-          if (cancelled) return
-          setPayload(next)
-          if (next.ok) {
-            setLastGood(next)
-            setRevision((value) => value + 1)
-          }
-        })
-        .catch((error: unknown) => {
-          if (cancelled) return
-          const message = error instanceof Error ? error.message : String(error)
-          setPayload({ ok: false, issues: [{ path: '', message }] })
-        })
+      void loadBundle().then((next) => {
+        if (cancelled) return
+        setPayload(next)
+        setIsRetrying(false)
+        if (next.ok) {
+          setLastGood(next)
+          setRevision((value) => value + 1)
+        }
+      })
     }
     refresh()
     if (!isDevMode()) return () => { cancelled = true }
@@ -68,7 +64,11 @@ export function App() {
       cancelled = true
       events.close()
     }
-  }, [])
+  }, [attempt])
+  const retry = () => {
+    setIsRetrying(true)
+    setAttempt((value) => value + 1)
+  }
 
   const shown = payload?.ok ? payload : lastGood
   const resolveImageUrl = useMemo(() => {
@@ -133,28 +133,12 @@ export function App() {
           onLinkStateChange={syncUrl}
           buildShareUrl={hasShareableAddress() ? buildShareUrl : undefined}
         />
-      ) : payload === null ? (
-        <div className="p-6 text-sm text-muted-foreground">{LOADING_TEXT}</div>
-      ) : null}
-      {payload && !payload.ok && (
-        <div
-          role="alert"
-          className={
-            shown
-              ? 'fixed right-4 bottom-4 z-50 max-w-lg rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-rose-900 shadow-xl'
-              : 'm-6 max-w-2xl rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-rose-900'
-          }
-        >
-          <p className="text-xs font-bold">
-            {PAGE_TEXT[pageLanguage()].issues(payload.issues.length)}
-          </p>
-          <ul className="mt-1 list-disc pl-4 font-mono text-[11px] whitespace-pre-wrap">
-            {payload.issues.map((issue, index) => (
-              <li key={index}>{formatIssue(issue)}</li>
-            ))}
-          </ul>
-        </div>
+      ) : payload?.ok === false ? (
+        <PageProblem language={pageLanguage()} problem={payload} isRetrying={isRetrying} onRetry={retry} />
+      ) : (
+        <PageLoading language={pageLanguage()} />
       )}
+      {shown && payload?.ok === false && <PageProblemNotice language={pageLanguage()} problem={payload} />}
     </div>
   )
 }
