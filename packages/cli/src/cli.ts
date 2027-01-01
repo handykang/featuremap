@@ -1,20 +1,3 @@
-import { FeatureMapValidationError, VersionResolutionError, formatIssue } from '@featuremap/schema'
-import { addRunCommand } from './commands/add-run.js'
-import { affectedCommand } from './commands/affected.js'
-import { buildCommand } from './commands/build.js'
-import { captureCommand } from './commands/capture.js'
-import { devCommand } from './commands/dev.js'
-import { diffCommand } from './commands/diff.js'
-import { imageCommand } from './commands/image.js'
-import { migrateCommand } from './commands/migrate.js'
-import { prTableCommand } from './commands/pr-table.js'
-import { queryCommand } from './commands/query.js'
-import { recordCommand } from './commands/record.js'
-import { snapshotCommand } from './commands/snapshot.js'
-import { translateCommand } from './commands/translate.js'
-import { validateCommand } from './commands/validate.js'
-import { videoCommand } from './commands/video.js'
-import { webpCommand } from './commands/webp.js'
 import { UsageError, type CliIo } from './io.js'
 import { TOOL_VERSION } from './tool-version.js'
 
@@ -79,23 +62,25 @@ featuremap --version prints the version of this tool. After snapshot or migrate,
 <path> is a single featuremap JSON file or a directory containing featuremap.config.json.
 `
 
-const COMMANDS: Record<string, (args: string[], io: CliIo) => Promise<number>> = {
-  validate: validateCommand,
-  translate: translateCommand,
-  snapshot: snapshotCommand,
-  diff: diffCommand,
-  query: queryCommand,
-  dev: devCommand,
-  build: buildCommand,
-  capture: (args, io) => captureCommand(args, io),
-  image: imageCommand,
-  webp: (args, io) => webpCommand(args, io),
-  affected: affectedCommand,
-  'add-run': addRunCommand,
-  'pr-table': (args, io) => prTableCommand(args, io),
-  record: (args, io) => recordCommand(args, io),
-  video: videoCommand,
-  migrate: migrateCommand,
+type Command = (args: string[], io: CliIo) => Promise<number>
+
+const COMMANDS: Record<string, () => Promise<Command>> = {
+  validate: async () => (await import('./commands/validate.js')).validateCommand,
+  translate: async () => (await import('./commands/translate.js')).translateCommand,
+  snapshot: async () => (await import('./commands/snapshot.js')).snapshotCommand,
+  diff: async () => (await import('./commands/diff.js')).diffCommand,
+  query: async () => (await import('./commands/query.js')).queryCommand,
+  dev: async () => (await import('./commands/dev.js')).devCommand,
+  build: async () => (await import('./commands/build.js')).buildCommand,
+  capture: async () => (await import('./commands/capture.js')).captureCommand,
+  image: async () => (await import('./commands/image.js')).imageCommand,
+  webp: async () => (await import('./commands/webp.js')).webpCommand,
+  affected: async () => (await import('./commands/affected.js')).affectedCommand,
+  'add-run': async () => (await import('./commands/add-run.js')).addRunCommand,
+  'pr-table': async () => (await import('./commands/pr-table.js')).prTableCommand,
+  record: async () => (await import('./commands/record.js')).recordCommand,
+  video: async () => (await import('./commands/video.js')).videoCommand,
+  migrate: async () => (await import('./commands/migrate.js')).migrateCommand,
 }
 
 export async function run(argv: string[], io: CliIo): Promise<number> {
@@ -108,15 +93,17 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     io.stdout(`${TOOL_VERSION}\n`)
     return 0
   }
-  const command = COMMANDS[name]
-  if (!command) {
+  const loadCommand = COMMANDS[name]
+  if (!loadCommand) {
     io.stderr(`unknown command "${name}"\n\n${USAGE}`)
     return 1
   }
 
   try {
+    const command = await loadCommand()
     return await command(rest, io)
   } catch (error) {
+    const { FeatureMapValidationError, VersionResolutionError, formatIssue } = await import('@featuremap/schema')
     if (error instanceof FeatureMapValidationError) {
       io.stderr(`✗ ${error.issues.length} issue${error.issues.length === 1 ? '' : 's'} found\n`)
       for (const issue of error.issues) io.stderr(`  - ${formatIssue(issue)}\n`)

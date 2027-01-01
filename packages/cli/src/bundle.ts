@@ -129,22 +129,19 @@ export async function loadBundle(targetPath: string, { isReader = false, flows =
   const { document: loaded, includedFlows, leftOut } = selectFlows(wholeDocument, flows)
   const document = isReader ? toReaderDocument(loaded) : loaded
   const { root } = await resolveTarget(targetPath)
-  const assets: string[] = []
-  const missingAssets: string[] = []
-  for (const reference of collectAssetReferences(document)) {
+  const isFile = async (reference: string) => {
     const absolute = resolveAssetPath(root, reference)
-    const exists = absolute ? await stat(absolute).then((info) => info.isFile(), () => false) : false
-    if (exists) assets.push(assetName(reference))
-    else missingAssets.push(reference)
+    return absolute ? stat(absolute).then((info) => info.isFile(), () => false) : false
   }
+  const references = await Promise.all(collectAssetReferences(document).map(async (reference) => ({ reference, exists: await isFile(reference) })))
   return {
     document,
     wholeDocument,
     includedFlows,
     leftOut,
     root,
-    assets,
-    missingAssets,
+    assets: references.flatMap(({ reference, exists }) => (exists ? [assetName(reference)] : [])),
+    missingAssets: references.flatMap(({ reference, exists }) => (exists ? [] : [reference])),
     hiddenFields: isReader ? listFieldsHiddenFromReaders(loaded) : [],
     unconfirmedImages: countUnconfirmedImages(loaded, document.meta.columns),
   }
