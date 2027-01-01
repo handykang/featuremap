@@ -147,7 +147,7 @@ The viewer fills its parent. For a full-screen page, give the parent `height: 10
 The Quick Start takes the newest code from `main`. For a project, use a release, so that nothing changes until you upgrade:
 
 ```sh
-git clone --branch v0.10.0 https://github.com/handykang/featuremap.git
+git clone --branch v0.11.0 https://github.com/handykang/featuremap.git
 cd featuremap
 pnpm install && pnpm build
 node packages/cli/dist/bin.js --version
@@ -211,6 +211,24 @@ The settings are saved **only in this browser** and, like the theme and the lang
 
 In your own app the props win: `theme` fixes the theme and removes it from the panel, and `defaultTheme` and `defaultView` apply each time the viewer opens. Leave them out to use what the person saved.
 
+## Save one flow as an image
+
+Press the image button next to the name of a flow on the canvas, then **Save PNG** or **Copy PNG**. The picture has the whole flow, also the parts that are off the screen: its name, cards, lines, line names and [reused flows](#reuse-a-flow-inside-another-flow). Buttons, handles, the selection and other flows are left out.
+
+- It looks like the canvas in front of you: language, theme, [view settings](#view-settings), moved cards and version changes. The zoom does not matter. It is drawn from the original screenshots, up to four times the size on the canvas.
+- A very large flow is drawn less sharp so that it fits in one image. If even that does not fit, nothing is saved and the viewer says so; make **Image size** smaller and try again.
+- **Copy PNG** is there only when the browser can copy images. If it refuses, the file is saved instead.
+- Everything is made in your browser, and no picture is sent anywhere. It also works in a [single file](#send-the-map-as-one-file). Images from another site are included only when that site allows it (CORS); the viewer tells you how many are missing.
+- Reader mode has no such button.
+
+For documents and pull requests, the command makes the same picture. Like `build`, it takes the flow with `--flow`:
+
+```sh
+featuremap image featuremap --flow checkout --out docs/checkout.png --theme dark
+```
+
+It needs Playwright, like [`capture`](#retake-screenshots), and uses the view settings of a new browser. Without `--out` the file is `<flow id>.png`.
+
 ## CLI reference
 
 `<path>` is a JSON file or a directory containing `featuremap.config.json`.
@@ -226,6 +244,7 @@ featuremap dev      <path> [--port <n>] [--host <addr>] [--open] [--checks <file
 featuremap build    <path> [--out <dir>] [--flow <id>]... [--base <path>] [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap build    <path> --single-file [--out <file.html>] [--flow <id>]... [--title <text>] [--json] [--checks <file>]... [checks options] [reader options]
 featuremap capture  <path> [--base-url <url>] [--card <id>]... [--flow <id>]... [--column <key>]... [--lang <language>]... [--affected [affected options]] [--environment <name>] [--build <label>] [--concurrency <n>] [--config <file>] [--json]
+featuremap image    <path> --flow <id> [--out <file.png>] [--theme light|dark] [--lang <language>] [--column <key>]
 featuremap webp     <path> [--dry-run] [--lossless] [--delete-originals] [--config <file>] [--json]
 featuremap affected <path> [affected options] [--config <file>] [--json]
 featuremap pr-table <path> [--since <ref> | --before <earlier map>] [--image-url <url with {file}>] [--out <dir>] [--config <file>]
@@ -249,6 +268,7 @@ reader options: --reader [--home <url>] [--logo <image file>] [--button "<text>=
 - **build** validates `<path>` (exit 1 on failure) and writes a standalone static site to `--out` (default `./featuremap-dist`): `index.html`, the viewer JS/CSS, `featuremap-bundle.json` (document plus every version snapshot) and `featuremap-assets/` (local images referenced by `views[col].image`, resolved relative to the featuremap directory). With `--checks` it also shows [what was tried on each screen](#see-the-records-in-the-viewer). It runs on any static host with no server: `npx serve featuremap-dist`, GitHub Pages, Cloudflare Pages, S3. Paths are relative, so sub-path hosting works as is; `--base /docs/featuremap/` pins the base URL explicitly. `--out` must be empty or a previous featuremap build. `--flow <id>` builds only the flows you name. `--single-file` makes one HTML file instead; see [Send the map as one file](#send-the-map-as-one-file).
 - **add-run** writes down what you just tried on a screen. See [Add a run](#add-a-run).
 - **capture** retakes the screenshots. See [Retake screenshots](#retake-screenshots).
+- **image** saves one flow as a PNG. See [Save one flow as an image](#save-one-flow-as-an-image).
 - **webp** turns the images of a map into small WebP files. See [Make the images smaller](#make-the-images-smaller).
 - **affected** and **pr-table** find the screens a branch changes and put them in the pull request. See [Before you open a pull request](#before-you-open-a-pull-request).
 - **record** and **video** replay a flow on the map. See [Replay a flow](#replay-a-flow).
@@ -878,7 +898,7 @@ jobs:
           path: featuremap
 ```
 
-Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.10.0 --jq .sha`. `@v0.10.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
+Pin the action to the full commit SHA of a release: `gh api repos/handykang/featuremap/commits/v0.11.0 --jq .sha`. `@v0.11.0` also works, but a tag can be moved and a commit cannot. `path` is the folder with `featuremap.config.json`, or a single JSON file. The comment uses `meta.lang`.
 
 - **One comment.** Later pushes edit it. If the change is undone it says "No screen changes", and a pull request that touches no card gets no comment. Do not add a `paths` filter, or an undone change is never noticed.
 - **What counts:** cards are compared with the point where the branch left the base. A replaced image counts even under the same file name. `checkedAt`, `shot`, `cover` and canvas positions do not. Cards whose text alone changed are listed without pictures.

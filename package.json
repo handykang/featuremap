@@ -1,7 +1,7 @@
 {
   "name": "featuremap-monorepo",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Dual-readable feature and screen flow map for humans and AI agents",
   "license": "MIT",
   "homepage": "https://featuremap.handykang.com/",
