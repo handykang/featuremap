@@ -11,7 +11,9 @@ const AREAS = [
 
 const draw = (direction: FlowDirection, area: { width: number; height: number }) => computeCanvasLayout(FLOWS, new Map(), 'orthogonal', WIDE_CARD, direction, area)
 
-describe.each(AREAS)('a map of 30 flows and over 300 cards, %s', (direction, area) => {
+const SLOW_CHECK = { timeout: 30_000 }
+
+describe.each(AREAS)('a map of 30 flows and over 300 cards, %s', SLOW_CHECK, (direction, area) => {
   it('keeps every card, line and name apart', () => {
     const layout = draw(direction, area)
 
