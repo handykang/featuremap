@@ -73,7 +73,7 @@ function DiffStat({ additions, deletions }: {
       {Array.from({ length: DIFFSTAT_BLOCKS }, (_, index) => (<span key={index} className={cn("size-1.5 rounded-[2px] transition-colors duration-200", index < added ? "bg-emerald-500" : "bg-rose-500")}/>))}
     </span>);
 }
-export function FileDiff({ file, lines, status = "streaming", open, defaultOpen = true, onOpenChange, collapseOnComplete = true, maxHeight = 220, language = "typescript", copyText, onCopy, labels, className, }: FileDiffProps) {
+export function FileDiff({ file, lines, status = "streaming", open, defaultOpen = true, onOpenChange, collapseOnComplete = true, maxHeight = 220, language = "json", copyText, onCopy, labels, className, }: FileDiffProps) {
     const t = useMessages("fileDiff", fileDiffMessages, labels);
     const reduce = useReducedMotion();
     const baseId = useId();

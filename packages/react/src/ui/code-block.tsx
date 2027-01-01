@@ -35,7 +35,7 @@ export interface CodeBlockProps {
     className?: string;
     labels?: Partial<CodeBlockMessages>;
 }
-export function CodeBlock({ code, language = "typescript", filename, status = "complete", showLineNumbers = true, highlightLines = NO_LINES, maxHeight = 280, wrap = false, copyable = true, onCopy, className, labels, }: CodeBlockProps) {
+export function CodeBlock({ code, language = "json", filename, status = "complete", showLineNumbers = true, highlightLines = NO_LINES, maxHeight = 280, wrap = false, copyable = true, onCopy, className, labels, }: CodeBlockProps) {
     const t = useMessages("codeBlock", codeBlockMessages, labels);
     const reduce = useReducedMotion();
     const viewportRef = useRef<HTMLDivElement>(null);

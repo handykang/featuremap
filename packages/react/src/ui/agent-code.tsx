@@ -3,7 +3,7 @@
 import { type CSSProperties, Fragment, useEffect, useState, } from "react";
 import type { HighlighterCore } from "shiki/core";
 import { cn } from "../lib/utils";
-export type AgentCodeLanguage = "bash" | "diff" | "json" | "text" | "tsx" | "typescript";
+export type AgentCodeLanguage = "json" | "text";
 export interface AgentCodeToken {
     content: string;
     offset: number;
@@ -45,23 +45,17 @@ function storeTokens(key: string, lines: AgentCodeTokenLines) {
     }
 }
 async function createAgentCodeHighlighter() {
-    const [{ createHighlighterCore }, { createOnigurumaEngine }] = await Promise.all([
+    const [{ createHighlighterCore }, { createJavaScriptRegexEngine }] = await Promise.all([
         import("shiki/core"),
-        import("shiki/engine/oniguruma"),
+        import("shiki/engine/javascript"),
     ]);
     return createHighlighterCore({
         themes: [
             import("shiki/themes/github-light-high-contrast.mjs"),
             import("shiki/themes/github-dark-high-contrast.mjs"),
         ],
-        langs: [
-            import("shiki/langs/bash.mjs"),
-            import("shiki/langs/diff.mjs"),
-            import("shiki/langs/json.mjs"),
-            import("shiki/langs/tsx.mjs"),
-            import("shiki/langs/typescript.mjs"),
-        ],
-        engine: createOnigurumaEngine(import("shiki/wasm")),
+        langs: [import("shiki/langs/json.mjs")],
+        engine: createJavaScriptRegexEngine(),
     });
 }
 function getAgentCodeHighlighter() {
@@ -140,7 +134,7 @@ export function AgentCodeLine({ code, tokens, className, }: AgentCodeLineProps) 
       {rest}
     </span>);
 }
-export function AgentCode({ code, language = "bash", className, }: AgentCodeProps) {
+export function AgentCode({ code, language = "json", className, }: AgentCodeProps) {
     const tokens = useAgentCodeTokens(code, language);
     let offset = 0;
     const lines = code.split("\n").map((content) => {
