@@ -99,6 +99,10 @@ describe('the map of the viewer that pnpm viewer:table photographs', () => {
       'flow-image phone',
       'flow-image-saved desktop',
       'flow-image-saved phone',
+      'no-screens desktop',
+      'no-screens phone',
+      'unreachable desktop',
+      'unreachable phone',
     ])
   })
 

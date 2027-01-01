@@ -54,6 +54,7 @@
               "packages/react/src/components/CanvasMinimap.tsx",
               "packages/react/src/model/canvas-layout.ts",
               "packages/react/src/model/board-plan.ts",
+              "packages/react/src/model/lane-plan.ts",
               "packages/react/src/model/name-room.ts",
               "packages/react/src/model/label-room.ts",
               "packages/react/src/model/label-size.ts",
@@ -107,6 +108,7 @@
               "packages/react/src/components/CanvasBoard.tsx",
               "packages/react/src/model/canvas-layout.ts",
               "packages/react/src/model/board-plan.ts",
+              "packages/react/src/model/lane-plan.ts",
               "packages/react/src/model/name-room.ts",
               "packages/react/src/model/label-room.ts",
               "packages/react/src/model/label-size.ts",
@@ -605,6 +607,7 @@
               "packages/react/src/components/ReusedMark.tsx",
               "packages/react/src/model/reused-flow.ts",
               "packages/react/src/model/board-plan.ts",
+              "packages/react/src/model/lane-plan.ts",
               "packages/react/src/model/board-drawing.ts",
               "packages/schema/src/uses.ts"
             ]
@@ -632,6 +635,7 @@
               "packages/react/src/components/ReusedMark.tsx",
               "packages/react/src/model/reused-flow.ts",
               "packages/react/src/model/board-plan.ts",
+              "packages/react/src/model/lane-plan.ts",
               "packages/react/src/model/board-drawing.ts",
               "packages/schema/src/uses.ts"
             ]
@@ -1021,6 +1025,53 @@
               "packages/react/src/components/FlowImageToast.tsx",
               "packages/react/src/components/CanvasToast.tsx",
               "packages/react/src/lib/hooks/use-flow-image.ts"
+            ]
+          }
+        },
+        {
+          "id": "no-screens",
+          "title": "화면이 없는 지도",
+          "subtitle": "아직 카드를 넣지 않은 지도의 캔버스",
+          "position": {
+            "col": 0,
+            "row": 11
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/NoScreens.tsx",
+              "packages/react/src/components/CanvasView.tsx"
+            ]
+          }
+        },
+        {
+          "id": "unreachable",
+          "title": "지도를 불러오지 못함",
+          "subtitle": "인터넷이 끊기거나 파일이 없을 때",
+          "position": {
+            "col": 1,
+            "row": 11
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "apps/viewer/src/PageStatus.tsx",
+              "apps/viewer/src/bundle.ts",
+              "apps/viewer/src/App.tsx"
             ]
           }
         }
