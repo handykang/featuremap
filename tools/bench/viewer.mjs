@@ -180,7 +180,7 @@ async function measureUse(url) {
   const before = await mainThread(session)
   for (let turn = 0; turn < 15; turn += 1) {
     await page.evaluate((id) => document.querySelector(`[data-item="${id}"]`).click(), `f0-c${turn}`)
-    await page.waitForSelector('[role="dialog"]')
+    await page.waitForFunction(() => Boolean(document.querySelector('[role="dialog"]')))
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => !document.querySelector('[role="dialog"]'))
   }
