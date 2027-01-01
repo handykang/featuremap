@@ -86,6 +86,17 @@ const pickImageStop = (stop) => async ({ page }) => {
   await page.getByRole('slider', { name: '이미지 크기' }).fill(stop)
 }
 
+async function openFlowImage({ page }) {
+  await page.getByRole('button', { name: '둘러보기 이미지', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'PNG 저장' }).waitFor()
+}
+
+async function saveFlowImage({ page }) {
+  await openFlowImage({ page })
+  await page.getByRole('menuitem', { name: 'PNG 저장' }).click()
+  await page.locator('[data-flow-image-notice="saved"]').waitFor()
+}
+
 export default {
   launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL },
   waitFor: '[data-featuremap-viewer]',
@@ -94,6 +105,8 @@ export default {
     'view-settings': { afterOpen: openSettings },
     'view-settings-large': { afterOpen: pickImageStop('20') },
     'view-settings-small': { afterOpen: pickImageStop('0') },
+    'flow-image': { afterOpen: openFlowImage },
+    'flow-image-saved': { afterOpen: saveFlowImage },
     'story-film': { afterOpen: showInOrder },
     'story-film-area': { afterOpen: chooseFilmArea },
     'story-film-dark': { afterOpen: showInOrderInTheDark },

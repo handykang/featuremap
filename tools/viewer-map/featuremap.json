@@ -973,6 +973,56 @@
               "packages/react/src/components/ReaderBar.tsx"
             ]
           }
+        },
+        {
+          "id": "flow-image",
+          "title": "흐름 하나를 이미지로",
+          "subtitle": "흐름 이름 옆 단추에서 저장하거나 복사",
+          "position": {
+            "col": 1,
+            "row": 10
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/FlowImageMenu.tsx",
+              "packages/react/src/components/FlowImageSheet.tsx",
+              "packages/react/src/components/FlowImageToast.tsx",
+              "packages/react/src/lib/flow-image.ts",
+              "packages/react/src/lib/dom-image/paint-dom.ts",
+              "packages/react/src/model/flow-image.ts"
+            ]
+          }
+        },
+        {
+          "id": "flow-image-saved",
+          "title": "이미지로 저장한 뒤",
+          "position": {
+            "col": 2,
+            "row": 10
+          },
+          "views": {
+            "desktop": {
+              "path": "/"
+            },
+            "phone": {
+              "path": "/"
+            }
+          },
+          "agent": {
+            "codeRefs": [
+              "packages/react/src/components/FlowImageToast.tsx",
+              "packages/react/src/components/CanvasToast.tsx",
+              "packages/react/src/lib/hooks/use-flow-image.ts"
+            ]
+          }
         }
       ],
       "edges": [
@@ -1099,6 +1149,14 @@
         {
           "from": "reader",
           "to": "reader-settings"
+        },
+        {
+          "from": "canvas",
+          "to": "flow-image"
+        },
+        {
+          "from": "flow-image",
+          "to": "flow-image-saved"
         }
       ]
     }
