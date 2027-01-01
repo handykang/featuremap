@@ -11,7 +11,8 @@ import {
   toLanguage,
   type LocaleFile,
 } from './locale-files.js'
-import { LANGUAGES, mergeLocaleFiles, withTranslations } from './locales.js'
+import { LANGUAGES } from './fields.js'
+import { mergeLocaleFiles, withTranslations } from './locales.js'
 import {
   FeatureMapConfigSchema,
   FeatureMapDocumentSchema,

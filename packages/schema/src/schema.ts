@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LANGUAGES, TEXT_CONDITION_FIELDS, type CONDITION_FIELDS } from './fields.js'
 
 export const SCHEMA_VERSION = '1.0'
 
@@ -19,7 +20,7 @@ const DateSchema = z.string().regex(datePattern, 'must be YYYY-MM-DD')
 
 export const ColumnKindSchema = z.enum(['figma', 'web', 'app', 'image'])
 export const FrameSchema = z.enum(['desktop', 'tablet', 'mobile', 'phone'])
-export const LangSchema = z.enum(['ko', 'en', 'ja'])
+export const LangSchema = z.enum(LANGUAGES)
 export const LifecycleStatusSchema = z.enum(['active', 'draft', 'deprecated'])
 export const CardKindSchema = z.enum(['screen', 'guide'])
 export const ShotSourceSchema = z.enum(['capture', 'manual', 'design'])
@@ -77,8 +78,6 @@ export const ConditionsSchema = z
   })
   .strict()
 
-export const CONDITION_FIELDS = ['who', 'when', 'where', 'what', 'why', 'how', 'ifBlocked'] as const
-
 export const ShotSchema = z
   .object({
     source: ShotSourceSchema.optional(),
@@ -111,9 +110,6 @@ export const AgentSchema = z
     testRefs: z.array(z.string().min(1)).optional(),
   })
   .strict()
-
-export const AGENT_FIELDS = ['routes', 'codeRefs', 'guards', 'testRefs'] as const
-export const LIFECYCLE_FIELDS = ['since', 'updatedIn', 'deprecatedIn', 'status'] as const
 
 export const PositionSchema = z
   .object({
@@ -160,8 +156,6 @@ export const FlowUseSchema = z
     position: PositionSchema.optional(),
   })
   .strict()
-
-export const USE_FIELDS = ['flow', 'subtitle', 'enter', 'exit', 'position'] as const
 
 export const FlowSchema = z
   .object({
@@ -251,8 +245,6 @@ const LocaleViewSchema = z
     text: TranslationSchema.optional(),
   })
   .strict()
-
-export const TEXT_CONDITION_FIELDS = ['when', 'where', 'what', 'why', 'how', 'ifBlocked'] as const
 
 export const OriginalSchema = z
   .object({

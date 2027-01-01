@@ -17,7 +17,6 @@ import { formatIssues, type FeatureMapDocument, type Language } from '@featurema
 import { AlertTriangle, Upload } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { chulgangDocument, multiFileDocument, photoSorterDocument, singleFileDocument } from 'virtual:featuremap-examples'
-import { parseUploadedDataset } from './dataset-loader'
 import { DEFAULT_PRESET, parseDatasetParam, withDatasetParam, type PresetKey } from './dataset-param'
 import { DEMO_TEXT } from './demo-text'
 import { chosenDemoLanguage, homeHrefFor, withoutUnchosenLanguage } from './demo-language'
@@ -138,6 +137,7 @@ export function App() {
           content: await file.text(),
         })),
       )
+      const { parseUploadedDataset } = await import('./dataset-loader')
       const parsed = parseUploadedDataset(files)
       if (!parsed.ok) {
         setUploadError(formatIssues(parsed.issues))
@@ -148,6 +148,8 @@ export function App() {
       setCustomLabel(parsed.sourceLabel)
       setRestoredLink(null)
       setActiveDataset('custom')
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : String(error))
     } finally {
       event.target.value = ''
     }
