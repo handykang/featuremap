@@ -1,6 +1,6 @@
 import type { CardChange } from '@featuremap/schema/browser'
 import { Map as MapIcon, Minimize2 } from 'lucide-react'
-import { useMemo, useRef, useState, type PointerEvent } from 'react'
+import { memo, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { useCameraValue, type CameraController } from '../lib/hooks/use-canvas-camera'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
 import type { CanvasLayout } from '../model/canvas-layout'
@@ -16,11 +16,13 @@ import {
   unionRects,
   worldToMinimap,
   type MinimapTransform,
+  type Rect,
   type Size,
 } from '../model/minimap'
 import { cardKey } from '../model/versions'
 import { cn } from '../lib/utils'
 
+const WORLD_START = { x: 0, y: 0 }
 const MINIMAP_SIZE: Size = { width: 154, height: 72 }
 const PANEL_SIZE: Size = { width: 176, height: 122 }
 const PANEL_MARGIN = 16
@@ -98,6 +100,7 @@ export function CanvasMinimap({
     )
   }
 
+  const { x: left, y: top } = worldToMinimap(minimapTransform, WORLD_START)
   const minimapPoint = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
     return clampToSize(
@@ -190,44 +193,7 @@ export function CanvasMinimap({
         onPointerCancel={handleMinimapPointerUp}
         className="relative h-[74px] w-full cursor-pointer touch-none overflow-hidden rounded-md border border-border/70 bg-muted/60 dark:bg-black/35"
       >
-        {layout.uses.map((place) => (
-          <span
-            key={place.key}
-            data-minimap-use=""
-            className="absolute rounded-[2px] border border-foreground/30"
-            style={{
-              left: minimapTransform.offsetX + (place.x - minimapTransform.bounds.x) * minimapTransform.scale,
-              top: minimapTransform.offsetY + (place.y - minimapTransform.bounds.y) * minimapTransform.scale,
-              width: Math.max(3, place.width * minimapTransform.scale),
-              height: Math.max(2, place.height * minimapTransform.scale),
-            }}
-          />
-        ))}
-        {layout.nodes.map((node) => {
-          const key = cardKey(node.flowId, node.card.id)
-          const change = cardChangesByKey.get(key)
-          return (
-            <span
-              key={key}
-              className={cn(
-                'absolute rounded-[2px]',
-                change?.type === 'added'
-                  ? 'bg-emerald-500'
-                  : change?.type === 'changed'
-                    ? 'bg-amber-500'
-                    : change?.type === 'removed'
-                      ? 'bg-rose-500'
-                      : 'bg-foreground/30',
-              )}
-              style={{
-                left: minimapTransform.offsetX + (node.x - minimapTransform.bounds.x) * minimapTransform.scale,
-                top: minimapTransform.offsetY + (node.y - minimapTransform.bounds.y) * minimapTransform.scale,
-                width: Math.max(3, node.width * minimapTransform.scale),
-                height: Math.max(2, node.height * minimapTransform.scale),
-              }}
-            />
-          )
-        })}
+        <MinimapCards layout={layout} cardChangesByKey={cardChangesByKey} scale={minimapTransform.scale} left={left} top={top} />
         <span
           data-testid="minimap-viewport"
           aria-hidden
@@ -243,3 +209,38 @@ export function CanvasMinimap({
     </div>
   )
 }
+
+const CHANGE_COLOR: Record<CardChange['type'], string> = {
+  added: 'bg-emerald-500',
+  changed: 'bg-amber-500',
+  removed: 'bg-rose-500',
+}
+
+interface MinimapCardsProps {
+  layout: CanvasLayout
+  cardChangesByKey: ReadonlyMap<string, CardChange>
+  scale: number
+  left: number
+  top: number
+}
+
+const MinimapCards = memo(function MinimapCards({ layout, cardChangesByKey, scale, left, top }: MinimapCardsProps) {
+  const placeOf = ({ x, y, width, height }: Rect): CSSProperties => ({
+    left: left + x * scale,
+    top: top + y * scale,
+    width: Math.max(3, width * scale),
+    height: Math.max(2, height * scale),
+  })
+  return (
+    <>
+      {layout.uses.map((place) => (
+        <span key={place.key} data-minimap-use="" className="absolute rounded-[2px] border border-foreground/30" style={placeOf(place)} />
+      ))}
+      {layout.nodes.map((node) => {
+        const key = cardKey(node.flowId, node.card.id)
+        const change = cardChangesByKey.get(key)
+        return <span key={key} className={cn('absolute rounded-[2px]', change ? CHANGE_COLOR[change.type] : 'bg-foreground/30')} style={placeOf(node)} />
+      })}
+    </>
+  )
+})

@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type PointerEvent,
   type ReactNode,
@@ -206,8 +207,12 @@ function isSameCamera(a: CanvasCamera, b: CanvasCamera): boolean {
   return a.x === b.x && a.y === b.y && a.zoom === b.zoom
 }
 
+const neverChanges = () => doNothing
+
 function useStageSize() {
   const stageRef = useRef<HTMLElement>(null)
+  const isOnServer = useSyncExternalStore(neverChanges, () => false, () => true)
+  const [hasLooked, setHasLooked] = useState(false)
   const [measured, setMeasured] = useState<Size | null>(null)
   useLayoutEffect(() => {
     const stage = stageRef.current
@@ -220,12 +225,13 @@ function useStageSize() {
       )
     }
     measure()
+    setHasLooked(true)
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(stage)
     return () => observer.disconnect()
   }, [])
-  return { stageRef, stageSize: measured ?? DEFAULT_STAGE, isMeasured: measured !== null }
+  return { stageRef, stageSize: measured ?? DEFAULT_STAGE, isMeasured: measured !== null, isReadyToDraw: hasLooked || isOnServer }
 }
 
 function useLatest<T>(value: T) {
@@ -272,7 +278,7 @@ export function CanvasView({
   const language = useLanguage()
   const camera = useCanvasCamera(DEFAULT_CAMERA)
   const shouldReduceMotion = useReducedMotion()
-  const { stageRef, stageSize, isMeasured } = useStageSize()
+  const { stageRef, stageSize, isMeasured, isReadyToDraw } = useStageSize()
   const popoverId = useId()
   const isReader = useIsReader()
   const [hoveredKey, setHoveredKey] = useState<string | null>(null)
@@ -325,10 +331,10 @@ export function CanvasView({
     (shape: CardShape) => planCanvas({ flows, edgeChangesByKey: visibleEdgeChanges, edgeStyle, shape, direction, area: nameArea, sources: useSources, arranged }),
     [flows, visibleEdgeChanges, edgeStyle, direction, nameArea, useSources, arranged],
   )
-  const usualPlan = useMemo(() => planAt(cardShape), [planAt, cardShape])
+  const usualPlan = useMemo(() => (isReadyToDraw ? planAt(cardShape) : null), [isReadyToDraw, planAt, cardShape])
   const plannedWidth = widthForNames(cardShape, resizedShape, direction)
   const plan = useMemo(
-    () => (plannedWidth === cardShape.width ? usualPlan : planAt({ ...cardShape, width: plannedWidth })),
+    () => (!usualPlan || plannedWidth === cardShape.width ? usualPlan : planAt({ ...cardShape, width: plannedWidth })),
     [usualPlan, planAt, cardShape, plannedWidth],
   )
   const layout = useMemo(() => drawCanvas(plan, resizedShape), [plan, resizedShape])
@@ -1059,10 +1065,8 @@ function CanvasWorld({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const paint = () => {
-      const world = ref.current
-      if (!world) return
-      const { x, y, zoom } = camera.get()
+    let paintedZoom: number | null = null
+    const paintZoom = (world: HTMLElement, zoom: number) => {
       const level = zoomLevel(zoom)
       if (world.dataset.zoom !== level) world.dataset.zoom = level
       const labelScale = labelScaleAt(zoom).toFixed(3)
@@ -1070,6 +1074,13 @@ function CanvasWorld({
         if (lines.style.getPropertyValue('--fm-label-scale') !== labelScale) lines.style.setProperty('--fm-label-scale', labelScale)
       }
       world.toggleAttribute('data-small', zoom < SMALL_ZOOM)
+      paintedZoom = zoom
+    }
+    const paint = () => {
+      const world = ref.current
+      if (!world) return
+      const { x, y, zoom } = camera.get()
+      if (zoom !== paintedZoom) paintZoom(world, zoom)
       world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
     }
     paint()
@@ -1077,7 +1088,7 @@ function CanvasWorld({
   }, [camera, children])
   const size: CSSProperties = { width: layout.width, height: layout.height }
   return (
-    <div ref={ref} className="fm-world group/world relative origin-top-left" style={size}>
+    <div ref={ref} className="fm-world fm-live group/world relative origin-top-left" style={size}>
       {children}
     </div>
   )

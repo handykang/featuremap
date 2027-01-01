@@ -68,7 +68,7 @@ export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurren
 
   if (isPhone) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="fm-face flex min-h-0 flex-1 flex-col gap-2">
         <div className="flex min-h-0 flex-1 items-stretch gap-2.5">
           <Screen meta={meta} card={card} resolveImageUrl={resolveImageUrl} className="aspect-[195/422] h-full shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5 overflow-hidden">
@@ -86,7 +86,7 @@ export function CanvasCardFace({ meta, card, step, changeType, isStart, isCurren
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="fm-face flex min-h-0 flex-1 flex-col gap-2">
       <div className="-mb-2 flex h-10 shrink-0 items-center justify-between gap-2 group-data-[zoom=micro]/world:h-14">
         <div className="flex min-w-0 items-center gap-2">
           {tags}

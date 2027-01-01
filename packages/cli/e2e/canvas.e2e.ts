@@ -72,6 +72,28 @@ it.concurrent.for(SCREENS)('keeps cards, line labels and flow names apart at %s'
   expect([...labels, ...flows].filter((label) => cards.some((card) => doOverlap(label, card)))).toEqual([])
 })
 
+it.concurrent('never cuts off the title of the chosen card, near or far', async ({ expect, onTestFinished }) => {
+  const page = await open(withChecks.url, DESKTOP, onTestFinished)
+  await page.keyboard.press('ArrowRight')
+  const title = page.locator('[data-canvas-node] .fm-face [class*="-top-1"]').first()
+  await title.waitFor()
+  const roomAbove = () =>
+    title.evaluate((element) => {
+      const face = element.closest<HTMLElement>('.fm-face')!
+      const scale = face.getBoundingClientRect().width / face.offsetWidth
+      const painted = face.getBoundingClientRect().top - Number.parseFloat(getComputedStyle(face).overflowClipMargin) * scale
+      return element.getBoundingClientRect().top - painted
+    })
+  const rooms: number[] = []
+  for (let step = 0; step < 8; step += 1) {
+    rooms.push(await roomAbove())
+    await page.keyboard.press('-')
+    await page.waitForTimeout(100)
+  }
+
+  expect(Math.min(...rooms)).toBeGreaterThanOrEqual(0)
+})
+
 it.concurrent.for(SCREENS)('keeps the text and the picture inside each card at %s', async ([, screen], { expect, onTestFinished }) => {
   const page = await open(withChecks.url, screen, onTestFinished)
   const outside = await page.locator('[data-canvas-node]').evaluateAll((cards) =>
