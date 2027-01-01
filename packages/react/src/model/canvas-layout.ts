@@ -3,11 +3,11 @@ import { drawGrid } from './board-drawing'
 import {
   arrangedOrigin,
   connectItems,
+  createBoardPlanner,
   GRID_START,
   gridMetrics,
   listFlowEdges,
   placeOnGrid,
-  planBoard,
   planRoomyBoard,
   turnSize,
   type Board,
@@ -182,8 +182,7 @@ function resizeBoard({ content, board }: CanvasPlan, shape: CardShape): Pick<Can
   const resized = { ...grid, metrics: { ...board.plan.metrics, nodeWidth, nodeHeight } }
   return {
     sized: { grid: resized, bundles },
-    board: planBoard(
-      resized,
+    board: createBoardPlanner(resized)(
       board.labels,
       board.places.map(({ band }) => band),
     ),
@@ -198,7 +197,7 @@ function countNames(grid: Grid, board: Board, scale: number): number {
 
 function drawBoard(grid: Grid, board: Board, bundles: ReadonlyMap<string, ReusedBundle>, wantedScale?: number): CanvasLayout {
   const { flows, items, edges, direction, arrangedOrigins } = grid
-  const { labels, rows } = board
+  const { labels, plan } = board
   const drawing = drawGrid(grid, board)
   const lanes = flows.map(
     (flow, lane): PositionedLane => ({
@@ -226,7 +225,7 @@ function drawBoard(grid: Grid, board: Board, bundles: ReadonlyMap<string, Reused
       origin: arrangedOrigins?.get(lane) ?? GRID_START,
       ...drawing.axes[lane]!,
       isDownward: direction === 'downward',
-      isStaggered: rows.isStaggered(lane),
+      isStaggered: plan.lanes[lane]?.rows.isStaggered ?? false,
     })),
     nodes: items.flatMap((item, index) =>
       item.kind === 'card'

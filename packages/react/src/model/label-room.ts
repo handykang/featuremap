@@ -1,3 +1,4 @@
+import { indexBoxes, type GrowingBox, type Span } from './growing-boxes'
 import type { Rect, Size } from './minimap'
 import type { Point } from './rounded-path'
 
@@ -15,18 +16,6 @@ export interface NamedPath {
 
 export interface RoomyLabel extends LabelPlace {
   room: number
-}
-
-interface Span {
-  start: number
-  end: number
-  startGrowth: number
-  endGrowth: number
-}
-
-interface GrowingBox {
-  across: Span
-  down: Span
 }
 
 export const ARROW_LENGTH_PER_SCALE = 12
@@ -63,12 +52,24 @@ function boxOfLabel({ x, y, side }: LabelPlace, { width, height }: Size): Growin
 }
 
 function reachOf(boxes: readonly GrowingBox[]): GrowingBox {
-  const cover = (spans: readonly Span[]): Span => {
-    const start = Math.min(...spans.map((span) => span.start + span.startGrowth * ENOUGH_ROOM))
-    const end = Math.max(...spans.map((span) => span.end + span.endGrowth * ENOUGH_ROOM))
-    return { start, end, startGrowth: 0, endGrowth: 0 }
+  const reach = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+  for (const { across, down } of boxes) {
+    reach.left = Math.min(reach.left, across.start + across.startGrowth * ENOUGH_ROOM)
+    reach.right = Math.max(reach.right, across.end + across.endGrowth * ENOUGH_ROOM)
+    reach.top = Math.min(reach.top, down.start + down.startGrowth * ENOUGH_ROOM)
+    reach.bottom = Math.max(reach.bottom, down.end + down.endGrowth * ENOUGH_ROOM)
   }
-  return { across: cover(boxes.map(({ across }) => across)), down: cover(boxes.map(({ down }) => down)) }
+  return { across: fixedSpan(reach.left, reach.right - reach.left), down: fixedSpan(reach.top, reach.bottom - reach.top) }
+}
+
+function everywhereWhileGrowing({ across, down }: GrowingBox): GrowingBox {
+  const cover = ({ start, end, startGrowth, endGrowth }: Span): Span => ({
+    start: Math.min(start, start + startGrowth * ENOUGH_ROOM),
+    end: Math.max(end, end + endGrowth * ENOUGH_ROOM),
+    startGrowth: 0,
+    endGrowth: 0,
+  })
+  return { across: cover(across), down: cover(down) }
 }
 
 function boxOfRect({ x, y, width, height }: Rect): GrowingBox {
@@ -107,6 +108,14 @@ function listPlaces({ label, size, corners }: NamedPath): { onLine: LabelPlace[]
   return { onLine: [start, ...placesAt('on')], besideLine: isLevel ? [] : [...placesAt('right'), ...placesAt('left')] }
 }
 
+function boxOfEveryPlace({ label, size, corners }: NamedPath): GrowingBox {
+  const points = [label, ...corners.slice(-2)]
+  const aside = LABEL_BESIDE_LINE + size.width + CLOSER_TO_OWN_LINE
+  const half = size.height / 2 + BREATHING_ROOM
+  const cover = (values: number[], growth: number): Span => ({ start: Math.min(...values), end: Math.max(...values), startGrowth: -growth, endGrowth: growth })
+  return { across: cover(points.map(({ x }) => x), aside), down: cover(points.map(({ y }) => y), half) }
+}
+
 function roomInside({ across }: GrowingBox, frames: readonly Rect[]): number {
   const own = frames.find(({ x, width }) => x <= across.start && across.end <= x + width)
   if (!own) return Infinity
@@ -121,18 +130,37 @@ export interface LabelSurroundings {
   wantedScale?: number | undefined
 }
 
+type ObstacleKind = 'area' | 'arrow' | 'line' | 'last-line'
+
+interface Obstacle extends GrowingBox {
+  owner: number
+  kind: ObstacleKind
+}
+
+const NO_OWNER = -1
+
+function listObstacles(paths: readonly NamedPath[], areas: readonly Rect[]): Obstacle[] {
+  return [
+    ...areas.map((area): Obstacle => ({ ...boxOfRect(area), owner: NO_OWNER, kind: 'area' })),
+    ...paths.flatMap(({ corners }, owner) => boxesOfArrow(corners).map((box): Obstacle => ({ ...box, owner, kind: 'arrow' }))),
+    ...paths.flatMap(({ corners }, owner) =>
+      boxesOfLines(corners).map((box, index, lines): Obstacle => ({ ...box, owner, kind: index === lines.length - 1 ? 'last-line' : 'line' })),
+    ),
+  ]
+}
+
+function isInTheWay({ owner, kind }: Obstacle, index: number, side: LabelSide): boolean {
+  return owner !== index || kind === 'line' || (kind === 'arrow' && side === 'on')
+}
+
 export function placeLabels(paths: readonly NamedPath[], { areas, frames, wantedScale = ENOUGH_ROOM }: LabelSurroundings): RoomyLabel[] {
   const wanted = Math.min(wantedScale, ENOUGH_ROOM)
-  const areaBoxes = areas.map(boxOfRect)
-  const lineBoxes = paths.map(({ corners }) => boxesOfLines(corners))
-  const arrowBoxes = paths.map(({ corners }) => boxesOfArrow(corners))
-  const isNamed = ({ size }: NamedPath) => size.width > 0
+  const obstacles = listObstacles(paths, areas)
+  const nearby = indexBoxes(obstacles, ENOUGH_ROOM)
+  const named = paths.flatMap(({ size }, index) => (size.width > 0 ? [index] : []))
+  const namesNearby = indexBoxes(named.map((index) => ({ ...boxOfEveryPlace(paths[index]!), index })), ENOUGH_ROOM)
+  const placed = paths.map(({ label, size }) => ({ place: { ...label, side: 'on' } as LabelPlace, box: boxOfLabel({ ...label, side: 'on' }, size) }))
 
-  const boxesAround = (index: number, side: LabelSide) => [
-    ...areaBoxes,
-    ...arrowBoxes.flatMap((arrow, other) => (other === index && side !== 'on' ? [] : arrow)),
-    ...lineBoxes.flatMap((lines, other) => (other === index ? lines.slice(0, -1) : lines)),
-  ]
   const roomAmong = (box: GrowingBox, others: readonly GrowingBox[], enough: number, uselessBelow = 0) => {
     let room = Math.min(enough, roomInside(box, frames))
     for (const other of others) {
@@ -142,43 +170,48 @@ export function placeLabels(paths: readonly NamedPath[], { areas, frames, wanted
     return room
   }
 
-  const placed = paths.map(({ label, size }) => ({ place: { ...label, side: 'on' } as LabelPlace, box: boxOfLabel({ ...label, side: 'on' }, size) }))
-  paths.forEach((path, index) => {
-    if (!isNamed(path)) return
-    const otherLabels = placed.flatMap(({ box }, other) => {
-      const own = paths[other]
-      return other !== index && own && isNamed(own) ? [box] : []
-    })
-    const roomiestOf = (places: readonly LabelPlace[]) => {
-      const reach = reachOf(places.map((place) => boxOfLabel(place, path.size)))
-      const near = [...boxesAround(index, places[0]?.side ?? 'on'), ...otherLabels].filter((box) => roomBetween(reach, box) < ENOUGH_ROOM)
-      let best: { place: LabelPlace; box: GrowingBox; room: number } | null = null
-      for (const place of places) {
-        const box = boxOfLabel(place, path.size)
-        const room = roomAmong(box, near, ENOUGH_ROOM, best ? best.room + SAME_ROOM : 0)
-        if (!best || room > best.room + SAME_ROOM) best = { place, box, room }
-        if (best.room >= ENOUGH_ROOM) break
-      }
-      return best
+  const roomiestOf = (index: number, { size }: NamedPath, places: readonly LabelPlace[]) => {
+    const side = places[0]?.side ?? 'on'
+    const boxes = places.map((place) => boxOfLabel(place, size))
+    const reach = reachOf(boxes)
+    const near: GrowingBox[] = nearby(reach).filter((obstacle) => isInTheWay(obstacle, index, side) && roomBetween(reach, obstacle) < ENOUGH_ROOM)
+    for (const { index: other } of namesNearby(reach)) {
+      const { box } = placed[other]!
+      if (other !== index && roomBetween(reach, box) < ENOUGH_ROOM) near.push(box)
     }
+    let best: { place: LabelPlace; box: GrowingBox; room: number } | null = null
+    for (const [position, box] of boxes.entries()) {
+      const room = roomAmong(box, near, ENOUGH_ROOM, best ? best.room + SAME_ROOM : 0)
+      if (!best || room > best.room + SAME_ROOM) best = { place: places[position]!, box, room }
+      if (best.room >= ENOUGH_ROOM) break
+    }
+    return best
+  }
+  for (const index of named) {
+    const path = paths[index]!
     const { onLine, besideLine } = listPlaces(path)
-    const onIt = roomiestOf(onLine)
-    const besideIt = onIt && onIt.room < wanted ? roomiestOf(besideLine) : null
+    const onIt = roomiestOf(index, path, onLine)
+    const besideIt = onIt && onIt.room < wanted ? roomiestOf(index, path, besideLine) : null
     const chosen = besideIt && onIt && besideIt.room > onIt.room + SAME_ROOM ? besideIt : onIt
     if (chosen) placed[index] = chosen
-  })
-
-  const roomAlone = placed.map(({ place, box }, index) => roomAmong(box, boxesAround(index, place.side), Infinity))
-  const rooms = new Map<number, number>()
-  const roomiestFirst = paths.map((_, index) => index).sort((a, b) => (roomAlone[b] ?? 0) - (roomAlone[a] ?? 0))
-  for (const index of roomiestFirst) {
-    const [path, own] = [paths[index], placed[index]]
-    if (!path || !own || !isNamed(path)) continue
-    const besideOthers = [...rooms].flatMap(([other, otherRoom]) => {
-      const room = roomBetween(own.box, placed[other]?.box ?? own.box)
-      return otherRoom > room ? [room] : []
-    })
-    rooms.set(index, Math.min(roomAlone[index] ?? 0, ...besideOthers))
   }
+
+  const roomAmongObstacles = (index: number): number => {
+    const { place, box } = placed[index]!
+    const blocking = (candidates: readonly Obstacle[]) => candidates.filter((obstacle) => isInTheWay(obstacle, index, place.side))
+    const room = roomAmong(box, blocking(nearby(everywhereWhileGrowing(box))), Infinity)
+    return room < ENOUGH_ROOM ? room : roomAmong(box, blocking(obstacles), Infinity)
+  }
+  const rooms = new Map(named.map((index) => [index, roomAmongObstacles(index)]))
+  const roomiestFirst = [...named].sort((a, b) => rooms.get(b)! - rooms.get(a)!)
+  roomiestFirst.forEach((index, rank) => {
+    const { box } = placed[index]!
+    let room = rooms.get(index)!
+    for (const other of roomiestFirst.slice(0, rank)) {
+      const between = roomBetween(box, placed[other]!.box)
+      if (between < room && rooms.get(other)! > between) room = between
+    }
+    rooms.set(index, room)
+  })
   return placed.map(({ place }, index) => ({ ...place, room: rooms.get(index) ?? Infinity }))
 }

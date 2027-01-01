@@ -13,9 +13,9 @@ export interface TrackPlan {
 const RUN_CLEARANCE = 16
 
 export class RunCollector {
-  readonly #runsByChannel = new Map<string, Map<string, LineRun>>()
+  readonly #runsByChannel = new Map<number, Map<string, LineRun>>()
 
-  add(channel: string, run: LineRun): void {
+  add(channel: number, run: LineRun): void {
     const runs = this.#runsByChannel.get(channel) ?? new Map<string, LineRun>()
     this.#runsByChannel.set(channel, runs)
     const known = runs.get(run.net)
@@ -25,7 +25,7 @@ export class RunCollector {
     )
   }
 
-  plan(channel: string): TrackPlan {
+  plan(channel: number): TrackPlan {
     return assignTracks([...(this.#runsByChannel.get(channel)?.values() ?? [])])
   }
 }

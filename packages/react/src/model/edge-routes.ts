@@ -30,21 +30,21 @@ export type EdgeRoute =
 export type SideRoute = Exclude<EdgeRoute, { kind: 'drop' }>
 
 export interface CardLookup {
-  hasCardBetween: (lane: number, row: number, afterCol: number, beforeCol: number) => boolean
+  hasCardBetween: (row: number, afterCol: number, beforeCol: number) => boolean
   previousCol: (card: GridCard) => number
 }
 
-export function createCardLookup(cards: readonly GridCard[]): CardLookup {
-  const colsByRow = new Map<string, number[]>()
-  for (const { lane, row, col } of cards) {
-    const key = `${lane}|${row}`
-    colsByRow.set(key, [...(colsByRow.get(key) ?? []), col])
+export function createCardLookup(cardsInLane: readonly GridCard[]): CardLookup {
+  const colsByRow = new Map<number, number[]>()
+  for (const { row, col } of cardsInLane) {
+    const cols = colsByRow.get(row)
+    if (cols) cols.push(col)
+    else colsByRow.set(row, [col])
   }
-  const colsIn = (lane: number, row: number) => colsByRow.get(`${lane}|${row}`) ?? []
+  const colsIn = (row: number) => colsByRow.get(row) ?? []
   return {
-    hasCardBetween: (lane, row, afterCol, beforeCol) =>
-      colsIn(lane, row).some((col) => col > afterCol && col < beforeCol),
-    previousCol: ({ lane, row, col }) => Math.max(-1, ...colsIn(lane, row).filter((other) => other < col)),
+    hasCardBetween: (row, afterCol, beforeCol) => colsIn(row).some((col) => col > afterCol && col < beforeCol),
+    previousCol: ({ row, col }) => colsIn(row).reduce((previous, other) => (other < col ? Math.max(previous, other) : previous), -1),
   }
 }
 
@@ -76,7 +76,7 @@ export function chooseRoutes(
     }
     const rowChannel = rowChannelLeaving(from, to)
     if (to.col < from.col) return { kind: 'around', request, entrySide: isStoryStep ? 'left' : 'right', rowChannel }
-    if (lookup.hasCardBetween(to.lane, to.row, from.col, to.col)) {
+    if (lookup.hasCardBetween(to.row, from.col, to.col)) {
       return { kind: 'around', request, entrySide: 'left', rowChannel }
     }
     return from.row === to.row && claimDirect(from, to)

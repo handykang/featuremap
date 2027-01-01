@@ -1,5 +1,5 @@
 import type { FlowDirection } from './canvas-layout'
-import { NO_LABEL, phoneMetrics, planBoard, tightMetrics, turnSize, type Board, type Grid, type LabelSpace } from './board-plan'
+import { createBoardPlanner, NO_LABEL, phoneMetrics, tightMetrics, turnSize, type Board, type Grid, type LabelSpace } from './board-plan'
 import { ARROW_LENGTH, LABEL_MARGIN, labelRoom } from './channel-gaps'
 import { ARROW_LENGTH_PER_SCALE, BREATHING_ROOM } from './label-room'
 import { labelScaleAt } from './label-size'
@@ -61,8 +61,12 @@ function spaceBesideLine({ lines, width, height }: LabelSpace): LabelSpace {
 
 const spaceForHidden = (lines: readonly string[]): LabelSpace => ({ ...spaceFor(lines, 1), arrowLength: ARROW_LENGTH })
 
-function secondCardStart({ rows, plan }: Board): number {
-  return plan.metrics.padTop + Math.max(...plan.lanes.map((lane, index) => (lane.rows > 1 ? rows.rowY(index, 1) : 0)))
+function isSameBoard(a: Board, b: Board): boolean {
+  return a.plan.metrics === b.plan.metrics && a.labels.every((space, index) => space === b.labels[index])
+}
+
+function secondCardStart({ plan }: Board): number {
+  return plan.metrics.padTop + Math.max(...plan.lanes.map(({ rows }) => rows.starts[1] ?? 0))
 }
 
 export function giveNamesRoom(usualGrid: Grid, { roomy, usual, area, countNames }: RoomRequest): NamedBoard {
@@ -90,7 +94,8 @@ export function giveNamesRoom(usualGrid: Grid, { roomy, usual, area, countNames 
       .map((space, index) => ({ index, saving: breadthOf(space, direction) - breadthOf(usual.labels[index] ?? space, direction) }))
       .filter(({ saving }) => saving > 0)
       .sort((a, b) => b.saving - a.saving)
-    const isEnough = () => isWithin(planBoard(grid, labels.map(({ lines }) => spaceForHidden(lines)), bands))
+    const planBoard = createBoardPlanner(grid)
+    const isEnough = () => isWithin(planBoard(labels.map(({ lines }) => spaceForHidden(lines)), bands))
     const shorten = ({ index }: { index: number }) => {
       labels[index] = usual.labels[index] ?? NO_LABEL
     }
@@ -118,7 +123,7 @@ export function giveNamesRoom(usualGrid: Grid, { roomy, usual, area, countNames 
   }
   const sortNames = (lines: ReadonlyArray<readonly string[]>): SortedNames => {
     const names = lines.flatMap((own, index) => (own.length > 0 ? [{ index, space: spaceFor(own, scale) }] : []))
-    const isDrop = ({ index }: NamePlan) => usual.columns.routes[index]?.kind === 'drop'
+    const isDrop = ({ index }: NamePlan) => usual.plan.routes[index]?.kind === 'drop'
     return {
       beside: names.filter((name) => !isDrop(name)).sort((a, b) => lengthOf(a.space, direction) - lengthOf(b.space, direction)),
       below: names
@@ -139,7 +144,8 @@ export function giveNamesRoom(usualGrid: Grid, { roomy, usual, area, countNames 
   const nameCount = labels.filter(({ lines }) => lines.length > 0).length
 
   const planWith = (own: Grid) => {
-    const boardWith = (shown: Shown) => planBoard(own, hidden.map((space, index) => shown.get(index) ?? space), bands)
+    const planBoard = createBoardPlanner(own)
+    const boardWith = (shown: Shown) => planBoard(hidden.map((space, index) => shown.get(index) ?? space), bands)
     const isFitting = (shown: Shown) => isWithin(boardWith(shown))
     const fill = ({ beside, below }: SortedNames): Map<number, LabelSpace> => {
       const showing = (list: readonly NamePlan[]) => new Map(list.map(({ index, space }) => [index, space]))
@@ -177,9 +183,12 @@ export function giveNamesRoom(usualGrid: Grid, { roomy, usual, area, countNames 
     ...planWith({ ...grid, metrics: tightMetrics(metrics) }),
     ...(spare > 0 ? planWith({ ...grid, metrics: { ...metrics, padBottom: metrics.padBottom + spare } }) : []),
   ]
+  const tried: Board[] = []
   let best = { board: usual, count: -1 }
   for (const { grid: own, plan } of plans) {
     const board = plan()
+    if (tried.some((other) => isSameBoard(other, board))) continue
+    tried.push(board)
     const count = isWithin(board) ? countNames(own, board, scaleOf(board)) : -1
     if (count > best.count) best = { board, count }
     if (best.count === nameCount) break
