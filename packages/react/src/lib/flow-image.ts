@@ -27,7 +27,7 @@ function openSheet({ width, height }: Size, scale: number, background: string): 
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
   try {
-    const context = canvas.getContext('2d')
+    const context = canvas.getContext('2d', { willReadFrequently: true })
     if (!context) return null
     context.fillStyle = background
     context.fillRect(0, 0, canvas.width, canvas.height)
