@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { listMapLanguages, type HiddenField, type ShownChecks } from '@featuremap/schema'
@@ -42,8 +42,8 @@ async function prepareOutDir(out: string, sourceRoot: string): Promise<void> {
   if (entries.length > 0 && !entries.includes(STATIC_BUNDLE_FILE)) {
     throw new UsageError(`featuremap build: --out "${out}" is not empty and is not a previous featuremap build`)
   }
-  await rm(out, { recursive: true, force: true })
-  await mkdir(out, { recursive: true })
+  const earlier = entries.filter((entry) => entry !== STATIC_BUNDLE_FILE)
+  await Promise.all(earlier.map((entry) => rm(path.join(out, entry), { recursive: true, force: true })))
 }
 
 function describeHiddenField({ field, cards }: HiddenField): string {
@@ -76,25 +76,26 @@ async function buildFolder(out: string, { bundle: loaded, title, base, reader, c
   const { bundle, publishedNames } = reader ? await nameAssetsByContent(loaded) : { bundle: loaded, publishedNames: null }
   const viewerDir = await resolveViewerDir()
   await prepareOutDir(out, bundle.root)
+  const payload = toPayload(bundle, `${STATIC_ASSET_DIR}/`, {
+    title,
+    ...(reader ? { reader: toReaderPayload(reader, './') } : { checks }),
+  })
+  await writeFile(path.join(out, STATIC_BUNDLE_FILE), `${JSON.stringify(payload)}\n`)
 
   const highlightDir = path.join(viewerDir, CODE_HIGHLIGHT_DIR)
   await cp(viewerDir, out, { recursive: true, filter: (source) => !reader || source !== highlightDir })
   const template = await readFile(path.join(viewerDir, 'index.html'), 'utf8')
   await writeFile(path.join(out, 'index.html'), renderIndexHtml(template, { title, base, lang: bundle.document.meta.lang, reader: reader && toReaderPage(reader, './', bundle.document) }))
 
+  const sourceByDestination = new Map<string, string>()
   for (const asset of bundle.assets) {
     const source = resolveAssetPath(bundle.root, asset)
-    if (!source) continue
-    const destination = path.join(out, STATIC_ASSET_DIR, publishedNames?.get(asset) ?? asset)
-    await mkdir(path.dirname(destination), { recursive: true })
-    await cp(source, destination)
+    if (source) sourceByDestination.set(path.join(out, STATIC_ASSET_DIR, publishedNames?.get(asset) ?? asset), source)
   }
+  const folders = new Set([...sourceByDestination.keys()].map((destination) => path.dirname(destination)))
+  await Promise.all([...folders].map((folder) => mkdir(folder, { recursive: true })))
+  await Promise.all([...sourceByDestination].map(([destination, source]) => copyFile(source, destination)))
   if (reader?.logoFile) await cp(reader.logoFile, path.join(out, logoName(reader.logoFile)))
-  const payload = toPayload(bundle, `${STATIC_ASSET_DIR}/`, {
-    title,
-    ...(reader ? { reader: toReaderPayload(reader, './') } : { checks }),
-  })
-  await writeFile(path.join(out, STATIC_BUNDLE_FILE), `${JSON.stringify(payload)}\n`)
   await writeFile(path.join(out, '.nojekyll'), '')
 }
 
