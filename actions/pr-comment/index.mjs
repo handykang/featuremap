@@ -19724,6 +19724,14 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
+// ../schema/dist/fields.js
+var LANGUAGES = ["ko", "en", "ja"];
+var CONDITION_FIELDS = ["who", "when", "where", "what", "why", "how", "ifBlocked"];
+var AGENT_FIELDS = ["routes", "codeRefs", "guards", "testRefs"];
+var LIFECYCLE_FIELDS = ["since", "updatedIn", "deprecatedIn", "status"];
+var USE_FIELDS = ["flow", "subtitle", "enter", "exit", "position"];
+var TEXT_CONDITION_FIELDS = ["when", "where", "what", "why", "how", "ifBlocked"];
+
 // ../schema/dist/schema.js
 var SCHEMA_VERSION = "1.0";
 var versionPattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -19738,7 +19746,7 @@ var SchemaRefSchema = external_exports.string().optional();
 var DateSchema = external_exports.string().regex(datePattern, "must be YYYY-MM-DD");
 var ColumnKindSchema = external_exports.enum(["figma", "web", "app", "image"]);
 var FrameSchema = external_exports.enum(["desktop", "tablet", "mobile", "phone"]);
-var LangSchema = external_exports.enum(["ko", "en", "ja"]);
+var LangSchema = external_exports.enum(LANGUAGES);
 var LifecycleStatusSchema = external_exports.enum(["active", "draft", "deprecated"]);
 var CardKindSchema = external_exports.enum(["screen", "guide"]);
 var ShotSourceSchema = external_exports.enum(["capture", "manual", "design"]);
@@ -19780,7 +19788,6 @@ var ConditionsSchema = external_exports.object({
   how: TextSchema.optional(),
   ifBlocked: TextSchema.optional()
 }).strict();
-var CONDITION_FIELDS = ["who", "when", "where", "what", "why", "how", "ifBlocked"];
 var ShotSchema = external_exports.object({
   source: ShotSourceSchema.optional(),
   environment: TextSchema.regex(notAnAddressPattern, 'must be a name such as "staging", not an address').optional(),
@@ -19805,8 +19812,6 @@ var AgentSchema = external_exports.object({
   guards: external_exports.array(external_exports.string().min(1)).optional(),
   testRefs: external_exports.array(external_exports.string().min(1)).optional()
 }).strict();
-var AGENT_FIELDS = ["routes", "codeRefs", "guards", "testRefs"];
-var LIFECYCLE_FIELDS = ["since", "updatedIn", "deprecatedIn", "status"];
 var PositionSchema = external_exports.object({
   col: external_exports.number().int().nonnegative(),
   row: external_exports.number().int().nonnegative()
@@ -19841,7 +19846,6 @@ var FlowUseSchema = external_exports.object({
   exit: KeySchema.optional(),
   position: PositionSchema.optional()
 }).strict();
-var USE_FIELDS = ["flow", "subtitle", "enter", "exit", "position"];
 var FlowSchema = external_exports.object({
   id: KeySchema,
   title: TextSchema,
@@ -19904,7 +19908,6 @@ var LocaleViewSchema = external_exports.object({
   note: TranslationSchema.optional(),
   text: TranslationSchema.optional()
 }).strict();
-var TEXT_CONDITION_FIELDS = ["when", "where", "what", "why", "how", "ifBlocked"];
 var OriginalSchema = external_exports.object({
   text: external_exports.union([external_exports.string(), external_exports.array(external_exports.string())]),
   fingerprint: external_exports.string().regex(shortFingerprintPattern, "must be 12 hexadecimal digits"),
@@ -19991,7 +19994,6 @@ function formatPath(segments) {
 }
 
 // ../schema/dist/locales.js
-var LANGUAGES = LangSchema.options;
 var IMAGE_RECORD_FIELDS = ["sameAsDefault", "checkedAt", "shot"];
 function isTree(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);

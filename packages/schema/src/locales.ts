@@ -1,21 +1,7 @@
 import type { ValidationIssue } from './errors.js'
 import type { FeatureMapDiff, FieldChanges } from './diff.js'
-import {
-  LangSchema,
-  TEXT_CONDITION_FIELDS,
-  type Card,
-  type Edge,
-  type FeatureMapDocument,
-  type Flow,
-  type Language,
-  type Locale,
-  type LocaleView,
-  type Locales,
-  type VersionEntry,
-  type View,
-} from './schema.js'
-
-export const LANGUAGES: readonly Language[] = LangSchema.options
+import { LANGUAGES, TEXT_CONDITION_FIELDS } from './fields.js'
+import type { Card, Edge, FeatureMapDocument, Flow, Language, Locale, LocaleView, Locales, VersionEntry, View } from './schema.js'
 
 export type MapText = string | readonly string[]
 export type TextPath = readonly string[]

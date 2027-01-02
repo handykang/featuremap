@@ -35,11 +35,25 @@ const CHAR_WIDTHS: ReadonlyArray<readonly [RegExp, number]> = [
 const PLAIN_CHAR_WIDTH = 7
 
 function roomyTextWidth(text: string): number {
-  return [...text].reduce((sum, char) => sum + (char >= FIRST_WIDE_CHAR ? ROOMY_WIDE_WIDTH : ROOMY_LATIN_WIDTH), 0)
+  let width = 0
+  for (const char of text) width += char >= FIRST_WIDE_CHAR ? ROOMY_WIDE_WIDTH : ROOMY_LATIN_WIDTH
+  return width
+}
+
+const knownCharWidths = new Map<string, number>()
+
+function charWidth(char: string): number {
+  const known = knownCharWidths.get(char)
+  if (known !== undefined) return known
+  const width = CHAR_WIDTHS.find(([kind]) => kind.test(char))?.[1] ?? PLAIN_CHAR_WIDTH
+  knownCharWidths.set(char, width)
+  return width
 }
 
 export function textWidth(text: string): number {
-  return [...text].reduce((sum, char) => sum + (CHAR_WIDTHS.find(([kind]) => kind.test(char))?.[1] ?? PLAIN_CHAR_WIDTH), 0)
+  let width = 0
+  for (const char of text) width += charWidth(char)
+  return width
 }
 
 function splitJapanese(word: string): string[] {

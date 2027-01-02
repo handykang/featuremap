@@ -2,18 +2,9 @@ import type { Card, Edge, EdgeChange, Flow, FlowUse } from '@featuremap/schema/b
 import type { FlowDirection } from './canvas-layout'
 import type { CardShape } from './card-shape'
 import { ARROW_LENGTH } from './channel-gaps'
-import {
-  bandGapHeight,
-  outerTracksWidth,
-  planColumns,
-  planRows,
-  type ColumnPlan,
-  type EdgePlanInput,
-  type GridMetrics,
-  type LanePlace,
-  type RowPlan,
-} from './edge-router'
-import { isSideRoute, type GridCard } from './edge-routes'
+import { bandGapHeight, outerTracksWidth, planBandTracks, type EdgePlan, type LanePlace } from './edge-router'
+import { isSideRoute, type EdgeRequest, type EdgeRoute, type GridCard } from './edge-routes'
+import { at, createLanePlanner, type GridMetrics, type LaneGrid, type LanePlan } from './lane-plan'
 import { breakDownwardLabel, fitLabel, LABEL_LINES, linesOfLabel, measureRoomyLabel, type NamedLine } from './label-text'
 import type { Size } from './minimap'
 import { isStoryFlowId } from './story-flow'
@@ -229,9 +220,7 @@ export interface LabelSpace extends Size {
 
 export interface Board {
   labels: readonly LabelSpace[]
-  plan: EdgePlanInput
-  columns: ColumnPlan
-  rows: RowPlan
+  plan: EdgePlan
   places: readonly LanePlace[]
   bandTops: readonly number[]
   bandBottoms: readonly number[]
@@ -245,8 +234,8 @@ export function turnSize<T extends Size>({ width, height }: T, direction: FlowDi
   return direction === 'downward' ? { width: height, height: width } : { width, height }
 }
 
-function chooseBands(columns: ColumnPlan, { flows, metrics, direction }: Grid): number[] {
-  const widths = flows.map((_, lane) => columns.laneWidth(lane))
+function chooseBands(lanes: readonly LanePlan[], { metrics, direction }: Grid): number[] {
+  const widths = lanes.map(({ columns }) => columns.width)
   const maxRight = Math.max(BAND_WIDTH_IN_CARDS * metrics.nodeWidth, ...widths) + BOARD_PADDING
   let x = BOARD_PADDING
   let band = 0
@@ -260,79 +249,98 @@ function chooseBands(columns: ColumnPlan, { flows, metrics, direction }: Grid): 
   })
 }
 
-function packLanes(columns: ColumnPlan, bands: readonly number[]): LanePlace[] {
+function packLanes({ lanes, routes }: Pick<EdgePlan, 'lanes' | 'routes'>, bands: readonly number[]): LanePlace[] {
   const nextX = new Map<number, number>()
   const packed = bands.map((band, lane): LanePlace => {
     const x = nextX.get(band) ?? BOARD_PADDING
-    nextX.set(band, x + columns.laneWidth(lane) + LANE_GAP)
+    nextX.set(band, x + at(lanes, lane).columns.width + LANE_GAP)
     return { x, band }
   })
-  const outerShift = Math.max(0, outerTracksWidth(columns, packed) - BOARD_PADDING)
+  const outerShift = Math.max(0, outerTracksWidth(routes, packed) - BOARD_PADDING)
   return packed.map((place) => ({ ...place, x: place.x + outerShift }))
 }
 
-function planEdges({ flows, items, edges, metrics, direction, hasRoutes, isReadInRows = false, arrangedOrigins }: Grid, labels: readonly LabelSpace[]): EdgePlanInput {
-  return {
-    metrics,
-    lanes: flows.map((_, lane) => {
-      const own = items.filter((item) => item.lane === lane)
-      return {
-        cols: Math.max(0, ...own.map(({ col }) => col)) + 1,
-        rows: Math.max(0, ...own.map(({ row }) => row)) + 1,
-        isEven: arrangedOrigins?.has(lane) ?? false,
-      }
-    }),
-    cards: items,
-    edges: hasRoutes
-      ? edges.map((edge, index) => {
-          const { arrowLength, ...size } = labels[index] ?? NO_LABEL
-          const { width, height } = turnSize(size, direction)
-          return { from: edge.from, to: edge.to, labelWidth: width, labelBreadth: height, arrowLength, isStoryStep: isReadInRows || isStoryFlowId(edge.flowId) }
-        })
-      : [],
-  }
+interface LaneToPlan {
+  grid: LaneGrid
+  edgeIndexes: number[]
+  plan: (requests: readonly EdgeRequest[]) => LanePlan
 }
 
-export function planBoard(grid: Grid, labels: readonly LabelSpace[], sameBands?: readonly number[]): Board {
-  const { flows, metrics, direction } = grid
-  const plan = planEdges(grid, labels)
-  const columns = planColumns(plan)
-  const places = packLanes(columns, sameBands ?? chooseBands(columns, grid))
-  const rows = planRows(plan, columns, places)
-  const lastBand = places.at(-1)?.band ?? 0
-  const bandTops: number[] = []
-  const bandBottoms: number[] = []
-  let height = BOARD_PADDING
-  for (let band = 0; band <= lastBand; band += 1) {
-    const tallest = Math.max(...places.map((place, lane) => (place.band === band ? metrics.padTop + rows.rowsHeight(lane) : 0)))
-    bandTops.push(height)
-    bandBottoms.push(height + tallest)
-    height += tallest + bandGapHeight(rows.bandTracks(band), band === lastBand ? BOARD_PADDING : LANE_GAP)
+function prepareLanes({ flows, items, edges, metrics, hasRoutes, arrangedOrigins }: Grid): LaneToPlan[] {
+  const cardsByLane = flows.map((): PlacedItem[] => [])
+  for (const item of items) cardsByLane[item.lane]?.push(item)
+  const edgesByLane = flows.map((): number[] => [])
+  for (const [index, { from, to }] of hasRoutes ? edges.entries() : []) {
+    for (const lane of new Set([from.lane, to.lane])) edgesByLane[lane]?.push(index)
   }
-  const rights = flows.map((_, lane) => (places[lane]?.x ?? 0) + columns.laneWidth(lane))
-  const content = {
-    width: Math.max(...rights) - Math.min(...places.map(({ x }) => x)),
-    height: (bandBottoms.at(-1) ?? BOARD_PADDING) - BOARD_PADDING,
+  return cardsByLane.map((cards, lane) => {
+    const grid = {
+      cols: Math.max(0, ...cards.map(({ col }) => col)) + 1,
+      rows: Math.max(0, ...cards.map(({ row }) => row)) + 1,
+      isEven: arrangedOrigins?.has(lane) ?? false,
+    }
+    return { grid, edgeIndexes: edgesByLane[lane] ?? [], plan: createLanePlanner({ lane, grid, cards, metrics }) }
+  })
+}
+
+export type BoardPlanner = (labels: readonly LabelSpace[], sameBands?: readonly number[]) => Board
+
+export function createBoardPlanner(grid: Grid): BoardPlanner {
+  const { edges, metrics, direction, isReadInRows = false } = grid
+  const prepared = prepareLanes(grid)
+  const isStoryStep = edges.map(({ flowId }) => isReadInRows || isStoryFlowId(flowId))
+  const requestOf = ({ from, to }: RoutableEdge, index: number, { arrowLength, ...size }: LabelSpace): EdgeRequest => {
+    const { width, height } = turnSize(size, direction)
+    return { from, to, labelWidth: width, labelBreadth: height, arrowLength, isStoryStep: isStoryStep[index] }
   }
-  return { labels, plan, columns, rows, places, bandTops, bandBottoms, height, content }
+
+  return (labels, sameBands) => {
+    const requests = edges.map((edge, index) => requestOf(edge, index, labels[index] ?? NO_LABEL))
+    const routes: EdgeRoute[] = []
+    const lanes = prepared.map(({ edgeIndexes, plan }, lane) => {
+      const planned = plan(edgeIndexes.map((index) => at(requests, index)))
+      edgeIndexes.forEach((edgeIndex, index) => {
+        if (at(requests, edgeIndex).to.lane === lane) routes[edgeIndex] = at(planned.routes, index)
+      })
+      return planned
+    })
+    const places = packLanes({ lanes, routes }, sameBands ?? chooseBands(lanes, grid))
+    const bandTracks = planBandTracks(lanes, routes, places)
+    const bandTops: number[] = []
+    const bandBottoms: number[] = []
+    let height = BOARD_PADDING
+    bandTracks.forEach((tracks, band) => {
+      const tallest = Math.max(...places.map((place, lane) => (place.band === band ? metrics.padTop + at(lanes, lane).rows.height : 0)))
+      bandTops.push(height)
+      bandBottoms.push(height + tallest)
+      height += tallest + bandGapHeight(tracks, band === bandTracks.length - 1 ? BOARD_PADDING : LANE_GAP)
+    })
+    const rights = places.map(({ x }, lane) => x + at(lanes, lane).columns.width)
+    const content = {
+      width: Math.max(...rights) - Math.min(...places.map(({ x }) => x)),
+      height: (bandBottoms.at(-1) ?? BOARD_PADDING) - BOARD_PADDING,
+    }
+    return { labels, plan: { metrics, lanes, routes, bandTracks }, places, bandTops, bandBottoms, height, content }
+  }
 }
 
 export function planRoomyBoard(grid: Grid, maxLines: number): Board {
-  const { edges, metrics, direction } = grid
+  const { edges, direction } = grid
+  const planBoard = createBoardPlanner(grid)
   const spaceFor = (lines: readonly string[]): LabelSpace => ({ lines, ...measureRoomyLabel(lines), arrowLength: ARROW_LENGTH })
   const shortLabels = edges.map((edge) => spaceFor(linesOfLabel(edge, maxLines)))
-  if (direction === 'sideways' || !grid.hasRoutes) return planBoard(grid, shortLabels)
-  const { routes, slots } = planColumns(planEdges(grid, shortLabels))
+  if (direction === 'sideways' || !grid.hasRoutes) return planBoard(shortLabels)
+  const { lanes, routes } = planBoard(shortLabels).plan
   const isKeepingShort = maxLines === LABEL_LINES
   const labels = edges.map((edge, index) => {
     const route = routes[index]
     if (route && isSideRoute(route)) {
-      const { widestLabel } = slots.entrySlot(route)
+      const { widestLabel } = at(lanes, route.request.to.lane).slots.entrySlot(route)
       return spaceFor(isKeepingShort ? breakDownwardLabel(edge, widestLabel) : fitLabel(edge, widestLabel, maxLines))
     }
     if (!isKeepingShort) return shortLabels[index] ?? NO_LABEL
     const oneLine = spaceFor(linesOfLabel(edge, 1))
     return oneLine.width <= ONE_LINE_BESIDE ? oneLine : spaceFor(linesOfLabel(edge, maxLines))
   })
-  return planBoard(grid, labels)
+  return planBoard(labels)
 }

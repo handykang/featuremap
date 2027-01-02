@@ -1,5 +1,5 @@
 import type { Card, CardChange, Flow, Meta, UseChange } from '@featuremap/schema/browser'
-import { AlertCircle, Clock } from 'lucide-react'
+import { Clock } from 'lucide-react'
 import { formatConditionValue } from '../model/conditions'
 import { cardMatchesAudience } from '../model/filter'
 import { evaluateFreshness, latestCheckedDate } from '../model/freshness'
@@ -12,7 +12,6 @@ import { formatFlowSize } from '../model/card-navigator'
 import { cardKey } from '../model/versions'
 import { Card as BeuiCard } from '../ui/card'
 import { Tooltip } from '../ui/tooltip'
-import { useAreChecksShown } from '../lib/checks'
 import { ConditionText, JoinedMapTexts, MapText } from '../lib/map-text'
 import { useViewSettings } from '../lib/view-settings'
 import { useViewerText } from '../lib/hooks/use-viewer-text'
@@ -21,6 +20,7 @@ import { AudienceBadge, DiffStatusBadge, LifecycleBadge } from './badges'
 import type { CardRequest } from './CanvasView'
 import { CardCheckCounts } from './CheckMarks'
 import { ScreenSurfaceGrid } from './ScreenSurfacePreview'
+import { NoScreens } from './NoScreens'
 import { ReusedFlowBlocks } from './ReusedFlowBlock'
 import { StepNumber } from './StepNumber'
 import { StoryDetailsButton, StoryPickMark } from './StoryPickMark'
@@ -76,7 +76,6 @@ export function ListView({
 }: ListViewProps) {
   const t = useViewerText()
   const summaryText = (value: unknown) => formatConditionValue(value, meta) ?? t('missingValue')
-  const areChecksShown = useAreChecksShown()
   const { areCodesShown, areWhoAndRouteShown } = useViewSettings()
   const listRef = useRef<HTMLElement>(null)
   const shouldReduceMotion = useReducedMotion()
@@ -96,12 +95,8 @@ export function ListView({
 
   if (flows.length === 0) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
-        <AlertCircle className="size-6 text-muted-foreground" />
-        <p className="text-sm font-semibold text-foreground">{t('noMatchingScreens')}</p>
-        <p className="text-xs text-muted-foreground">
-          {t(areChecksShown ? 'clearFiltersWithChecks' : 'clearFilters')}
-        </p>
+      <main className="grid flex-1 place-items-center">
+        <NoScreens isEmpty={false} />
       </main>
     )
   }

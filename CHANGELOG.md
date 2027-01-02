@@ -4,6 +4,28 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
+## Unreleased
+
+Large maps open faster, and exported HTML files are smaller. Nothing was removed.
+
+### Before you upgrade
+
+Map files, capture configs and commands need no edits. The file format is the same as in 0.11.0, and cards, lines and names are in the same places.
+
+### Changed
+
+- A map with hundreds of cards opens sooner, and a card you move settles sooner.
+- Saving a flow as an image uses less memory.
+- A single HTML file made with `build --single-file` is smaller, and the viewer loads less code.
+- CLI commands start sooner. `build --single-file` replaces the old file only after the new one is complete.
+- While a map is loading, the page opens in the theme you picked instead of flashing white.
+
+### Fixed
+
+- A `build` that was interrupted could not be run again into the same folder. Now it can.
+- When the map file could not be downloaded, the viewer told you to fix the JSON. Now it says the map could not be loaded and has a button to try again.
+- The canvas of a map without screens was blank. Now it says there are no screens yet, or that none match the filters.
+
 ## 0.11.0 (2027-01-01)
 
 One flow of the map can be saved as an image.

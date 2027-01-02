@@ -1,9 +1,9 @@
 import { listEntryCards, type Card, type Flow, type FlowUse } from '@featuremap/schema/browser'
 import { drawGrid } from './board-drawing'
-import { connectItems, listFlowEdges, NO_LABEL, placeOnGrid, planBoard, turnSize, type Grid, type PlacedItem } from './board-plan'
+import { connectItems, createBoardPlanner, listFlowEdges, NO_LABEL, placeOnGrid, turnSize, type Grid, type PlacedItem } from './board-plan'
 import type { FlowDirection } from './canvas-layout'
 import type { CardShape } from './card-shape'
-import type { GridMetrics } from './edge-router'
+import type { GridMetrics } from './lane-plan'
 import type { Rect, Size } from './minimap'
 import type { Point } from './rounded-path'
 
@@ -94,7 +94,7 @@ export function layoutReusedFlow(use: FlowUse, source: Flow, { sources, shape, d
     hasRoutes,
     isReadInRows: isWrapped,
   }
-  const drawing = drawGrid(grid, planBoard(grid, edges.map(() => NO_LABEL)))
+  const drawing = drawGrid(grid, createBoardPlanner(grid)(edges.map(() => NO_LABEL)))
   const frame = drawing.lanes[0] ?? { x: 0, y: 0, width: 0, height: 0 }
   const width = Math.max(frame.width, BUNDLE_MIN_WIDTH)
   const [left, top] = [frame.x - (width - frame.width) / 2, frame.y]

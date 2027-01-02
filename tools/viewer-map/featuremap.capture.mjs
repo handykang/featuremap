@@ -97,6 +97,19 @@ async function saveFlowImage({ page }) {
   await page.locator('[data-flow-image-notice="saved"]').waitFor()
 }
 
+const MAP_DATA = '**/__featuremap/data.json'
+
+async function emptyTheMap({ page }) {
+  await page.route(MAP_DATA, async (route) => {
+    const answer = await route.fetch()
+    const data = await answer.json()
+    const flows = data.document.flows.slice(0, 1).map((flow) => ({ ...flow, cards: [], edges: [] }))
+    await route.fulfill({ response: answer, json: { ...data, document: { ...data.document, flows, versions: [] } } })
+  })
+}
+
+const loseTheNetwork = ({ page }) => page.route(MAP_DATA, (route) => route.abort())
+
 export default {
   launchOptions: { channel: process.env.FEATUREMAP_E2E_CHANNEL },
   waitFor: '[data-featuremap-viewer]',
@@ -107,6 +120,8 @@ export default {
     'view-settings-small': { afterOpen: pickImageStop('0') },
     'flow-image': { afterOpen: openFlowImage },
     'flow-image-saved': { afterOpen: saveFlowImage },
+    'no-screens': { beforeOpen: emptyTheMap },
+    unreachable: { beforeOpen: loseTheNetwork, waitFor: '[role="alert"]' },
     'story-film': { afterOpen: showInOrder },
     'story-film-area': { afterOpen: chooseFilmArea },
     'story-film-dark': { afterOpen: showInOrderInTheDark },

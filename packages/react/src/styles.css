@@ -295,6 +295,11 @@
   --fm-edge-on: calc(3.2px * var(--fm-label-scale, 1));
 }
 
+.fm-live:not([data-small]) .fm-face {
+  content-visibility: auto;
+  overflow-clip-margin: 8px;
+}
+
 .fm-line-name {
   --beside: calc(8px * var(--fm-label-scale, 1));
   scale: var(--fm-label-scale, 1);

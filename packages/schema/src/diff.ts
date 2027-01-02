@@ -1,18 +1,5 @@
-import {
-  AGENT_FIELDS,
-  CONDITION_FIELDS,
-  LIFECYCLE_FIELDS,
-  USE_FIELDS,
-  type Agent,
-  type Card,
-  type Conditions,
-  type Edge,
-  type FeatureMapDocument,
-  type Flow,
-  type FlowUse,
-  type Lifecycle,
-  type View,
-} from './schema.js'
+import { AGENT_FIELDS, CONDITION_FIELDS, LIFECYCLE_FIELDS, USE_FIELDS } from './fields.js'
+import type { Agent, Card, Conditions, Edge, FeatureMapDocument, Flow, FlowUse, Lifecycle, View } from './schema.js'
 
 export interface FlowsInput {
   flows: Flow[]

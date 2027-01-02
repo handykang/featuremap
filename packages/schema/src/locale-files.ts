@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ValidationIssue } from './errors.js'
-import { describeDefaultLanguage, LANGUAGES, validateLocale, type MapText, type TranslatedFile } from './locales.js'
+import { LANGUAGES } from './fields.js'
+import { describeDefaultLanguage, validateLocale, type MapText, type TranslatedFile } from './locales.js'
 import type { FeatureMapDocument, Language } from './schema.js'
 
 export const LOCALES_DIR_NAME = 'locales'

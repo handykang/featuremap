@@ -74,11 +74,12 @@ export function CardTickRail({
   const paintTicks = () => {
     const rail = railRef.current
     if (!rail) return
-    const pitch = rail.clientWidth / Math.max(cards.length, 1)
+    const pointer = pointerX.current
+    const pitch = pointer === null ? 0 : rail.clientWidth / Math.max(cards.length, 1)
     Array.from(rail.children).forEach((slot, index) => {
       const tick = slot.firstElementChild
       if (!(tick instanceof HTMLElement)) return
-      const distance = pointerX.current === null ? null : (index + 0.5) * pitch - pointerX.current
+      const distance = pointer === null ? null : (index + 0.5) * pitch - pointer
       tick.style.transform = `scaleY(${tickScale(distance, index === currentIndex).toFixed(3)})`
     })
   }

@@ -45,30 +45,33 @@ function slotOffsets(count: number, trunkIndex: number, reach: number, widest: n
   return Array.from({ length: count }, (_, index) => (index - center) * spacing)
 }
 
-export function planSlots(routes: readonly SideRoute[], lookup: CardLookup, reachOf: (lane: number, row: number) => number): SlotPlan {
+export function planSlots(lane: number, routes: readonly SideRoute[], lookup: CardLookup, reachOf: (row: number) => number): SlotPlan {
   const claimsByCorridor = new Map<string, { reach: number; claims: SlotClaim[] }>()
   const exitSlots = new Map<string, EntrySlot>()
   const entrySlots = new Map<SideRoute, EntrySlot>()
   const claim = (card: GridCard, leftCol: number, next: SlotClaim) => {
-    const corridor = `${card.lane}|${card.row}|${leftCol}`
-    const { claims = [] } = claimsByCorridor.get(corridor) ?? {}
-    claimsByCorridor.set(corridor, { reach: reachOf(card.lane, card.row), claims: [...claims, next] })
+    const corridor = `${card.row}|${leftCol}`
+    const known = claimsByCorridor.get(corridor)
+    if (known) known.claims.push(next)
+    else claimsByCorridor.set(corridor, { reach: reachOf(card.row), claims: [next] })
   }
 
-  const straightLabels = ({ id }: GridCard) =>
-    routes.filter(({ kind, request }) => kind === 'straight' && request.from.id === id).map(({ request }) => request.labelBreadth)
-  const sources = new Map(routes.map(({ request: { from } }) => [from.id, from]))
+  const straightBreadth = new Map<string, number>()
+  for (const { kind, request } of routes) {
+    if (kind === 'straight') straightBreadth.set(request.from.id, Math.max(straightBreadth.get(request.from.id) ?? 0, request.labelBreadth))
+  }
+  const sources = new Map(routes.flatMap(({ request: { from } }) => (from.lane === lane ? [[from.id, from] as const] : [])))
   for (const from of sources.values()) {
     claim(from, from.col, {
       origin: from.row,
       isTrunk: true,
-      breadth: Math.max(0, ...straightLabels(from)),
+      breadth: straightBreadth.get(from.id) ?? 0,
       place: (slot) => exitSlots.set(from.id, slot),
     })
   }
   for (const route of routes) {
-    if (route.kind === 'straight') continue
     const { to } = route.request
+    if (route.kind === 'straight' || to.lane !== lane) continue
     claim(to, route.entrySide === 'right' ? to.col : lookup.previousCol(to), {
       origin: entryOrigin(route),
       isTrunk: false,

@@ -1,3 +1,25 @@
 @import "tailwindcss";
 @import "@featuremap/react/styles.css";
 @source "../../../packages/react/src";
+
+@media (prefers-reduced-motion: no-preference) {
+  .fm-page-loading {
+    animation: fm-page-appear 200ms 300ms both;
+  }
+
+  .fm-page-loading [aria-hidden] > * {
+    animation: fm-page-wait 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes fm-page-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fm-page-wait {
+  50% {
+    opacity: 0.3;
+  }
+}
