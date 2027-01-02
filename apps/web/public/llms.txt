@@ -77,9 +77,9 @@ conditions = { who: audience keys[], when, where, what, why, how, ifBlocked }.
 
 ## Install, pin and upgrade the tool
 
-- Not on npm. Pin a release: `git clone --branch v0.11.0 https://github.com/handykang/featuremap.git && cd featuremap && pnpm install && pnpm build`, then run `node packages/cli/dist/bin.js`.
+- Not on npm. Pin a release: `git clone --branch v0.11.1 https://github.com/handykang/featuremap.git && cd featuremap && pnpm install && pnpm build`, then run `node packages/cli/dist/bin.js`.
 - Upgrade: read "Before you upgrade" in CHANGELOG.md, then in that folder run `git fetch --tags && git checkout <new tag> && pnpm install && pnpm build`, and validate the map.
-- Pull request comment action: `uses: handykang/featuremap/actions/pr-comment@<commit SHA of the release>` (`gh api repos/handykang/featuremap/commits/v0.11.0 --jq .sha`). Upgrade it together with the CLI: an older action rejects newer card fields.
+- Pull request comment action: `uses: handykang/featuremap/actions/pr-comment@<commit SHA of the release>` (`gh api repos/handykang/featuremap/commits/v0.11.1 --jq .sha`). Upgrade it together with the CLI: an older action rejects newer card fields.
 - schemaVersion stays "1.0" when optional fields are added, so it does not tell whether an older tool can read a map.
 
 ## Recommended agent workflow
