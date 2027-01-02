@@ -4,7 +4,7 @@ What changed for people who use featuremap, newest first. [한국어](CHANGELOG.
 
 These are the versions of the tool: the CLI, the viewer and the library share one number. While it starts with `0.`, the middle number goes up when there is something new or something you may have to change, and the last number goes up when a release only fixes things. Neither `schemaVersion` in a map nor `meta.currentVersion` of your product follows it.
 
-## Unreleased
+## 0.11.1 (2027-01-02)
 
 Large maps open faster, and exported HTML files are smaller. Nothing was removed.
 

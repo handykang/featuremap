@@ -1,6 +1,6 @@
 {
   "name": "@featuremap/react",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Embeddable React + Tailwind CSS v4 + Motion + beUI viewer for featuremap documents",
   "license": "MIT",
   "homepage": "https://featuremap.handykang.com/",
